@@ -64,9 +64,10 @@ android {
             testedAbi = "x86_64"
         }
         managedDevices.localDevices.create("phone") {
-            device = "Pixel 6"
-            apiLevel = 35
-            systemImageSource = if (providers.gradleProperty("fullPhone").isPresent) "google" else "aosp-atd"
+            apiLevel = providers.gradleProperty("testPhoneApi").orNull?.toInt() ?: 35
+            device = if (apiLevel < 30) "Pixel 2" else "Pixel 6"
+            systemImageSource = if (apiLevel != 35 || providers.gradleProperty("fullPhone").isPresent) "google" else "aosp-atd"
+            require64Bit = true
             testedAbi = "x86_64"
         }
     }

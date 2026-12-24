@@ -19,9 +19,10 @@ android {
         }
     }
     testOptions.managedDevices.localDevices.create("phone") {
-        device = "Pixel 6"
-        apiLevel = 35
-        systemImageSource = "aosp-atd"
+        apiLevel = providers.gradleProperty("testPhoneApi").orNull?.toInt() ?: 35
+        device = if (apiLevel < 30) "Pixel 2" else "Pixel 6"
+        systemImageSource = if (apiLevel == 35) "aosp-atd" else "google"
+        require64Bit = true
         testedAbi = "x86_64"
     }
     compileOptions {
