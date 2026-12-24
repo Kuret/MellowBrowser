@@ -34,6 +34,7 @@ internal sealed interface Panel {
     data object Protection : Panel
     data object Site : Panel
     data object DesktopSites : Panel
+    data object Containers : Panel
     data object Extensions : Panel
     data object Shortcuts : Panel
     data object Catalog : Panel
@@ -524,12 +525,15 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         storage: StorageOnce = StorageOnce.DEFAULT) {
         val safe = Address.web(url) ?: return
         dismiss()
-        val before = sidebar
-        val opened = before.open(safe, owner)
-        if (opened === before) return
-        val id = opened.active?.id ?: return
-        if (!privateMode && storage == StorageOnce.PERSISTENT) pool.containers.keepForVisit(id, safe)
-        val next = if (background) opened.copy(selected = before.selected, current = before.current) else opened
+        openInSidebar(sidebar.open(safe, owner), storage, background)
+    }
+
+    fun openInSidebar(opened: Sidebar, storage: StorageOnce, background: Boolean = false) {
+        if (opened === sidebar) return
+        val item = opened.active ?: return
+        val id = item.id
+        if (!privateMode && storage == StorageOnce.PERSISTENT) pool.containers.keepForVisit(id, item.url)
+        val next = if (background) opened.copy(selected = sidebar.selected, current = sidebar.current) else opened
         change(next, temporaryTab = id.takeIf { storage == StorageOnce.TEMPORARY })
         if (background) notice("Opened in background")
     }

@@ -31,6 +31,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.SyncPreview -> SyncPreview(model)
         Panel.Site -> SiteSheet(model, close)
         Panel.DesktopSites -> DesktopSites(model, close)
+        Panel.Containers -> ContainerSheet(model, close)
         Panel.Protection -> ProtectionSheet(model, close)
         Panel.Extensions -> ExtensionSheet(model, close)
         Panel.Shortcuts -> ShortcutSheet(model)
@@ -165,6 +166,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         Line()
         Option("Password managers", Glyph.Locked) { model.panel = Panel.Passwords }
         Option("Desktop sites", Glyph.Terminal) { model.panel = Panel.DesktopSites }
+        Option("Temporary containers", Glyph.Clock, prefs.containers.mode.label) { model.panel = Panel.Containers }
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }

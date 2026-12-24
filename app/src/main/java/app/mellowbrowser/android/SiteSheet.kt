@@ -15,7 +15,11 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
     LaunchedEffect(tab, tab.page.url) { permissions.refresh(tab) }
     val space = model.sidebar.space
     val site = model.profile.site(tab.page.url)
-    val context = containerOptions(model.sidebar)[tab.container] ?: tab.container ?: "Default"
+    val context = when {
+        model.privateMode -> "Private"
+        tab.temporary != null -> "Temporary"
+        else -> containerOptions(model.sidebar)[tab.container] ?: tab.container ?: "Default"
+    }
     Sheet("Site settings", close) {
         Note(Address.origin(tab.page.url) ?: host, Bright)
         Note(if (tab.secure) "Secure connection" else "No verified secure connection", if (tab.secure) Soft else Peach)
@@ -55,6 +59,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             model.setSite(host, site.copy(linkApp = null))
         }
         SiteRouting(model, tab, host)
+        ContainerActions(model, tab, host)
         SitePermissionsList(permissions, tab)
         Option("Forget site settings", Glyph.Reload, "Keep link rules, cookies and site data.") {
             permissions.revoke(tab)

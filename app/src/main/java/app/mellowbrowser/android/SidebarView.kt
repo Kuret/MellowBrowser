@@ -41,7 +41,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
                 goForward = { tab?.session?.goForward() }, reload = { tab?.refresh(model.pool) },
             )
             AddressField(
-                page = tab?.page?.url, secure = tab?.secure == true,
+                page = tab?.page?.url, secure = tab?.secure == true, temporary = tab?.temporary != null,
                 edit = { model.showFinder(edit = true) },
                 details = { model.panel = if (current != null) Panel.Site else Panel.Menu },
             )
@@ -78,6 +78,7 @@ internal fun RailToolbar(
 @Composable
 internal fun AddressField(
     page: String?, secure: Boolean, edit: () -> Unit, details: () -> Unit, modifier: Modifier = Modifier,
+    temporary: Boolean = false,
 ) {
     Row(modifier.fillMaxWidth().height(42.dp).clip(SmallCorner).background(Selected),
         verticalAlignment = Alignment.CenterVertically) {
@@ -89,6 +90,9 @@ internal fun AddressField(
             if (page == null) OneLine("Search or enter address", color = Muted)
             else Text(Address.host(page), color = Bright, fontSize = 14.sp, maxLines = 1,
                 overflow = TextOverflow.StartEllipsis)
+        }
+        if (temporary) Box(Modifier.padding(end = 9.dp)) {
+            Symbol(Glyph.Clock, Peach, 16.dp, "Temporary container")
         }
     }
 }

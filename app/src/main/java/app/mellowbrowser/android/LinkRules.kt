@@ -122,6 +122,8 @@ internal fun SpacePicker(model: BrowserModel, request: Panel.PickSpace, close: (
     var subs by remember { mutableStateOf(false) }
     val host = Address.domain(request.url).orEmpty()
     val decision = request.decision
+    val policy = model.prefs.containers
+    var once by remember { mutableStateOf(StorageOnce.DEFAULT) }
     Sheet("Choose destination", { if (model.panel === request) close() }) {
         Note(Address.host(request.url))
         if (decision != null && decision.reason != LinkReason.DEFAULT) Note(decision.explain(model.sidebar), Muted)
@@ -130,8 +132,15 @@ internal fun SpacePicker(model: BrowserModel, request: Panel.PickSpace, close: (
         if (save && LinkRule.supportsSubdomains(host)) {
             SwitchOption("Include subdomains", subs) { subs = it }
         }
+        if (!model.privateMode) {
+            val default = policy.temporary(request.url)
+            val temporary = if (once == StorageOnce.DEFAULT) default else once == StorageOnce.TEMPORARY
+            SwitchOption("Temporary container", temporary, "For this tab only when opening in a space or folder.") {
+                once = if (it == default) StorageOnce.DEFAULT else if (it) StorageOnce.TEMPORARY else StorageOnce.PERSISTENT
+            }
+        }
         DestinationList(model, request.url, null, allowPicker = false) { choice ->
-            model.routing.choose(request, choice, save, subs)
+            model.routing.choose(request, choice, save, subs, once)
         }
     }
 }

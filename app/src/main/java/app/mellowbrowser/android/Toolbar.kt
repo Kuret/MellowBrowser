@@ -21,7 +21,8 @@ internal fun MobileBar(model: BrowserModel, toggle: () -> Unit, rail: Boolean = 
             for (item in actions) key(item) {
                 when (item) {
                     BarAction.ADDRESS -> AddressField(tab?.page?.url, tab?.secure == true,
-                        { model.showFinder(edit = true) }, { model.panel = Panel.Site }, Modifier.weight(1f))
+                        { model.showFinder(edit = true) }, { model.panel = Panel.Site }, Modifier.weight(1f),
+                        temporary = tab?.temporary != null)
                     BarAction.MENU -> ActionIcon(Glyph.More, item.label) { model.panel = Panel.Menu }
                     BarAction.NEW -> ActionIcon(Glyph.Plus, item.label) { model.showFinder() }
                     BarAction.SIDEBAR -> if (!rail) ActionIcon(if (prefs.rightSide) Glyph.RailRight else Glyph.RailLeft,

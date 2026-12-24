@@ -81,6 +81,33 @@ class TemporaryContainerTest {
         } finally { ui.runOnIdle { page.close() } }
     }
 
+    @Test fun editRulesThenOverrideAChoiceForOneNewTab() {
+        val browser = model
+        TestSite(page = ::fixture).use { site ->
+            ui.runOnIdle { browser.panel = Panel.Settings }
+            ui.onNodeWithText("Temporary containers").performScrollTo().performClick()
+            ui.onNodeWithText("Blocklist").performClick()
+            ui.onNode(hasSetTextAction() and hasText("Domain")).performTextInput("127.0.0.1")
+            ui.onNodeWithText("Add domain").performScrollTo().performClick()
+            assertTrue(browser.prefs.containers.temporary(site.origin))
+            ui.runOnIdle { browser.open(site.origin + "/setTemp") }
+            loaded("/setTemp empty empty")
+            ui.onNodeWithContentDescription("Temporary container").assertExists()
+            ui.onNodeWithContentDescription("Site settings").performClick()
+            ui.onNodeWithText("Use regular storage once").performScrollTo().performClick()
+            val regular = loaded("/setTemp empty empty")
+            assertNull(regular.temporary)
+            assertTrue(browser.prefs.containers.temporary(site.origin))
+            ui.runOnIdle { browser.panel = Panel.PickSpace(site.origin + "/again") }
+            ui.onNodeWithText("Temporary container").performClick()
+            ui.onNodeWithText(browser.sidebar.space.label).performScrollTo().performClick()
+            assertNull(loaded("/again Temp Temp").temporary)
+            ui.runOnIdle { browser.panel = Panel.Containers }
+            ui.onNodeWithContentDescription("Remove 127.0.0.1").performScrollTo().performClick()
+            assertFalse(browser.prefs.containers.temporary(site.origin))
+        }
+    }
+
     @Test fun shareWithPopupUntilLastCloseEvenWhenUnloaded() {
         TestSite(page = ::fixture).use { site ->
             val browser = model

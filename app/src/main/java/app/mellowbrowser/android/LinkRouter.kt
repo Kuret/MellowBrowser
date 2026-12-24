@@ -43,19 +43,21 @@ internal class LinkRouter(private val model: BrowserModel) {
         apply(safe, choice, external)
     }
 
-    fun choose(request: Panel.PickSpace, destination: Destination, remember: Boolean, subdomains: Boolean) {
+    fun choose(request: Panel.PickSpace, destination: Destination, remember: Boolean, subdomains: Boolean,
+        storage: StorageOnce = StorageOnce.DEFAULT) {
         // The panel identity prevents stale callbacks from reopening a link or consuming a newer one.
         if (model.panel !== request) return
         val choice = decision(request.url, destination) ?: return
         model.panel = null
-        val opened = apply(request.url, choice, request.external)
+        val opened = apply(request.url, choice, request.external, storage)
         if (opened && remember) {
             val host = Address.domain(request.url) ?: return
             LinkRule.create(host, subdomains, destination)?.let { model.setRule(it) }
         }
     }
 
-    private fun apply(url: String, choice: LinkDecision, external: Boolean): Boolean {
+    private fun apply(url: String, choice: LinkDecision, external: Boolean,
+        storage: StorageOnce = StorageOnce.DEFAULT): Boolean {
         model.dismiss()
         val target = choice.target
         fun fallback(): Boolean {
@@ -65,7 +67,7 @@ internal class LinkRouter(private val model: BrowserModel) {
         when (target.kind) {
             DestinationKind.SPACE, DestinationKind.FOLDER -> {
                 val opened = target.open(model.sidebar, url) ?: return fallback()
-                model.change(opened)
+                model.openInSidebar(opened, storage)
                 choice.rule?.let { sources[opened.active!!.id] = it }
             }
             DestinationKind.APP -> {

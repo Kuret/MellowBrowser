@@ -224,6 +224,9 @@ internal fun LinkSheet(model: BrowserModel, url: String, close: () -> Unit) {
             close()
             model.links.manual(url, model.pool.active?.persist == true)
         }
+        if (!model.privateMode) Option("Open in temporary container", Glyph.Clock) {
+            model.open(url, storage = StorageOnce.TEMPORARY)
+        }
         if (!model.privateMode) Option("Open in private tab", Glyph.Locked) { model.privateTabs(url = url) }
         if (!model.privateMode) Option("Choose destination", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
         LinkActions(url, close)
