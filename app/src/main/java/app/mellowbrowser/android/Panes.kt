@@ -148,7 +148,7 @@ internal fun SplitSheet(model: BrowserModel, close: () -> Unit) {
             Line()
         }
         if (state.isSplitMember(view.focus)) {
-            Option("Use desktop split", Glyph.Grid, "Local adjustments leave the split in Zen unchanged.") { panes.desktop() }
+            Option("Use desktop split", Glyph.Grid, "Restore the split from Zen. Layout changes on this device stay local.") { panes.desktop() }
         }
         when {
             !panes.canAdd -> Note("There’s no room for another page at this window size.", Muted)

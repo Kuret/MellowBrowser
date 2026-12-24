@@ -224,7 +224,7 @@ internal fun LinkSheet(model: BrowserModel, url: String, close: () -> Unit) {
             close()
             model.links.manual(url, model.pool.active?.persist == true)
         }
-        Option("Open in space", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
+        Option("Choose destination", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
         LinkActions(url, close)
     }
 }

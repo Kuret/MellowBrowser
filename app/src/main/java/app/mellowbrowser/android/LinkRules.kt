@@ -9,7 +9,7 @@ internal fun LinkRules(model: BrowserModel, close: () -> Unit) {
     var sample by remember { mutableStateOf("") }
     var tested by remember { mutableStateOf<String?>(null) }
     Sheet("Link rules", close) {
-        Note("Choose where to open links from other apps, websites and QR codes. The most specific domain wins.", Muted)
+        Note("Choose where to open links from other apps, websites and QR codes. Mellow uses the most specific matching rule.", Muted)
         Option("Add a rule", Glyph.Plus) { model.panel = Panel.RouteEditor() }
         Entry("Test a link", sample, 2048) { sample = it; tested = null }
         Option("Check destination", Glyph.Enter, "Checks your rules without opening the link.", enabled = sample.isNotBlank()) {
@@ -102,7 +102,7 @@ internal fun RouteEditor(model: BrowserModel, request: Panel.RouteEditor) {
         if (subs) SwitchOption("Include subdomains", include) { include = it }
         Section("Destination")
         DestinationList(model, address, destination, allowPicker = true) { destination = it }
-        if (!available) Note("This destination is unavailable for the domain. Choose another one.", Danger)
+        if (!available) Note("This destination is unavailable. Choose another one.", Danger)
         Primary("Save rule", enabled = valid) {
             if (valid) {
                 model.setRule(LinkRule(domain, subs && include, destination), existing?.domain)
@@ -122,7 +122,7 @@ internal fun SpacePicker(model: BrowserModel, request: Panel.PickSpace, close: (
     var subs by remember { mutableStateOf(false) }
     val host = Address.domain(request.url).orEmpty()
     val decision = request.decision
-    Sheet("Open in space", { if (model.panel === request) close() }) {
+    Sheet("Choose destination", { if (model.panel === request) close() }) {
         Note(Address.host(request.url))
         if (decision != null && decision.reason != LinkReason.DEFAULT) Note(decision.explain(model.sidebar), Muted)
         SwitchOption("Remember for this site", save,
@@ -141,7 +141,7 @@ internal fun SiteRouting(model: BrowserModel, tab: LiveTab, host: String) {
     val url = tab.page.url
     val rule = model.profile.rule(url)
     val matched = model.routing.source(tab.id)
-    if (matched != null) Note("Opened by ${matched.domain} → ${matched.destination.label(model.sidebar)}", Muted)
+    if (matched != null) Note("Matched ${matched.domain} → ${matched.destination.label(model.sidebar)}", Muted)
     Option("Link rule", Glyph.Grid, rule?.let { "${it.domain} → ${it.destination.label(model.sidebar)}" } ?: "Use defaults") {
         model.panel = Panel.RouteEditor(host, old = model.profile.routes[host]?.domain, url)
     }

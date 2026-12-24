@@ -92,10 +92,10 @@ class BrowserActivityTest {
                 ui.runOnIdle {
                     model.receive(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.invalid/repeated")))
                 }
-                ui.onNodeWithText("Open in space").assertIsDisplayed()
+                ui.onNodeWithText("Choose destination").assertIsDisplayed()
             }
             ui.onNodeWithText("Open here").performClick()
-            ui.onNodeWithText("Open in space").assertDoesNotExist()
+            ui.onNodeWithText("Choose destination").assertDoesNotExist()
             ui.runOnIdle {
                 assertNull(model.panel)
                 assertEquals(1, model.sidebar.normal.size)

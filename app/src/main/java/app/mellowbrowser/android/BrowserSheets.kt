@@ -143,7 +143,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
         WideSidebarChoices(model)
         Section("Incoming links")
-        Option("Link rules", Glyph.Grid, "Match a domain to a space, folder, Glance or an app.") { model.panel = Panel.Rules }
+        Option("Link rules", Glyph.Grid, "Choose where links open for each domain.") { model.panel = Panel.Rules }
         SwitchOption("Preview links in Glance", prefs.glanceFirst,
             "Preview links from other apps before choosing a space. Closing a preview discards its cookies.") {
             model.configure(prefs.copy(glanceFirst = it))

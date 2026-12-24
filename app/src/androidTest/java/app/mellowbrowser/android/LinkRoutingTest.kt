@@ -36,7 +36,7 @@ class LinkRoutingTest {
                     assertEquals("Clients", model.sidebar.space.label)
                     model.panel = Panel.Site
                 }
-                ui.onNodeWithText("Opened by 127.0.0.1 → Clients").performScrollTo().assertIsDisplayed()
+                ui.onNodeWithText("Matched 127.0.0.1 → Clients").performScrollTo().assertIsDisplayed()
                 ui.onNodeWithText("Open somewhere else").performScrollTo().performClick()
                 ui.onNodeWithText("Home").performClick()
                 ui.runOnIdle {
