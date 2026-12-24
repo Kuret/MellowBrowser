@@ -29,6 +29,7 @@ internal class Glances(private val model: BrowserModel) {
     fun show(url: String, external: Boolean = false) {
         val safe = Address.web(url) ?: return
         if (!model.ready || model.recovering) return
+        if (model.shielded) return model.locks.request { show(safe, external) }
         if (current != null) {
             if (queue.size >= 24) {
                 model.notice("Close a preview before opening more links.")
@@ -63,6 +64,10 @@ internal class Glances(private val model: BrowserModel) {
     /** Never transfer a preview's Gecko session or cookies to another container. */
     fun promote(expected: LiveTab, owner: String, folder: String? = null, action: GlanceAction = GlanceAction.TAB): String? {
         if (current !== expected) return null
+        if (model.locked(owner)) {
+            model.locks.request { promote(expected, owner, folder, action) }
+            return null
+        }
         val before = model.sidebar
         if (before.items[owner]?.kind != "space") return null
         if (folder != null && before.items[folder]?.let {
@@ -151,7 +156,7 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                 HorizontalDivider(color = Hairline)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (choose) {
-                        val state = model.sidebar
+                        val state = model.publicSidebar
                         val chosen = state.items[folderSpace]?.takeIf { it.kind == "space" }
                         LazyColumn(contentPadding = PaddingValues(8.dp)) {
                             item {

@@ -58,6 +58,8 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
 
 internal interface BrowserEvents {
     fun tabSettings(id: String): Preferences
+    fun protectedTab(id: String): Boolean
+    fun hiddenTab(id: String): Boolean
     fun pageChanged(id: String, page: Page, finished: Boolean)
     fun iconArrived(host: String, data: String)
     fun openWindow(opener: String, url: String, container: String?): String?
@@ -101,7 +103,8 @@ internal class SessionPool(
     val permissions = SitePermissions(application, runtime) { active?.takeIf { foreground } }
     init {
         application.alerts.allowed = { origin ->
-            sessions.values.any { it.durable && Access.NOTIFICATIONS in it.grants && Address.origin(it.page.url) == origin }
+            regular.values.none { events.protectedTab(it.id) && Address.origin(it.page.url) == origin } &&
+                sessions.values.any { it.durable && Access.NOTIFICATIONS in it.grants && Address.origin(it.page.url) == origin }
         }
     }
     private val regularIcons = mutableStateMapOf<String, Bitmap>()
@@ -201,6 +204,18 @@ internal class SessionPool(
         return clean == true && settled()
     }
 
+    fun enforceLocks(restricted: Boolean) {
+        application.alerts.withdrawHidden()
+        for (tab in regular.values.toList()) {
+            if (!events.protectedTab(tab.id)) continue
+            application.video.release(tab)
+            application.playback.detach(tab)
+            if (!restricted) continue
+            if (tab.grants.isNotEmpty() || tab.playing || tab.fullscreen) release(tab)
+            else if (tab.onScreen) activate(tab, false)
+        }
+    }
+
     fun foreground(value: Boolean) {
         foreground = value
         val glance = preview
@@ -209,7 +224,7 @@ internal class SessionPool(
     }
 
     private fun activate(tab: LiveTab, value: Boolean) {
-        if (!tab.session.isOpen) return
+        if (!tab.session.isOpen || value && events.hiddenTab(tab.id)) return
         if (value) {
             tab.unloading = false
             if (tab.durable) events.archiveIdle(tab.id, false)
@@ -264,9 +279,9 @@ internal class SessionPool(
 
     /** All panes remain active in Gecko. Only the focused one owns prompts and the extension tab. */
     fun display(sidebar: Sidebar, ids: List<String>) {
-        val selected = sidebar.active?.id
+        val selected = sidebar.active?.id?.takeUnless(events::hiddenTab)
         if (selected != null && selected !in ids) return
-        val next = if (selected == null) emptyMap() else ids.distinct().filter(sidebar::canDisplay)
+        val next = if (selected == null) emptyMap() else ids.distinct().filter(sidebar::canDisplay).filterNot(events::hiddenTab)
             .associateWith { obtain(sidebar, it) }
         val old = active
         val current = next[selected]
@@ -433,7 +448,7 @@ internal class SessionPool(
     // Gecko's context ID is immutable once a session opens. Retire the old document before
     // issuing a new top-level load, without forwarding POST data, a referrer or any history.
     private fun replaceStorage(tab: LiveTab, url: String) {
-        if (sessions[tab.id] !== tab) return
+        if (sessions[tab.id] !== tab || events.hiddenTab(tab.id)) return
         val now = android.os.SystemClock.elapsedRealtime()
         val previous = tab.storageChanges.filter { now - it < 15_000 }
         if (previous.size >= 8) {
@@ -461,7 +476,7 @@ internal class SessionPool(
     }
 
     private fun attachWindow(child: LiveTab, opener: LiveTab) {
-        if (sessions[child.id] !== child) return
+        if (sessions[child.id] !== child || events.hiddenTab(child.id)) return
         if (!child.session.isOpen) {
             sessions.remove(child.id)
             events.pageClosed(child.id)
@@ -481,7 +496,7 @@ internal class SessionPool(
     private inner class Delegates(private val tab: LiveTab) : GeckoSession.NavigationDelegate,
         GeckoSession.ProgressDelegate, GeckoSession.HistoryDelegate, GeckoSession.ContentDelegate, ContentBlocking.Delegate, MediaSession.Delegate {
 
-        private val live get() = sessions[tab.id] === tab || preview === tab
+        private val live get() = !events.hiddenTab(tab.id) && (sessions[tab.id] === tab || preview === tab)
         private val visible get() = live && preview == null && active === tab
 
         private fun changed(finished: Boolean = false) {
@@ -489,9 +504,14 @@ internal class SessionPool(
         }
 
         override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
-            if (!live) return
+            if (!live) {
+                if (events.hiddenTab(tab.id)) mediaSession.pause()
+                return
+            }
             tab.playing = true
-            if (foreground || application.playback.owner?.tab === tab) application.playback.playing(tab, mediaSession)
+            if (!events.protectedTab(tab.id) && (foreground || application.playback.owner?.tab === tab)) {
+                application.playback.playing(tab, mediaSession)
+            }
         }
 
         override fun onPause(session: GeckoSession, mediaSession: MediaSession) {

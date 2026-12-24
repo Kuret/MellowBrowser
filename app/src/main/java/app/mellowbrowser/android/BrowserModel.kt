@@ -24,6 +24,7 @@ internal sealed interface Panel {
     data object Downloads : Panel
     data object Updates : Panel
     data object Settings : Panel
+    data object Locks : Panel
     data object Rules : Panel
     data object GlanceSettings : Panel
     data object Controls : Panel
@@ -96,6 +97,23 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     val spacePrefs get() = prefs.forSpace(sidebar.current)
     override fun tabSettings(id: String) = profile.tabPreferences(id)
+    val locks = SpaceLocks(application, viewModelScope, ::accessChanged, ::notice)
+    val restricted get() = !privateMode && locks.restricted
+    override fun protectedTab(id: String): Boolean {
+        val tab = regular.sidebar.items[id] ?: return false
+        return locks.enabled && (tab.essential || tab.space in locks.spaces)
+    }
+    override fun hiddenTab(id: String) = locks.restricted && (protectedTab(id) || recovering)
+    fun locked(id: String?) = restricted && id != null && (id in locks.spaces || protectedTab(id))
+    val shielded get() = restricted && (recovering || locked(sidebar.current) || locked(sidebar.active?.id) ||
+        sync.signingIn != null || addons.popup != null || panel?.let(::sensitive) == true)
+    val publicSidebar by derivedStateOf {
+        if (!restricted) sidebar else sidebar.copy(items = sidebar.items.filterValues {
+            it.kind == "space" || !it.essential && it.space !in locks.spaces
+        })
+    }
+    private val publicLibrary by derivedStateOf { profile.publicSearch(locks.spaces) }
+
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
     val feeds = FeedCache()
@@ -129,7 +147,15 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     var drawer by mutableStateOf(false)
     var docked by mutableStateOf(false)
     var railVisible = false
-    var panel by mutableStateOf<Panel?>(null)
+    private var sheet by mutableStateOf<Panel?>(null)
+    var panel: Panel?
+        get() = sheet
+        set(value) {
+            if (value != null && restricted && sensitive(value)) {
+                val previous = sheet
+                locks.request { if (sheet === previous && !privateMode) sheet = value }
+            } else sheet = value
+        }
     var pageSearch by mutableStateOf<PageSearch?>(null)
     var finder by mutableStateOf<Finder?>(null)
     var file by mutableStateOf<WebResponse?>(null)
@@ -138,6 +164,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     init {
         viewModelScope.launch {
             val loaded = try {
+                locks.load()
                 withContext(Dispatchers.IO) { store.read() }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -168,6 +195,49 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             addonUpdates.foreground(foreground)
             if (sync.connected) loaded.checkpoint?.let { library.load(it.account, prefs) }
         }
+    }
+
+    private fun sensitive(value: Panel): Boolean = when (value) {
+        Panel.Menu, Panel.Settings, Panel.Locks, Panel.Updates, Panel.About, Panel.Toolbar, Panel.Controls,
+        Panel.GlanceSettings, is Panel.Transfer, is Panel.PickSpace -> false
+        is Panel.TabHistory -> locked(value.tab.id)
+        is Panel.Reader -> locked(value.tab.id)
+        is Panel.Actions -> locked(value.id)
+        is Panel.Defaults -> locked(value.space)
+        is Panel.Appearance -> locked(value.space)
+        else -> true
+    }
+
+    private fun accessChanged() {
+        if (!ready) return
+        pool.enforceLocks(locks.restricted)
+        if (privateMode) return
+        if (restricted) {
+            glances.clear()
+            addons.closePopup()
+            undo = null
+            routing.clear()
+            panes.reset()
+            feeds.clear()
+            catalog.reset()
+            val keep = sheet?.takeIf { !shielded && (it is Panel.Transfer || it is Panel.Appearance) }
+            dismiss()
+            sheet = keep
+            file?.body?.close()
+            file = null
+            if (preserved != null && !recoveryBusy) closeRecoveryPreview()
+        }
+        pool.reconcile(sidebar)
+    }
+
+    fun publicSpace(id: String) {
+        if (!restricted || recovering || locked(id) || sidebar.items[id]?.kind != "space") return
+        if (sync.signingIn != null) sync.cancelLogin()
+        addons.closePopup()
+        glances.clear()
+        dismiss()
+        val state = sidebar.switch(id)
+        change(if (locked(state.active?.id)) state.copy(selected = state.selected - id) else state)
     }
 
     // An in-flight sync may finish after changing windows. It only ever sees the regular profile.
@@ -313,7 +383,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
         if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed || profile.archived !== next.archived ||
             profile.preferences.rememberHistory != next.preferences.rememberHistory) journal.retain(next)
+        val checkLocks = locks.enabled && profile.sidebar.items !== next.sidebar.items
         profile = next
+        if (checkLocks) pool.enforceLocks(locks.restricted)
         pool.containers.configure(next)
         routing.retain(next.sidebar)
         store.write(next)
@@ -370,6 +442,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     val combinedLibrary: Profile
         get() {
+            if (restricted) return publicLibrary
             if (privateMode || !sync.connected || profile.checkpoint == null) return profile
             val remote = library.snapshot
             return profile.copy(
@@ -389,6 +462,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun bookmark(page: Page) {
         if (privateMode) return
+        if (restricted) return locks.request { bookmark(page) }
         val own = profile.bookmarks.any { it.url == page.url }
         val remote = library.snapshot.bookmarks.firstOrNull { it.page.url == page.url }
         when {
@@ -490,7 +564,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun applyBatch(review: TabBatch) {
-        if (recovering || panel !is Panel.Bulk) return
+        if (recovering || restricted || panel !is Panel.Bulk) return
         val next = review.applyTo(profile)
         if (next == null) {
             panel = Panel.Bulk()
@@ -543,6 +617,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun reopen(entry: ClosedTab? = profile.closed.firstOrNull(), owner: String? = null) {
         if (entry == null || entry !in profile.closed) return
+        if (restricted) return locks.request { reopen(entry, owner) }
         undo = null
         val next = profile.reopen(entry, owner, newIdentity = sync.busy && profile.checkpoint != null)
         if (next == null) {
@@ -565,13 +640,14 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun notice(message: String) = Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show()
 
     private fun credentialDocument(): Any? {
-        if (!ready || recovering || glances.current != null || addons.popup != null || panel != null ||
+        if (!ready || shielded || recovering || glances.current != null || addons.popup != null || panel != null ||
             finder != null || (drawer && !docked)) return null
         return sync.signingIn ?: pool.active?.takeIf { it.session.isOpen && it.secure && !it.failed }?.document
     }
 
     fun foreground(value: Boolean) {
         foreground = value
+        if (!value) locks.lock()
         pool.foreground(value)
         if (privateMode) return
         if (value) tidyArchive()
@@ -588,6 +664,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun showFinder(edit: Boolean = false, initial: String? = null) {
         if (!ready || recovering || sync.signingIn != null) return
+        if (shielded) return locks.request { showFinder(edit, initial) }
         val item = if (edit) sidebar.active else null
         panel = null
         drawer = false
@@ -618,7 +695,12 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             return
         }
         if (recovering) return
+        if (ready && !privateMode && shielded) {
+            locks.request { receive(intent) }
+            return
+        }
         if (intent.action == WebAlerts.OPEN) {
+            if (locks.restricted) return locks.request { receive(intent) }
             if (privateMode) regularTabs()
             getApplication<MellowBrowser>().alerts.consume(intent, clicked = true)
             return
@@ -668,6 +750,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun open(url: String, owner: String = sidebar.current, background: Boolean = false,
         storage: StorageOnce = StorageOnce.DEFAULT) {
         val safe = Address.web(url) ?: return
+        if (locked(owner)) return locks.request { open(safe, owner, background, storage) }
         dismiss()
         openInSidebar(sidebar.open(safe, owner), storage, background)
     }
@@ -675,6 +758,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun openInSidebar(opened: Sidebar, storage: StorageOnce, background: Boolean = false) {
         if (opened === sidebar) return
         val item = opened.active ?: return
+        if (locked(item.space)) return
         val id = item.id
         if (!privateMode && storage == StorageOnce.PERSISTENT) pool.containers.keepForVisit(id, item.url)
         val next = if (background) opened.copy(selected = sidebar.selected, current = sidebar.current) else opened
@@ -683,6 +767,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun select(id: String) {
+        if (locked(id)) return locks.request { select(id) }
         val item = sidebar.items[id] ?: return
         when {
             item.kind == "folder" && item.live && !recovering && !privateMode -> panel = Panel.LiveFolder(id)
@@ -698,6 +783,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun resetPin(id: String) {
+        if (locked(id)) return locks.request { resetPin(id) }
         if (sidebar.items[id]?.pinned != true) return
         dismiss()
         if (!privateMode) journal.forget(id)
@@ -705,6 +791,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun drop(request: Drop) {
+        if (locked(request.source) || locked(request.target)) return locks.request { drop(request) }
         val before = sidebar
         val after = before.drop(request)
         if (after != before) applyMove(after)
@@ -724,6 +811,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun move(id: String, shelf: Shelf, owner: String = sidebar.current, folder: String? = null) {
+        if (locked(id) || locked(owner) || shelf == Shelf.ESSENTIAL && restricted) {
+            return locks.request { move(id, shelf, owner, folder) }
+        }
         fun apply() {
             panel = null
             change(profile.moveTab(id, shelf, owner, folder))
@@ -735,6 +825,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun remove(id: String) {
+        if (locked(id)) return locks.request { remove(id) }
         val item = sidebar.items[id] ?: return
         if (!sidebar.canRemove(id)) return
         fun apply() {

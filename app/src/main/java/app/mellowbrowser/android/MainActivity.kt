@@ -28,6 +28,7 @@ import org.mozilla.geckoview.GeckoSession
 
 class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
+    private val unlock = UnlockPrompt(this) { model.locks }
     private val credentials = registerForActivityResult(StartIntentSenderForResult()) { result ->
         model.passkeys.finish(result.resultCode, result.data)
     }
@@ -37,33 +38,40 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(0), navigationBarStyle = SystemBarStyle.dark(0))
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             model.receive(intent)
         }
         setContent {
+            val ticket = model.locks.pending
+            LaunchedEffect(ticket) { if (ticket != null) unlock.show(ticket) }
             val space = model.sidebar.space
             val prefs = model.prefs
             val appearance = remember(space, prefs.tints, prefs.mod) { Appearance(prefs.colors(space), prefs.mod) }
             MellowTheme(appearance) {
                 val login = model.sync.signingIn != null
-                val secure = login || model.privateMode
-                val fullscreen = model.pool.active?.fullscreen == true && !login
+                val secure = !model.ready || login || model.privateMode || model.locks.secure
+                val fullscreen = model.pool.active?.fullscreen == true && !login && !model.shielded
                 val view = LocalView.current
                 DisposableEffect(secure, fullscreen) {
                     val systemBars = WindowInsetsCompat.Type.systemBars()
                     val controller = WindowCompat.getInsetsController(window, view)
                     if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     if (fullscreen) {
                         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                         controller.hide(systemBars)
                     }
                     onDispose {
-                        if (secure) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         if (fullscreen) controller.show(systemBars)
                     }
                 }
-                if (model.privateMode) PrivateWindow { BrowserWindow(model) } else BrowserWindow(model)
+                when {
+                    model.shielded -> LockScreen(model)
+                    model.privateMode -> PrivateWindow { BrowserWindow(model) }
+                    else -> BrowserWindow(model)
+                }
             }
         }
     }
@@ -78,6 +86,7 @@ class MainActivity : ComponentActivity() {
         val runtime = (application as MellowBrowser).runtime
         if (runtime.activityDelegate === geckoActivity) runtime.activityDelegate = null
         model.foreground(false)
+        unlock.cancel()
         super.onStop()
     }
 
@@ -92,7 +101,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        if (!event.isCtrlPressed || !model.ready || model.recovering || model.sync.signingIn != null ||
+        if (!event.isCtrlPressed || !model.ready || model.shielded || model.recovering || model.sync.signingIn != null ||
             model.addons.popup != null || model.glances.current != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
         val command = event.controlKey()?.let(model.prefs.controls::command)
             ?: return super.onKeyShortcut(keyCode, event)
@@ -166,8 +175,8 @@ private fun BrowserWindow(model: BrowserModel) {
                     }
                     if (finder != null) key(finder) {
                         val devices = model.library.snapshot.devices
-                        val remote = remember(devices, model.prefs.syncTabs, model.sync.connected) {
-                            if (model.prefs.syncTabs && model.sync.connected) devices.flatMap { device ->
+                        val remote = remember(devices, model.prefs.syncTabs, model.sync.connected, model.restricted) {
+                            if (!model.restricted && model.prefs.syncTabs && model.sync.connected) devices.flatMap { device ->
                                 device.tabs.map { app.mellowbrowser.core.RemotePage(device.device, it) }
                             } else emptyList()
                         }

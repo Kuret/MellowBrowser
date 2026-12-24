@@ -59,7 +59,7 @@ internal fun ResizeHandle(
 
 @Composable
 internal fun IconRail(model: BrowserModel, modifier: Modifier, expand: () -> Unit) {
-    val sidebar = model.sidebar
+    val sidebar = model.publicSidebar
     val items = remember(sidebar.items, sidebar.current, sidebar.active?.id, model.prefs.separateEssentials) {
         sidebar.visibleEssentials(model.prefs.separateEssentials) +
             sidebar.pins(includeCollapsed = true).map { it.item }.filter { it.isTab } + sidebar.normal

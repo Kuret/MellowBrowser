@@ -59,6 +59,9 @@ internal class LinkRouter(private val model: BrowserModel) {
         // The panel identity prevents stale callbacks from reopening a link or consuming a newer one.
         if (model.panel !== request) return
         val choice = decision(request.url, destination) ?: return
+        if (model.locked(choice.target.id)) {
+            return model.locks.request { choose(request, destination, remember, subdomains, storage) }
+        }
         model.panel = null
         val opened = apply(request.url, choice, request.external, storage)
         if (opened && remember) {
@@ -69,8 +72,12 @@ internal class LinkRouter(private val model: BrowserModel) {
 
     private fun apply(url: String, choice: LinkDecision, external: Boolean,
         storage: StorageOnce = StorageOnce.DEFAULT): Boolean {
-        model.dismiss()
         val target = choice.target
+        if (model.shielded || model.locked(target.id)) {
+            model.locks.request { apply(url, choice, external, storage) }
+            return false
+        }
+        model.dismiss()
         fun fallback(): Boolean {
             model.panel = Panel.PickSpace(url, external, choice.copy(reason = LinkReason.MISSING))
             return false

@@ -48,6 +48,12 @@ internal class SpaceLocks(
         ticket.proceed()
     }
 
+    fun unavailable(ticket: Request) {
+        if (pending !== ticket) return
+        finish(ticket, false)
+        notice("Check biometric access in Android settings and try again.")
+    }
+
     fun lock() {
         pending = null
         val refresh = granted && enabled
@@ -98,7 +104,7 @@ internal class UnlockPrompt(private val activity: ComponentActivity, private val
         val state = locks()
         if (state.pending !== ticket) return
         if (active != null || !available(activity)) {
-            state.finish(ticket, false)
+            state.unavailable(ticket)
             return
         }
         active = ticket
@@ -108,7 +114,7 @@ internal class UnlockPrompt(private val activity: ComponentActivity, private val
             })
         } catch (_: Exception) {
             active = null
-            state.finish(ticket, false)
+            state.unavailable(ticket)
         }
     }
 

@@ -29,7 +29,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
     val tab = model.pool.active
     val current = model.sidebar.active
     SidebarContent(
-        sidebar = model.sidebar, modifier = modifier, icons = model.pool.icons,
+        sidebar = model.publicSidebar, modifier = modifier, icons = model.pool.icons,
         select = model::select, close = model::remove, commit = model::drop, reset = model::resetPin, actions = { model.panel = Panel.Actions(it) },
         newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
         separateEssentials = model.prefs.separateEssentials, positions = model.sidebarPositions,
@@ -49,7 +49,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
                 edit = { model.showFinder(edit = true) },
                 details = { model.panel = if (current != null) Panel.Site else Panel.Menu },
             )
-            if (!model.privateMode) ExtensionStrip(model) { model.drawer = false }
+            if (!model.privateMode && !model.restricted) ExtensionStrip(model) { model.drawer = false }
         },
     )
 }

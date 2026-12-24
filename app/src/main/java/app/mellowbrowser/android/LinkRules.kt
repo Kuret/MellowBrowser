@@ -35,7 +35,7 @@ private fun DestinationList(
     model: BrowserModel, url: String?, selected: Destination?, allowPicker: Boolean,
     choose: (Destination) -> Unit,
 ) {
-    val state = model.sidebar
+    val state = model.publicSidebar
     val apps = remember(url) { url?.let(model.links::targets).orEmpty() }
     var showFolders by remember { mutableStateOf(selected?.kind == DestinationKind.FOLDER) }
     val hasFolders = remember(state.items) { state.items.values.any { it.kind == "folder" && !it.live } }
@@ -112,7 +112,7 @@ internal fun RouteEditor(model: BrowserModel, request: Panel.RouteEditor) {
         DestinationList(model, address, destination, allowPicker = true) { destination = it }
         if (!available) Note("This destination is unavailable. Choose another one.", Danger)
         Primary("Save rule", enabled = valid) {
-            if (valid && rule != null) {
+            if (valid) {
                 model.setRule(rule, request.old)
                 finish()
             }
@@ -134,7 +134,7 @@ internal fun SpacePicker(model: BrowserModel, request: Panel.PickSpace, close: (
     var once by remember { mutableStateOf(StorageOnce.DEFAULT) }
     Sheet("Choose destination", { if (model.panel === request) close() }) {
         Note(Address.host(request.url))
-        if (decision != null && decision.reason != LinkReason.DEFAULT) Note(decision.explain(model.sidebar), Muted)
+        if (decision != null && decision.reason != LinkReason.DEFAULT) Note(decision.explain(model.publicSidebar), Muted)
         SwitchOption("Remember for this site", save,
             when {
                 decision?.rule?.path?.isNotEmpty() == true -> "This saves a domain rule. More specific patterns still take priority."

@@ -53,6 +53,13 @@ internal class WebAlerts(private val context: Context) : WebNotificationDelegate
         remove(entry.key, false)
     }
 
+    fun withdrawHidden() {
+        for ((key, message) in shown.toMap()) {
+            val origin = message.source?.let(Address::origin)
+            if (origin == null || allowed?.invoke(origin) != true) remove(key, false)
+        }
+    }
+
     fun consume(intent: Intent, clicked: Boolean) {
         val key = intent.getStringExtra("key") ?: return
         remove(key, clicked)

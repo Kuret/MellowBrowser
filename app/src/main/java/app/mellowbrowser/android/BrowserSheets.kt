@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
 internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
+        Panel.Locks -> SpaceLockSettings(model, close)
         Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
         is Panel.Transfer -> SettingsTransfer(model, panel.file, close)
         Panel.Controls -> ControlSettings(model, close)
@@ -124,7 +125,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
                 Option("Split view", Glyph.Grid) { model.panel = Panel.Split }
             }
             val video = model.getApplication<MellowBrowser>().video
-            if (video.supported && !tab.session.settings.usePrivateMode) {
+            if (video.supported && !tab.session.settings.usePrivateMode && !model.protectedTab(tab.id)) {
                 Option(if (tab.inPicture) "Close picture-in-picture" else "Picture-in-picture", Glyph.Out,
                     enabled = !tab.failed) {
                     close()
@@ -139,6 +140,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         }
         model.updates.offered?.let { release ->
             Option("Update to ${release.version}", Glyph.Reload, color = Peach) { model.panel = Panel.Updates }
+        }
+        if (model.locks.enabled && !model.restricted) {
+            Option("Lock now", Glyph.Locked) { model.locks.lock() }
         }
         Option("New Tab", Glyph.Plus) { model.showFinder() }
         Option("New private tab", Glyph.Locked) { model.privateTabs(newTab = true) }
@@ -186,6 +190,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         Option("Bottom toolbar", Glyph.Settings) { model.panel = Panel.Toolbar }
         Option("Gestures and keyboard", Glyph.Settings) { model.panel = Panel.Controls }
         Section("Sidebar")
+        Option("Space locks", Glyph.Locked) { model.panel = Panel.Locks }
         Option("Space preferences", Glyph.Settings, model.sidebar.space.label) { model.panel = Panel.Defaults(model.sidebar.current) }
         Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }
         SwitchOption("Reduce motion", prefs.reduceMotion) { model.configure(prefs.copy(reduceMotion = it)) }

@@ -130,6 +130,9 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                 if (!model.recovering && id == state.current && state.batchCandidates().isNotEmpty()) {
                     Option("Select tabs", Glyph.Check) { model.panel = Panel.Bulk() }
                 }
+                if (!model.privateMode && !model.recovering) {
+                    Option("Space locks", Glyph.Locked) { model.panel = Panel.Locks }
+                }
                 Option("Edit space", Glyph.Edit) { model.panel = Panel.Space(id) }
                 Option("New folder", Glyph.Folder) {
                     model.change(state.switch(id))
