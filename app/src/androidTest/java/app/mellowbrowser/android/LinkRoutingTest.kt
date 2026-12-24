@@ -70,7 +70,17 @@ class LinkRoutingTest {
         val original = model.sidebar
         TestSite { "<title>${it.drop(1)}</title>" }.use { target ->
             TestSite {
-                """<title>Tap</title><a href="${target.origin}/clicked" style="position:fixed;inset:0">Go</a>"""
+                """
+                <meta name="viewport" content="width=device-width">
+                <a href="${target.origin}/clicked" style="position:fixed;inset:0">Go</a>
+                <script>
+                function ready() {
+                  if (!document.hasFocus() || document.hidden) requestAnimationFrame(ready);
+                  else requestAnimationFrame(() => { document.title = 'Tap'; });
+                }
+                requestAnimationFrame(ready);
+                </script>
+                """
             }.use { start ->
                 val work = original.createSpace("Work", null, "builtin-3").addFolder("Research")
                 val folder = work.pins().first().item.id
@@ -95,7 +105,11 @@ class LinkRoutingTest {
                         model.open(start.origin.replace("127.0.0.1", "localhost") + "/start")
                     }
                     ui.waitUntil(15_000) { model.pool.active?.let { it.progress == 100 && it.page.title == "Tap" } == true }
-                    ui.onRoot().performTouchInput { click(center) }
+                    ui.onRoot().performTouchInput {
+                        down(center)
+                        advanceEventTime(80)
+                        up()
+                    }
                     ui.waitUntil(15_000) { model.pool.active?.page?.title == "clicked" }
                     ui.runOnIdle {
                         assertEquals(folder, model.sidebar.active!!.folder)
