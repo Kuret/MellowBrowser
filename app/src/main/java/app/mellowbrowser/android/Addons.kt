@@ -43,6 +43,36 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         }, { failed() })
     }
 
+    /** APP and USER are distinct Gecko flags. Recovery never enables a user-disabled extension. */
+    suspend fun recovery(disable: Boolean, keepOff: Set<String> = emptySet()): Boolean {
+        closePopup()
+        prompt?.answer?.invoke(false)
+        while (busy) delay(50)
+        busy = true
+        error = false
+        return try {
+            val source = WebExtensionController.EnableSource.APP
+            val extensions = checkNotNull(controller.list().value()).filterNot { it.isBuiltIn }
+            for (item in extensions) {
+                val held = item.metaData.disabledFlags and WebExtension.DisabledFlags.APP != 0
+                if (disable && item.metaData.enabled) controller.disable(item, source).value()
+                if (!disable && held) {
+                    if (item.id in keepOff) controller.disable(item, WebExtensionController.EnableSource.USER).value()
+                    controller.enable(item, source).value()
+                }
+            }
+            val after = checkNotNull(controller.list().value()).filterNot { it.isBuiltIn }
+            if (disable) check(after.none { it.metaData.enabled })
+            else check(after.none { it.id in keepOff && it.metaData.enabled })
+            refresh()
+            true
+        } catch (e: Exception) {
+            failed()
+            if (e is CancellationException) throw e
+            false
+        }
+    }
+
     fun install(input: String) {
         if (busy) return
         busy = true

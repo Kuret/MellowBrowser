@@ -39,6 +39,12 @@ class AddonsTest {
                     while (addons.popup == null) delay(100)
                     assertTrue(addons.popup!!.session.isOpen)
                     addons.closePopup()
+                    assertTrue(addons.recovery(true))
+                    while (addons.busy) delay(100)
+                    assertFalse(addons.installed.single { it.id == ubo }.metaData.enabled)
+                    assertTrue(addons.recovery(false))
+                    while (addons.busy) delay(100)
+                    assertTrue(addons.installed.single { it.id == ubo }.metaData.enabled)
                     addons.setEnabled(extension, false)
                     while (addons.busy) delay(100)
                     val disabled = addons.installed.single { it.id == ubo }
