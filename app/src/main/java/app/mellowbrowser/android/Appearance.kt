@@ -2,6 +2,7 @@ package app.mellowbrowser.android
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -44,6 +45,21 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
         return
     }
     val shared = remember(code) { MellowMod.parse(code) }
+    fun applyAppearance(tint: Tint, mod: MellowMod) {
+        if (model.sidebar.items[id]?.kind != "space" || model.privateMode || model.recovering) return
+        val oldTint = model.prefs.tints[id] ?: Tint.DESKTOP
+        val oldMod = model.prefs.mod
+        model.configure(model.prefs.withTint(id, tint).copy(mod = mod))
+        if (oldTint != tint || oldMod != mod) {
+            model.undo = Undo("Appearance updated") {
+                if (!model.privateMode && !model.recovering && model.prefs.mod == mod) {
+                    val current = model.prefs.copy(mod = oldMod)
+                    model.configure(if (model.sidebar.items[id]?.kind == "space") current.withTint(id, oldTint) else current)
+                }
+            }
+        }
+        close()
+    }
     val preview = remember(tint, space, mod) { Appearance(SpaceColors.from(space, tint), mod) }
     Sheet("Appearance", close) {
         Column(Modifier.fillMaxWidth().padding(8.dp).clip(SmallCorner).background(preview.rail).padding(10.dp),
@@ -61,10 +77,7 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
             }
             OneLine(if (mod.controlsLeft) "Glance controls on the left" else "Glance controls on the right", size = 12.sp)
         }
-        Primary("Apply appearance") {
-            if (model.sidebar.items[id]?.kind == "space") model.configure(model.prefs.withTint(id, tint).copy(mod = mod))
-            close()
-        }
+        Primary("Apply appearance") { applyAppearance(tint, mod) }
         Section("Theme for ${space.label}")
         if (!model.privateMode && !model.recovering) {
             Option("Edit Zen theme", Glyph.Edit, "Choose colors for this space across devices.") { editing = true }
@@ -83,6 +96,23 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
         for ((label, preset) in MellowMod.presets) {
             ChoiceLine(label, preset == mod) { mod = preset }
         }
+        ModSize("Tile height", mod.tileHeight, 48..72, 2, "dp") { mod = mod.copy(tileHeight = it) }
+        ModSize("Tab text", mod.tabSize, 14..20, 1, "sp") { mod = mod.copy(tabSize = it) }
+        SwitchOption("Glance controls on the left", mod.controlsLeft) { mod = mod.copy(controlsLeft = it) }
+        Option("Share preset", Glyph.Share, "Share only the layout values in this preview.") {
+            val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, mod.share())
+            runCatching { context.startActivity(Intent.createChooser(share, "Share Mellow Mod")) }
+                .onFailure { model.notice("No app available for sharing") }
+        }
+        JsonFiles(model, "preset", "mellow-mod.json", 512, { mod.share() }) { input ->
+            code = input
+            val preset = MellowMod.parse(input)
+            if (preset == null) model.notice("This preset is invalid or unsupported.")
+            else {
+                mod = preset
+                model.notice("Preview ready. Review it before applying.")
+            }
+        }
         Option("Copy preset", Glyph.Copy, "Copies only the layout values shown here.") {
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
                 ClipData.newPlainText("Mellow Mod", mod.share()))
@@ -97,8 +127,16 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
         }
         Line()
         Option("Reset theme and Mods", Glyph.Reload, "Restore this space’s Zen theme and use Classic in all spaces.") {
-            model.configure(model.prefs.withTint(id, Tint.DESKTOP).copy(mod = MellowMod()))
-            close()
+            applyAppearance(Tint.DESKTOP, MellowMod())
         }
+    }
+}
+
+@Composable
+private fun ModSize(label: String, value: Int, range: IntRange, step: Int, unit: String, set: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OneLine("$label · $value $unit", Modifier.weight(1f))
+        ActionIcon(Glyph.Down, "Decrease $label", enabled = value > range.first) { set((value - step).coerceIn(range)) }
+        ActionIcon(Glyph.Up, "Increase $label", enabled = value < range.last) { set((value + step).coerceIn(range)) }
     }
 }
