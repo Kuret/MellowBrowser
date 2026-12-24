@@ -42,6 +42,9 @@ class NavigationTest {
                 }
                 ui.runOnIdle { model.select(first.id) }
                 ui.waitUntil(15_000) { model.pool.active?.back == true && model.pool.active?.progress == 100 }
+                ui.waitUntil(10_000) { model.metrics.firstPaint >= 0 && model.metrics.switch >= 0 }
+                android.util.Log.i("MellowMetrics", "firstPagePaintMs=${model.metrics.firstPaint}")
+                android.util.Log.i("MellowMetrics", "tabSwitchMs=${model.metrics.switch}")
                 ui.runOnIdle {
                     assertNotSame(first.session, model.pool.active!!.session)
                     model.pool.active!!.session.goBack()

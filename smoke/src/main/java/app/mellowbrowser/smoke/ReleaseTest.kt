@@ -25,8 +25,11 @@ class ReleaseTest {
         checkNotNull(phone.wait(Until.findObject(selector), 20_000)) { "Missing $selector" }
 
     @Test fun launchAndOpenFinder() {
+        val started = android.os.SystemClock.elapsedRealtime()
         start()
-        find(By.desc("New Tab")).click()
+        val newTab = find(By.desc("New Tab"))
+        android.util.Log.i("MellowMetrics", "launchMs=${android.os.SystemClock.elapsedRealtime() - started}")
+        newTab.click()
         find(By.desc("Search or enter address"))
         phone.pressBack()
         if (phone.hasObject(By.desc("Search or enter address"))) phone.pressBack()

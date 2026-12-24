@@ -23,6 +23,8 @@ for suite in app:Debug tablet:Debug smoke:Smoke; do
     result="$module/build/outputs/androidTest-results/managedDevice/${variant,,}/$device/TEST-$device.xml"
     python3 - "$result" <<'PY'
 import os
+from pathlib import Path
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -31,5 +33,15 @@ run = [case for case in tests if case.find("skipped") is None]
 print(f"{len(run)} of {len(tests)} tests ran")
 if not run or (os.getenv("NETWORK") == "true" and len(run) != len(tests)):
     sys.exit(1)
+metrics = []
+for logfile in Path(sys.argv[1]).parent.glob("logcat-*.txt"):
+    for label, value in re.findall(r"MellowMetrics:\s+(launchMs|firstPagePaintMs|tabSwitchMs)=(\d+)",
+                                   logfile.read_text(errors="replace")):
+        metrics.append(f"- {label} = {value} ms")
+if metrics:
+    print("\n".join(metrics))
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print("\n".join(metrics), file=summary)
 PY
 done

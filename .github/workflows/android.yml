@@ -192,6 +192,7 @@ jobs:
           test "$actual" = "$expected"
           grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/signers"
           sha256sum "$APK" > "$APK.sha256"
+          echo "Signed ARM64 APK · $(stat -c %s "$APK") bytes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the verified APK
         env:
