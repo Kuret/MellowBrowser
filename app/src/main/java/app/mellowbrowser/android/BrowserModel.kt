@@ -676,7 +676,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             response.body?.close()
             return
         }
-        if (downloads.begin(response, uri, privateMode) == null) notice("Couldn’t start download")
+        if (downloads.begin(response, uri, privateMode) == null) notice("Couldn’t start the download")
         else panel = Panel.Downloads
     }
 
