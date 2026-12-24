@@ -154,7 +154,7 @@ private fun BrowserWindow(model: BrowserModel) {
     }
     Column(Modifier.fillMaxSize().background(Ink).windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (model.privateMode && !full) PrivateBar(model)
-        if (model.ready && model.storageError) Note("Couldn’t save changes on this device.", Danger)
+        if (model.ready && model.storageError) Note("Couldn’t save changes on this device. Check available storage.", Danger)
         when {
             !model.ready -> {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { MellowMark(104.dp) }

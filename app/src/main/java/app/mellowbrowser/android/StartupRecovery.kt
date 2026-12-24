@@ -36,7 +36,7 @@ internal fun StartupRecovery(issue: StartupIssue, backups: List<Snapshot>, open:
                     if (issue != StartupIssue.LOCKS && backups.isNotEmpty()) {
                         Line()
                         Section("Local sidebar backups")
-                        Note("If the profile still won’t open, you can replace it with a saved sidebar.")
+                        Note("If the profile still won’t open, you can replace it with a sidebar backup.")
                         backups.forEach { copy ->
                             Option(if (copy.slot == 0) "Before import" else "Sidebar backup", Glyph.Clock, copy.timestamp()) {
                                 selection = copy
