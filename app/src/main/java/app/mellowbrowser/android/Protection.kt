@@ -18,6 +18,12 @@ internal class Protection(
         private set
     var strippingApplied by mutableStateOf<Boolean?>(null)
         private set
+    var spaceOverrides = false
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyBackground()
+        }
     var stripParameters = true
         set(value) {
             if (value == field) return
@@ -74,11 +80,20 @@ internal class Protection(
     }
 
     private fun notifyBackground() {
-        port?.postMessage(JSONObject().put("enabled", enabled).put("strip", stripParameters).put("sites", JSONObject(overrides)))
+        port?.postMessage(JSONObject().put("enabled", enabled).put("strip", stripParameters).put("sites", JSONObject(overrides))
+            .put("spaces", spaceOverrides))
     }
 
-    fun attach(session: GeckoSession, allowRejection: (String) -> Boolean, onIcon: (String, Bitmap, String) -> Unit) {
+    fun attach(session: GeckoSession, tracking: () -> Boolean, allowRejection: (String) -> Boolean, onIcon: (String, Bitmap, String) -> Unit) {
         val addon = extension ?: return
+        session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
+            override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any> {
+                val valid = !released && nativeApp == "mellowProtection" && sender.session === session &&
+                    session.isOpen && !session.settings.usePrivateMode && sender.isTopLevel &&
+                    sender.webExtension.id == ID && Address.web(sender.url) != null
+                return GeckoResult.fromValue(!valid || tracking())
+            }
+        }, "mellowProtection")
         session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
             override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any> {
                 val url = Address.web(sender.url)

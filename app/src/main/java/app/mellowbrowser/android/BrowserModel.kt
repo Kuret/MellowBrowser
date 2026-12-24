@@ -90,6 +90,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     val sidebar get() = profile.sidebar
     val prefs get() = profile.preferences
+    override fun tabSettings(id: String) = profile.tabPreferences(id)
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
     val feeds = FeedCache()

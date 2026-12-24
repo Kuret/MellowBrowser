@@ -78,3 +78,30 @@ test("cold-start click removal never re-encodes other query fields or touches PO
   receive({strip: false});
   assert.equal(navigate(go).redirectUrl, undefined);
 });
+
+test("ad requests respect the top-level tab's protection in each space", async () => {
+  let receive, filter;
+  const port = {
+    onMessage: {addListener(callback) { receive = callback; }},
+    onDisconnect: {addListener() {}}, postMessage() {},
+  };
+  const browser = {
+    runtime: {connectNative: () => port},
+    tabs: {async sendMessage(id, message, options) {
+      assert.equal(message, "mellow-tab-protection");
+      assert.equal(options.frameId, 0);
+      if (id === 3) throw new Error("tab not connected");
+      return id !== 2;
+    }},
+    webRequest: {onBeforeRequest: {addListener(callback, options) {
+      if (!options.types) filter = callback;
+    }}},
+  };
+  runInNewContext(script, {browser, URL, setTimeout});
+  receive({enabled: true, spaces: true});
+  for (const [tabId, expected] of [[1, true], [2, false], [3, true]]) {
+    assert.equal((await filter({type: "image", tabId})).cancel, expected);
+  }
+  assert.equal(filter({type: "main_frame", tabId: 1}).cancel, false);
+  assert.equal(filter({type: "image", tabId: 2, incognito: true}).cancel, true);
+});

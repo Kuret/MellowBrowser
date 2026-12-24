@@ -39,11 +39,11 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var protected by mutableStateOf(session.settings.useTrackingProtection)
         private set
 
-    fun applySite(url: String, site: SiteSettings, defaultProtection: Boolean): Boolean {
+    fun applySite(url: String, site: SiteSettings, defaultProtection: Boolean, desktopDefault: Boolean = false): Boolean {
         val domain = Address.domain(url)
         if (desktopOverride?.first != domain) desktopOverride = null
         val filtered = site.protection ?: defaultProtection
-        val useDesktop = desktopOverride?.second ?: site.desktop ?: false
+        val useDesktop = desktopOverride?.second ?: site.desktop ?: desktopDefault
         if (useDesktop == desktop && filtered == protected) return false
         protected = filtered
         session.settings.useTrackingProtection = filtered
@@ -57,6 +57,7 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
 }
 
 internal interface BrowserEvents {
+    fun tabSettings(id: String): Preferences
     fun pageChanged(id: String, page: Page, finished: Boolean)
     fun iconArrived(host: String, data: String)
     fun openWindow(opener: String, url: String, container: String?): String?
@@ -112,8 +113,8 @@ internal class SessionPool(
 
     private fun attach(tab: LiveTab) {
         if (!tab.persist) return
-        protection.attach(tab.session, allowRejection = { url ->
-            rejectCookies && foreground && active === tab && preview == null && !privateMode &&
+        protection.attach(tab.session, { tab.protected }, allowRejection = { url ->
+            events.tabSettings(tab.id).rejectCookies && foreground && active === tab && preview == null && !privateMode &&
                 Address.origin(url) == Address.origin(tab.page.url) && sites[Address.domain(url)]?.keepBanners != true
         }) { origin, bitmap, data ->
             val host = Address.host(origin)
@@ -126,12 +127,11 @@ internal class SessionPool(
     }
 
     private var sites: Map<String, SiteSettings> = emptyMap()
-    private var rejectCookies = false
 
     fun configure(prefs: Preferences, choices: Map<String, SiteSettings>) {
         sites = choices
-        rejectCookies = prefs.rejectCookies
         if (!privateMode) {
+            protection.spaceOverrides = prefs.spaces.values.any { it.protect != null && it.protect != prefs.protect }
             protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
             protection.enabled = prefs.protect
             protection.stripParameters = prefs.stripParameters
@@ -148,8 +148,10 @@ internal class SessionPool(
         }
     }
 
-    private fun applySite(tab: LiveTab, url: String): Boolean =
-        tab.applySite(url, sites[Address.domain(url)] ?: SiteSettings(), privateMode || protection.enabled)
+    private fun applySite(tab: LiveTab, url: String): Boolean {
+        val settings = events.tabSettings(tab.id)
+        return tab.applySite(url, sites[Address.domain(url)] ?: SiteSettings(), privateMode || settings.protect, settings.desktop)
+    }
 
     fun desktopOnce(tab: LiveTab, value: Boolean?) {
         val host = Address.domain(tab.page.url) ?: return
@@ -232,7 +234,12 @@ internal class SessionPool(
             item == null || item.container != tab.container || sidebar.page(item).url != tab.page.url
         }
         stale.forEach { release(it) }
-        if (!recovery && !privateMode) containers.retain(sidebar)
+        if (!recovery && !privateMode) {
+            containers.retain(sidebar)
+            for (tab in sessions.values) {
+                if (applySite(tab, tab.page.url) && tab.id in visibleTabs && tab.session.isOpen) tab.session.reload()
+            }
+        }
         val selected = sidebar.active?.id
         val ids = if (selected in visibleTabs) visibleTabs.keys.filter(sidebar::canDisplay) else listOfNotNull(selected)
         display(sidebar, ids)

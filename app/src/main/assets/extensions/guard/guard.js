@@ -11,6 +11,7 @@ const hosts = [
 ];
 
 let enabled = true;
+let perSpace = false;
 let stripParameters = false;
 let overrides = new Map();
 
@@ -33,6 +34,7 @@ function connect() {
   const config = browser.runtime.connectNative("mellowGuard");
   config.onMessage.addListener(value => {
     enabled = value.enabled === true;
+    perSpace = value.spaces === true;
     stripParameters = value.strip === true;
     overrides = new Map(Object.entries(value.sites || {}).filter(([, flag]) => typeof flag === "boolean"));
     retry = 200;
@@ -44,8 +46,20 @@ function connect() {
   });
 }
 connect();
+// Query only for ad hosts when spaces disagree. The receiving content script
+// belongs to this extension and asks the Gecko session for its tab's setting.
+function filterRequest(request) {
+  if (request.type === "main_frame") return {cancel: false};
+  if (!perSpace || request.incognito || request.tabId == null || request.tabId < 0) {
+    return {cancel: protects(request)};
+  }
+  // Restrict access when the top-level document is still being attached.
+  return browser.tabs.sendMessage(request.tabId, "mellow-tab-protection", {frameId: 0})
+    .then(value => ({cancel: value !== false}), () => ({cancel: true}));
+}
+
 browser.webRequest.onBeforeRequest.addListener(
-  request => ({cancel: request.type !== "main_frame" && protects(request)}),
+  filterRequest,
   {urls: hosts.map(host => "*://*." + host + "/*")},
   ["blocking"]
 );
