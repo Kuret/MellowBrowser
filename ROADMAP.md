@@ -1,17 +1,85 @@
 # Mellow Browser roadmap
 
-Start from [0.1.0](CHANGELOG.md). The six phases below follow the order
-we plan to build and test them. Maintenance runs throughout. Check off
-an item after testing its behavior and, where applicable, recovery.
+See the [changelog](CHANGELOG.md) for released versions. The next four
+milestones build on the original six phases. Keep new features local
+where possible and start background work only when it serves an active
+request. Check off each item after testing its behavior and recovery.
 
 **0.5.0** covers all six phases. Tests exercise imports, pending
 changes and two-way sync on a simulated storage service. On an Android 15
 emulator, the signed 0.2.1 app resumed a paused download, installed 0.5.0
-automatically and reopened an encrypted test space. A live Zen Sync round
-trip and website matching with 1Password still need verification.
+automatically and reopened an encrypted test space. Early use of two-way
+Zen Sync on a foldable went well. We still need to check conflicting edits on
+a disposable signed-in profile and website matching with 1Password.
 
 See [research and design decisions](docs/roadmap-notes.md) for Zen themes,
-Mods, desktop tabs, 1Password and updates.
+Zen Mods, Mellow Mods, desktop tabs, 1Password and updates.
+
+## 0.6.0 — Everyday browsing
+
+- [ ] **Downloads.** Show progress, allow cancellation and keep transfers
+  running when the app is in the background. Handle a lost connection and
+  remove incomplete files where the destination allows it.
+- [ ] **PDFs and printing.** Read PDFs in Mellow, print pages and save a
+  copy as a PDF. Check the system print dialog and cancellation.
+- [ ] **Video and audio.** Add picture-in-picture and background media
+  controls. Keep the controls attached to the matching tab and keep private
+  titles out of notifications.
+- [ ] **Reader mode.** Show the article with adjustable text. Return to the
+  original page without losing the reading position.
+- [ ] **Passkeys.** Use GeckoView and Android Credential Manager for
+  website sign-in. Test cancellation, origin prompts and unavailable providers.
+- [ ] **Persistent splits.** Restore each space’s panes and divider positions
+  after a restart. Keep the focused tab visible when fewer panes fit.
+- [ ] **Toolbar swipes.** Swipe along the bottom toolbar to switch tabs
+  without interfering with the page or the sidebar.
+- [ ] **Tab history.** Hold Back to choose an earlier page in the current tab.
+
+## 0.7.0 — Zen integration
+
+- [ ] **Space themes.** Create and edit synced colors and gradients on
+  mobile. Keep desktop fields that Mellow doesn’t edit.
+- [ ] **Two-way splits.** Send intentional split changes to Zen. Keep
+  adjustments for the current screen local. Check conflicting changes.
+- [ ] **Live Folders.** Open and refresh Zen Live Folders. Keep their source
+  and desktop settings intact. Handle offline and unavailable sources.
+- [ ] **Tab archive.** Archive and restore regular tabs and offer optional
+  automatic cleanup. Protect pins, unfinished work and private tabs.
+- [ ] **Send to device.** Send a tab directly to another signed-in device
+  and receive tabs through the Mozilla account. Handle offline devices.
+- [ ] **Glance controls.** Let people choose how to open, dismiss and keep
+  previews. Check gestures with the keyboard open.
+- [ ] **Shareable Mellow Mods.** Share, preview and import appearance
+  presets. Reject invalid content and keep a way to undo the change.
+
+## 0.8.0 — Personalization and organization
+
+- [ ] **Space preferences.** Override search, protection and browsing
+  settings per space. Make inheritance and reset clear.
+- [ ] **Gestures and keyboard.** Configure gestures and keyboard shortcuts,
+  detect conflicts and restore defaults.
+- [ ] **Bulk actions.** Select multiple tabs to move, organize or close.
+  Preview destructive changes and keep sync safeguards in place.
+- [ ] **Link rules.** Match paths and URL patterns. Explain which rule
+  wins and support a one-time destination.
+- [ ] **Space locks.** Require biometrics to open selected spaces on this
+  device. Cover alternate entry points, previews and app switching.
+- [ ] **Settings transfer.** Export, inspect and import a versioned settings
+  file. Exclude credentials, space locks and browsing data.
+
+## 1.0.0 — Stability and polish
+
+- [ ] **Accessibility and consistency.** Check labels, focus, touch targets,
+  contrast, reduced motion and large text across phone and tablet layouts.
+- [ ] **Battery and memory.** Measure idle work and memory pressure. Reduce
+  avoidable wakeups and release resources without interrupting playback or forms.
+- [ ] **Sync and recovery.** Exercise interrupted writes, conflicting moves,
+  repeated imports, offline changes, backups and recovery with uploads paused.
+- [ ] **Performance checks.** Compare startup, first page paint, tab switching
+  and APK size against repeatable baselines in CI.
+- [ ] **Security and privacy review.** Review account and site boundaries,
+  external inputs, permissions, private data, backups, logs and updates.
+  Document findings, fixes and limits before calling the release stable.
 
 ## Phase 1 — Everyday browsing and recovery
 
