@@ -6,8 +6,9 @@ a page on an unfolded screen or pull it in from the edge on a phone.
 **[Privacy policy](PRIVACY.md)** · [Download the signed APK](https://github.com/Kuret/MellowBrowser/releases/latest) · [Licenses and source](THIRD_PARTY_NOTICES.md)
 
 Mellow Browser is an independent project. Mozilla and Zen do not produce or
-endorse it. Mellow Browser is experimental. Keep a backup of your desktop
-Zen profile before trying two-way sync.
+endorse it. Back up your desktop Zen profile before using two-way sync.
+See the [security and privacy review](docs/security-review.md) for what
+we tested and what still needs checking.
 
 <p align="center">
   <img src="docs/images/sidebar.png" height="420" alt="Mellow Browser sidebar with Essentials, folders and tabs">
@@ -47,8 +48,8 @@ and settings.
 - Press and hold a tab to pin it, add it to Essentials, rename it or move it.
   Hold and drag to rearrange tabs, folders, Essentials and spaces. Drop a tab
   on a folder or space icon to move it there. Tap a space name to create a
-  folder. Press and hold a folder to nest another. Tap a pin’s reset arrow
-  to return to its original address.
+  folder. Press and hold a folder to nest another. To reset a pin or an
+  Essential, press and hold it and choose **Return to pinned page**.
 - Swipe across the sidebar to switch spaces. In **Settings → Appearance**,
   choose **Edit Zen theme** to set up to three colors and adjust opacity.
   With two-way sync on, the changes reach desktop Zen. The other color choices
@@ -262,6 +263,15 @@ extensions disabled and the default appearance. Choose which extensions to
 keep disabled before returning to your previous session or opening a blank
 tab. **Settings → Diagnostics** shows a local report you can review and copy.
 
+If Mellow can’t open your encrypted profile, choose **Try again** first.
+If a local sidebar backup is available, you can choose it and confirm
+**Replace profile**. Mellow checks the original again before replacing it.
+The backup restores spaces, folders and tabs. Local history, bookmarks,
+archived tabs and settings are lost. Cookies and space locks stay on the
+device. No page opens automatically. To resume a connected account,
+choose **Zen Sync → Import fresh sidebar** and review the result before
+enabling two-way sync.
+
 ## Known limitations
 
 - Zen’s Spaces engine must already contain a version 3 sidebar. A plain Firefox
@@ -308,9 +318,30 @@ for suite in DocumentsTest VideoTest; do
 done
 ```
 
-To test an upgrade from an earlier release, run `tools/upgrade.sh v0.5.0`.
+For a smoke test on another Android version, install a
+`google_apis` x86_64 image for that API level and run this command.
+The API 26 image requires the Gradle option for older devices.
+We also test API 37.
+
+```sh
+./gradlew :smoke:phoneSmokeAndroidTest --rerun --no-daemon -PtestPhoneApi=26 \
+  -Pandroid.experimental.testOptions.managedDevices.allowOldApiLevelDevices=true \
+  -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.LargeTest \
+  -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+```
+
+See the [performance checks](docs/performance.md) for the fixtures,
+baselines and limits used before release.
+
+To test an upgrade from an earlier release, run `tools/upgrade.sh v0.8.0`.
 It builds the previous and current optimized x86_64 APKs with the same local
 test key.
+
+To test Android Autofill, run `tools/upgrade.sh --autofill` on an API 35
+`google_apis` x86_64 image. Use `tools/upgrade.sh --autofill --published v1.0.0`
+to check a signed release. A test Autofill service in the separate test APK
+fills two local forms and checks which site Android includes in the save request.
+The test uses a fresh emulator and needs no password manager account.
 
 To test **Browser updates**, run `tools/upgrade.sh --published v0.2.1` with
 the API 35 `google_apis` x86_64 image. This optional network test verifies the
