@@ -30,6 +30,7 @@ internal class Vault(context: Context, private val name: String) {
     }
 
     fun exists() = file.baseFile.exists()
+    val modified get() = file.baseFile.lastModified()
 
     @Synchronized
     fun load(): String? {
