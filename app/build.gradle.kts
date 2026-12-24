@@ -54,6 +54,9 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
         managedDevices.localDevices.create("tablet") {
             device = "Pixel Tablet"
             apiLevel = 35
