@@ -1,0 +1,86 @@
+package app.mellowbrowser.android
+
+import android.view.KeyEvent
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NavigationTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun unloadedPageRestoresHistoryFromAnEncryptedSession() {
+        val model = ui.activity.model
+        val app = ui.activity.application as MellowBrowser
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>$it</title><body style='height:9000px'>alpha beta</body>" }.use { site ->
+            try {
+                ui.runOnIdle { model.open("${site.origin}/first") }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "/first" }
+                val first = model.pool.active!!
+                ui.runOnIdle { first.session.loadUri("${site.origin}/second") }
+                ui.waitUntil(15_000) {
+                    first.page.title == "/second" && first.back && first.progress == 100 &&
+                        app.journal.restore(first)?.size == 2
+                }
+                ui.runOnIdle {
+                    model.open("${site.origin}/other")
+                    model.pool.trim()
+                    assertFalse(first.session.isOpen)
+                }
+                val disk = SessionJournal(app)
+                runBlocking {
+                    delay(800)
+                    disk.load()
+                    assertEquals(2, disk.restore(first)?.size)
+                    disk.finish()
+                }
+                ui.runOnIdle { model.select(first.id) }
+                ui.waitUntil(15_000) { model.pool.active?.back == true && model.pool.active?.progress == 100 }
+                ui.runOnIdle {
+                    assertNotSame(first.session, model.pool.active!!.session)
+                    model.pool.active!!.session.goBack()
+                }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "/first" && model.pool.active?.forward == true }
+                ui.runOnIdle { model.pool.active!!.session.goForward() }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "/second" }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
+    @Test fun undoAndShortcutReopenOnlyTheRequestedTab() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>Read later</title>" }.use { site ->
+            try {
+                ui.runOnIdle { model.open("${site.origin}/reading") }
+                val id = model.sidebar.active!!.id
+                ui.runOnIdle { model.remove(id) }
+                ui.onNodeWithText("Undo").performClick()
+                ui.runOnIdle {
+                    assertEquals(id, model.sidebar.active?.id)
+                    model.remove(id)
+                    val key = KeyEvent(1, 1, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_T, 0,
+                        KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
+                    assertTrue(ui.activity.onKeyShortcut(KeyEvent.KEYCODE_T, key))
+                    assertEquals(id, model.sidebar.active?.id)
+                    assertFalse(model.profile.closed.any { it.tab.id == id })
+                    model.remove(id)
+                    model.forget()
+                    assertTrue(model.profile.closed.isEmpty())
+                    assertNull(model.undo)
+                }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+}

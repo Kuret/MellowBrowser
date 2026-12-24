@@ -51,7 +51,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         private set
     val sidebar get() = profile.sidebar
     val prefs get() = profile.preferences
-    val pool = SessionPool(runtime, this, WebPrompts())
+    private val journal = (application as MellowBrowser).journal
+    val pool = SessionPool(runtime, this, WebPrompts(), journal)
     val addons = Addons(runtime, viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
@@ -72,6 +73,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 storageError = true
                 return@launch
             }
+            journal.load()
+            journal.retain(loaded)
             profile = loaded
             val icons = withContext(Dispatchers.Default) {
                 loaded.icons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
@@ -89,6 +92,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     private fun save(next: Profile, reconcile: Boolean = true) {
         if (!ready || next == profile) return
+        if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed ||
+            profile.preferences.rememberHistory != next.preferences.rememberHistory) journal.retain(next)
         profile = next
         store.write(next)
         if (reconcile) pool.reconcile(next.sidebar)
@@ -152,6 +157,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun forget(page: Page? = null) {
         undo = null
+        if (page == null) pool.clearHistory()
         save(profile.copy(
             history = if (page == null) emptyList() else profile.history - page,
             closed = if (page == null) emptyList() else profile.closed.filterNot {

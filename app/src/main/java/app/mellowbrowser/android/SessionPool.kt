@@ -7,7 +7,8 @@ import androidx.compose.runtime.*
 import app.mellowbrowser.core.*
 import org.mozilla.geckoview.*
 
-internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page) {
+internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page,
+    val persist: Boolean = true) {
     var page by mutableStateOf(initial)
     var progress by mutableIntStateOf(100)
     var secure by mutableStateOf(false)
@@ -43,6 +44,7 @@ internal class SessionPool(
     private val runtime: GeckoRuntime,
     private val events: BrowserEvents,
     val prompts: WebPrompts,
+    private val journal: SessionJournal,
 ) {
     private val sessions = linkedMapOf<String, LiveTab>()
     private val main = Handler(Looper.getMainLooper())
@@ -108,10 +110,20 @@ internal class SessionPool(
         prompts.owner = current.session
         if (existing == null) {
             current.session.open(runtime)
-            current.session.loadUri(current.page.url)
+            val saved = journal.restore(current)
+            if (saved == null) current.session.loadUri(current.page.url)
+            else runCatching { current.session.restoreState(saved) }.onFailure {
+                journal.forget(current.id)
+                current.session.loadUri(current.page.url)
+            }
         }
         activate(current, foreground)
         trim(6)
+    }
+
+    fun clearHistory() {
+        journal.clear()
+        sessions.values.filter { it.persist && it.session.isOpen }.forEach { it.session.purgeHistory() }
     }
 
     fun retry(tab: LiveTab) {
@@ -223,6 +235,10 @@ internal class SessionPool(
         override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { tab.back = canGoBack }
         override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { tab.forward = canGoForward }
 
+        override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) {
+            if (live) journal.capture(tab, sessionState)
+        }
+
         override fun onPageStart(session: GeckoSession, url: String) {
             tab.secure = false
             tab.progress = 1
@@ -244,6 +260,7 @@ internal class SessionPool(
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
             tab.progress = 100
+            if (live && success && !tab.failed && tab.persist) session.flushSessionState()
             if (live && success && !tab.failed) events.pageChanged(tab.id, tab.page, true)
         }
 

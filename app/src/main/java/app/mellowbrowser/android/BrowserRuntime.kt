@@ -8,6 +8,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 class MellowBrowser : Application() {
     // Gecko also creates the Application in child processes. Only an actual
     // browser window needs the runtime, and all windows must share one.
+    internal val journal by lazy { SessionJournal(this) }
     internal val library by lazy { FirefoxLibrary(this) }
 
     val runtime: GeckoRuntime by lazy {
