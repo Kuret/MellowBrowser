@@ -1,0 +1,265 @@
+package app.mellowbrowser.android
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.mellowbrowser.core.*
+import kotlinx.coroutines.*
+import org.mozilla.geckoview.StorageController
+import org.mozilla.geckoview.WebResponse
+
+internal sealed interface Panel {
+    data object Menu : Panel
+    data object Sync : Panel
+    data object Settings : Panel
+    data object Protection : Panel
+    data object Extensions : Panel
+    data object Bookmarks : Panel
+    data object History : Panel
+    data object About : Panel
+    data class PickSpace(val url: String) : Panel
+    data class Actions(val id: String) : Panel
+    data class Link(val url: String) : Panel
+    data class Space(val id: String? = null) : Panel
+    data class Move(val id: String, val toFolder: Boolean = false) : Panel
+    data class Label(val id: String? = null, val parent: String? = null) : Panel
+    class Confirm(val message: String, val label: String, val action: () -> Unit) : Panel
+}
+
+internal class Finder(val value: String, val editId: String? = null)
+
+internal class BrowserModel(application: Application) : AndroidViewModel(application), BrowserEvents {
+    private val runtime = (application as MellowBrowser).runtime
+    private val store = ProfileStore(application) { storageError = true }
+    private var foreground = false
+    private var pendingIntent: Intent? = null
+    var ready by mutableStateOf(false)
+        private set
+    var storageError by mutableStateOf(false)
+        private set
+    var profile by mutableStateOf(Profile())
+        private set
+    val sidebar get() = profile.sidebar
+    val prefs get() = profile.preferences
+    val pool = SessionPool(runtime, this, WebPrompts())
+    val addons = Addons(runtime, viewModelScope)
+    val sync = SyncCoordinator(application, viewModelScope, runtime, store.backup, { profile }, { save(it) })
+    var drawer by mutableStateOf(false)
+    var compactRail by mutableStateOf(false)
+    var panel by mutableStateOf<Panel?>(null)
+    var finder by mutableStateOf<Finder?>(null)
+    var file by mutableStateOf<WebResponse?>(null)
+        private set
+
+    init {
+        viewModelScope.launch {
+            val loaded = try {
+                withContext(Dispatchers.IO) { store.read() }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                storageError = true
+                return@launch
+            }
+            profile = loaded
+            pool.protect(prefs.protect)
+            pool.reconcile(sidebar)
+            ready = true
+            pendingIntent?.let(::receive)
+            pendingIntent = null
+            sync.setForeground(foreground)
+        }
+    }
+
+    private fun save(next: Profile, reconcile: Boolean = true) {
+        if (!ready || next == profile) return
+        profile = next
+        store.write(next)
+        if (reconcile) pool.reconcile(next.sidebar)
+    }
+
+    fun change(next: Sidebar, reconcile: Boolean = true) {
+        val recordsChanged = next.items != sidebar.items
+        val updated = if (profile.checkpoint == null && next.removed.isNotEmpty())
+            next.copy(removed = emptySet()) else next
+        save(profile.copy(sidebar = updated), reconcile)
+        if (recordsChanged) sync.edited()
+    }
+
+    fun configure(value: Preferences) {
+        if (sync.connected && value.includeRegular != prefs.includeRegular) return
+        save(profile.copy(preferences = value), false)
+        pool.protect(value.protect)
+    }
+
+    fun bookmark(page: Page) = save(profile.toggleBookmark(page), false)
+    fun forget(page: Page? = null) = save(profile.copy(
+        history = if (page == null) emptyList() else profile.history - page,
+    ), false)
+
+    fun clearSiteData() {
+        runtime.storageController.clearData(StorageController.ClearFlags.SITE_DATA or
+            StorageController.ClearFlags.ALL_CACHES).accept({ notice("Site data cleared") }, { notice("Couldn’t clear site data") })
+    }
+
+    fun notice(message: String) = Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show()
+
+    fun foreground(value: Boolean) {
+        foreground = value
+        pool.foreground(value)
+        if (ready) sync.setForeground(value)
+    }
+
+    fun showFinder(edit: Boolean = false, initial: String? = null) {
+        if (!ready || sync.signingIn != null) return
+        val item = if (edit) sidebar.active else null
+        panel = null
+        drawer = false
+        finder = Finder(initial ?: item?.let { sidebar.page(it).url }.orEmpty(), item?.id)
+    }
+
+    fun submit(input: String) {
+        val url = Address.resolve(input, prefs.search)?.let(Address::web) ?: return
+        val current = pool.active
+        val editing = finder?.editId
+        if (current != null && editing == current.id && !current.crashed) {
+            dismiss()
+            current.failed = false
+            current.session.loadUri(url)
+        } else open(url)
+    }
+
+    fun receive(intent: Intent) {
+        if (!ready) {
+            pendingIntent = intent
+            return
+        }
+        val text = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            Intent.ACTION_WEB_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
+            else -> null
+        }?.take(16_384)?.trim()?.takeIf(String::isNotBlank) ?: return
+        val url = Address.web(text)
+        if (url == null) {
+            if (intent.action != Intent.ACTION_VIEW) showFinder(initial = text)
+            return
+        }
+        dismiss()
+        if (prefs.askForSpace && sidebar.spaces.size > 1) panel = Panel.PickSpace(url)
+        else open(url)
+    }
+
+    fun pickSpace(request: Panel.PickSpace, id: String) {
+        // A delayed tap on an outgoing dialog must not act on a newer intent.
+        if (panel !== request) return
+        panel = null
+        open(request.url, id)
+    }
+
+    fun dismiss() {
+        panel = null
+        drawer = false
+        finder = null
+    }
+
+    fun open(url: String, owner: String = sidebar.current, background: Boolean = false) {
+        val safe = Address.web(url) ?: return
+        dismiss()
+        val before = sidebar
+        val opened = before.open(safe, owner)
+        change(if (background) opened.copy(selected = before.selected, current = before.current) else opened)
+        if (background) notice("Opened in background")
+    }
+
+    fun select(id: String) {
+        val item = sidebar.items[id] ?: return
+        when {
+            item.kind == "folder" -> change(sidebar.collapse(id))
+            item.kind == "space" -> change(sidebar.switch(id))
+            item.isTab && Address.web(item.url) != null -> {
+                dismiss()
+                change(sidebar.select(id))
+            }
+            else -> notice("This tab needs desktop Zen")
+        }
+    }
+
+    fun move(id: String, shelf: Shelf, owner: String = sidebar.current, folder: String? = null) {
+        fun apply() {
+            panel = null
+            change(profile.moveTab(id, shelf, owner, folder))
+        }
+        if (shelf == Shelf.TAB && sidebar.items[id]?.pinned == true &&
+            profile.checkpoint != null && !prefs.includeRegular) {
+            panel = Panel.Confirm("Remove this pin from Zen and keep the tab on this device?", "Unpin", ::apply)
+        } else apply()
+    }
+
+    fun remove(id: String) {
+        val item = sidebar.items[id] ?: return
+        if (!sidebar.canRemove(id)) return
+        fun apply() {
+            panel = null
+            change(sidebar.remove(id))
+        }
+        if (item.regular) apply()
+        else {
+            val target = if (profile.checkpoint != null) " from all synced devices" else ""
+            panel = Panel.Confirm("Remove “${item.label.take(80)}”$target?", "Remove", ::apply)
+        }
+    }
+
+    override fun pageChanged(id: String, page: Page, finished: Boolean) {
+        change(sidebar.navigate(id, page.url, page.title), reconcile = false)
+        if (finished) save(profile.visit(page), false)
+    }
+
+    override fun openWindow(opener: String, url: String, container: String?): String? {
+        if (opener != sidebar.active?.id) return null
+        val updated = sidebar.open(url, sidebar.current, container)
+        if (updated === sidebar) return null
+        change(updated, reconcile = false)
+        return sidebar.active?.id
+    }
+
+    override fun pageClosed(id: String) {
+        val item = sidebar.items[id] ?: return
+        if (item.regular && sidebar.canRemove(id)) change(sidebar.remove(id))
+        else if (sidebar.active?.id == id) change(sidebar.copy(selected = sidebar.selected - sidebar.current))
+    }
+
+    override fun linkMenu(url: String) { panel = Panel.Link(url) }
+
+    override fun download(response: WebResponse) {
+        if (file != null) response.body?.close() else file = response
+    }
+
+    fun saveDownload(uri: Uri?) {
+        val body = file?.body
+        file = null
+        if (body == null) return
+        val resolver = getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    body.use { stream ->
+                        if (uri != null) checkNotNull(resolver.openOutputStream(uri)).use { stream.copyTo(it) }
+                    }
+                }.isSuccess
+            }
+            if (uri != null) notice(if (saved) "Download saved" else "Download failed")
+        }
+    }
+
+    override fun onCleared() {
+        sync.close()
+        addons.close()
+        pool.close()
+        file?.body?.close()
+        store.finish()
+    }
+}

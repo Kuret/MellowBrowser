@@ -1,0 +1,46 @@
+package app.mellowbrowser.android
+
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BrowserModelTest {
+    @Test fun anOldSpacePickerCannotReopenOrConsumeANewerLink() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MellowBrowser
+        runBlocking(Dispatchers.Main) {
+            val store = ViewModelStore()
+            try {
+                val model = ViewModelProvider.create(store,
+                    ViewModelProvider.AndroidViewModelFactory(app))[BrowserModel::class]
+                withTimeout(15_000) { while (!model.ready) delay(50) }
+                val start = model.profile
+                model.change(start.sidebar.createSpace("Intent test", "T"))
+                val owner = model.sidebar.current
+                fun receive(path: String): Panel.PickSpace {
+                    model.receive(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.invalid/$path")))
+                    return model.panel as Panel.PickSpace
+                }
+                val older = receive("old")
+                val latest = receive("latest")
+                model.pickSpace(older, owner)
+                assertSame(latest, model.panel)
+                model.pickSpace(latest, owner)
+                model.pickSpace(latest, owner)
+                assertNull(model.panel)
+                assertEquals(1, model.sidebar.normal.size)
+                assertEquals("https://example.invalid/latest", model.sidebar.active!!.url)
+                model.change(start.sidebar)
+            } finally {
+                store.clear()
+            }
+        }
+    }
+}
