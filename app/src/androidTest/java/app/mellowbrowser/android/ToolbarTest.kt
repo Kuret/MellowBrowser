@@ -12,6 +12,28 @@ import org.junit.runner.RunWith
 class ToolbarTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @Test fun swipingTheAddressCyclesTabsWithoutOpeningFinder() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>Toolbar</title>" }.use { site ->
+            try {
+                val a = ui.runOnIdle { model.open(site.origin + "/one"); model.sidebar.active!!.id }
+                val b = ui.runOnIdle { model.open(site.origin + "/two"); model.sidebar.active!!.id }
+                val address = ui.onNodeWithContentDescription("Address")
+                address.performTouchInput { swipeRight() }
+                ui.waitUntil(5_000) { model.sidebar.active?.id == a }
+                address.performTouchInput { swipeLeft() }
+                ui.waitUntil(5_000) { model.sidebar.active?.id == b }
+                ui.runOnIdle { assertNull(model.finder) }
+                address.performTouchInput { swipeUp() }
+                ui.runOnIdle { assertEquals(b, model.sidebar.active?.id) }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
     @Test fun editHideAndRestoreThePhoneToolbar() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

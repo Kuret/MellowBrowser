@@ -2,6 +2,9 @@ package app.mellowbrowser.android
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.*
+import kotlin.math.abs
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -9,13 +12,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.mellowbrowser.core.*
 
+private fun Modifier.tabSwipes(model: BrowserModel) = pointerInput(model, model.sidebar.current, model.sidebar.active?.id) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var claimed = false
+        while (true) {
+            val move = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+            if (move.isConsumed || move.id != down.id) break
+            val delta = move.position - down.position
+            if (!claimed) {
+                if (!move.pressed || move.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis ||
+                    abs(delta.y) > viewConfiguration.touchSlop) break
+                if (abs(delta.x) < viewConfiguration.touchSlop) continue
+                claimed = true
+            }
+            move.consume()
+            if (!move.pressed) {
+                if (abs(delta.x) >= 48.dp.toPx() && abs(delta.x) > abs(delta.y) * 2) {
+                    model.sidebar.adjacentTab(delta.x < 0, model.prefs.separateEssentials)?.let(model::select)
+                }
+                break
+            }
+        }
+    }
+}
+
 @Composable
 internal fun MobileBar(model: BrowserModel, toggle: () -> Unit, rail: Boolean = false) {
     val tab = model.pool.active
     val prefs = model.prefs
     val context = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxWidth().background(LocalAppearance.current.rail).padding(horizontal = 4.dp)
-        .height(56.dp)) {
+        .height(56.dp).tabSwipes(model)) {
         val actions = prefs.toolbarForWidth(maxWidth.value.toInt())
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             for (item in actions) key(item) {
