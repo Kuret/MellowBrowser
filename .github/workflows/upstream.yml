@@ -1,0 +1,49 @@
+name: Upstream compatibility
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 2'
+  push:
+    branches: [master]
+    paths:
+      - app/build.gradle.kts
+      - core/**
+      - tools/upstream.py
+      - tools/check_zen.sh
+      - tools/zen_roundtrip.mjs
+      - .github/workflows/upstream.yml
+
+permissions:
+  contents: read
+
+jobs:
+  gecko:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the pinned engine against stable releases
+        run: python3 tools/upstream.py gecko
+
+  zen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate the Android changes for the desktop fixture
+        run: ./gradlew --no-daemon :core:test --tests '*ZenDesktopTest*'
+      - name: Install the test sandbox
+        run: command -v bwrap || sudo -n apt-get install -y bubblewrap
+      - name: Test the pinned Zen revision
+        run: tools/check_zen.sh pinned
+      - name: Test the latest Zen release
+        run: tools/check_zen.sh latest
