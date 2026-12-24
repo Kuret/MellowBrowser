@@ -18,6 +18,7 @@ fun Preferences.privateSession(): Profile {
             engineKey = engineKey,
             customEngines = customEngines,
             askForSpace = false,
+            stripParameters = stripParameters,
             autofill = false,
             rememberHistory = false,
             syncMode = SyncMode.PAUSED,

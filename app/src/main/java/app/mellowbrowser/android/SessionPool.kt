@@ -119,11 +119,18 @@ internal class SessionPool(
 
     private var sites: Map<String, SiteSettings> = emptyMap()
 
-    fun configure(enabled: Boolean, choices: Map<String, SiteSettings>) {
+    fun configure(prefs: Preferences, choices: Map<String, SiteSettings>) {
         sites = choices
         if (!privateMode) {
             protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
-            protection.enabled = enabled
+            protection.enabled = prefs.protect
+            val blocking = runtime.settings.contentBlocking
+            if (blocking.queryParameterStrippingEnabled != prefs.stripParameters) {
+                blocking.setQueryParameterStrippingEnabled(prefs.stripParameters)
+            }
+            if (blocking.queryParameterStrippingPrivateBrowsingEnabled != prefs.stripParameters) {
+                blocking.setQueryParameterStrippingPrivateBrowsingEnabled(prefs.stripParameters)
+            }
         }
         sessions.values.forEach { tab ->
             if (applySite(tab, tab.page.url) && tab.id in visibleTabs && tab.session.isOpen) tab.session.reload()

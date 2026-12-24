@@ -138,7 +138,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             }
             pool.icons.putAll(icons)
             pool.containers.configure(loaded)
-            pool.configure(prefs.protect, profile.sites)
+            pool.configure(prefs, profile.sites)
             pool.reconcile(sidebar)
             ready = true
             while (pendingIntents.isNotEmpty()) receive(pendingIntents.removeFirst())
@@ -201,7 +201,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         privateMode = private
         if (!resume) return
         if (!private) pool.containers.configure(profile)
-        pool.configure(prefs.protect, profile.sites)
+        pool.configure(prefs, profile.sites)
         pool.reconcile(sidebar)
         if (!private) {
             sync.suspendSync(false)
@@ -235,7 +235,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             if (preserved == null) preserved = profile
             pool.recovery = true
             profile = Profile(preferences = Preferences(rememberHistory = false, syncMode = SyncMode.PAUSED))
-            pool.configure(true, emptyMap())
+            pool.configure(prefs, emptyMap())
             recoveryFailed = withTimeoutOrNull(20_000) { addons.recovery(true) } != true
             recoveryBusy = false
         }
@@ -264,7 +264,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             getApplication<MellowBrowser>().recoveryRequested = false
             preserved = null
             pool.recovery = false
-            pool.configure(restored.preferences.protect, restored.sites)
+            pool.configure(restored.preferences, restored.sites)
             save(restored)
             sync.suspendSync(false)
             sync.setForeground(foreground)
@@ -310,7 +310,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (sync.connected && (value.includeRegular != prefs.includeRegular ||
             value.firefoxEngines() != prefs.firefoxEngines())) return
         save(profile.copy(preferences = value), false)
-        pool.configure(value.protect, profile.sites)
+        pool.configure(value, profile.sites)
     }
 
     fun setRule(rule: LinkRule, previous: String? = null) {
@@ -323,7 +323,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun setSite(host: String, settings: SiteSettings) {
         save(profile.withSite(host, settings), false)
-        pool.configure(prefs.protect, profile.sites)
+        pool.configure(prefs, profile.sites)
     }
 
     fun desktopSite(tab: LiveTab, value: Boolean) {

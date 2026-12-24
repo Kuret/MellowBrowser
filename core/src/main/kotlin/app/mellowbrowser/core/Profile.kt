@@ -27,6 +27,7 @@ data class Preferences(
     val syncHistory: Boolean = false,
     val syncTabs: Boolean = false,
     val protect: Boolean = true,
+    val stripParameters: Boolean = true,
     val containers: ContainerRules = ContainerRules(),
     val tints: Map<String, Tint> = emptyMap(),
     val mod: MellowMod = MellowMod(),

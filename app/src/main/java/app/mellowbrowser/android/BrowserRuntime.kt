@@ -26,6 +26,9 @@ class MellowBrowser : Application() {
             .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
             .enhancedTrackingProtectionCategory(ContentBlocking.EtpCategory.STRICT)
             .queryParameterStrippingEnabled(true)
+            .queryParameterStrippingPrivateBrowsingEnabled(true)
+            // Keep one known click identifier covered even before Remote Settings first loads.
+            .queryParameterStrippingStripList("fbclid")
             .build()
         GeckoRuntime.create(this, GeckoRuntimeSettings.Builder()
             .contentBlocking(protection)
