@@ -113,9 +113,7 @@ package, signing identity, version and download before installation. Handle
 when required. Keep extension updates separate and ask before granting
 additional permissions.
 
-## Two ideas for discussion
-
-These are optional additions to consider before implementation.
+## Site settings and recovery
 
 **One place for site settings.** Open a site panel from the address field.
 Show which space and container are in use, what permissions the site has,

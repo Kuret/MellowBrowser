@@ -45,6 +45,14 @@ Mods, desktop tabs, 1Password and updates.
   and verify the signed APK before invoking Android’s installer. Handle
   confirmation, cancellation, interrupted downloads and failed verification.
   Keep existing profiles intact when upgrading.
+- [ ] **Site settings.** Open [one panel](docs/roadmap-notes.md#site-settings-and-recovery)
+  from the address field. Show the space, container, permissions,
+  protection, routing and desktop mode for this site. Allow a one-time
+  override. Keep forgetting choices separate from clearing cookies.
+- [ ] **Recovery launch.** Start on a blank page with sync paused,
+  the default appearance and user extensions disabled. Preserve the
+  session. Let people reopen tabs individually, disable a troublesome
+  customization or return to their previous session.
 
 **Test before moving on.** Exercise offline edits on both devices, conflicting
 moves, a server reset, a bulk removal and a restore with uploads paused.
