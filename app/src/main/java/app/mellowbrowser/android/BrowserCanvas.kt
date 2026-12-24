@@ -19,7 +19,10 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
     val search = model.pageSearch?.takeIf { it.tab === tab }
     var resize by remember(frame.area.width, right, full, frame.fold) { mutableStateOf<Int?>(null) }
     val actual = if (resize != null) prefs.copy(railWidth = requireNotNull(resize)) else prefs
+    val group = model.panes.view
+    val budget = remember(frame.area.width, frame.openHeight, group?.tabs?.size) { model.pool.budget() }
     val layout = BrowserLayout.measure(frame.area.width, frame.area.height, actual,
+        pages = group?.tabs?.size ?: 1, budget = budget, positions = model.panes.positions,
         fold = frame.fold, fullscreen = full, find = search != null,
         openHeight = frame.openHeight, fontScale = LocalDensity.current.fontScale)
     val docked = layout.sidebar != null
@@ -40,7 +43,7 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
     Box(Modifier.fillMaxSize().then(
         if (!docked && !full) Modifier.sidebarEdge(motion, model, false, widthPx) else Modifier,
     )) {
-        Box(Modifier.area(layout.grid.cells.single())) { PageContent(model, tab) }
+        PanePages(model, tab, layout, group)
         layout.sidebar?.let { SidebarView(model, Modifier.area(it), ::toggle) }
         layout.handle?.let { box ->
             ResizeHandle(box, true, "Resize sidebar", actual.railWidth.coerceIn(BrowserLayout.widths),
@@ -73,12 +76,12 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
 }
 
 @Composable
-internal fun PageContent(model: BrowserModel, tab: LiveTab?) {
+internal fun PageContent(model: BrowserModel, tab: LiveTab?, focused: Boolean = true) {
     Box(Modifier.fillMaxSize()) {
         when {
             tab == null -> Welcome(model.sync.connected, { model.showFinder() }, { model.panel = Panel.Sync })
             tab.failed -> ErrorPage(tab) { model.pool.retry(tab) }
-            else -> WebSurface(tab.session, tab, model.prefs.autofill)
+            else -> WebSurface(tab.session, tab, focused && model.prefs.autofill)
         }
         if (tab != null && tab.progress < 100) {
             LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth().height(2.dp))

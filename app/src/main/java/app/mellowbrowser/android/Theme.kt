@@ -74,6 +74,7 @@ internal enum class Glyph(val geometry: String) {
     Addon("M3 6h5V5a3 3 0 0 1 6 0v1h4v4h1a3 3 0 0 1 0 6h-1v5H3v-6h1a2.5 2.5 0 0 0 0-5H3Z"),
     Sync("M4 10a8.5 8.5 0 0 1 15-3l1 2M20 4v5h-5M20 14a8.5 8.5 0 0 1-15 3l-1-2M4 20v-5h5"),
     Settings("M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"),
+    Grip("M8 6h.15M8 12h.15M8 18h.15M16 6h.15M16 12h.15M16 18h.15"),
     Grid("M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z"),
     Share("M12 14V2M7 7l5-5 5 5M6 10H4v11h16V10h-2"),
     Copy("M9 8h11v13H9ZM5 16H3V3h11v2"),

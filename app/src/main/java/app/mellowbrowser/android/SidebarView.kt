@@ -12,6 +12,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.*
 import app.mellowbrowser.core.Drop
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +31,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
         select = model::select, close = model::remove, commit = model::drop, reset = model::resetPin, actions = { model.panel = Panel.Actions(it) },
         newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
         separateEssentials = model.prefs.separateEssentials, positions = model.sidebarPositions,
+        outside = model.panes::drop, hover = model.panes::hover,
         header = {
             RailToolbar(
                 right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
@@ -131,6 +133,8 @@ internal fun SidebarContent(
     positions: SidebarPositions = remember { SidebarPositions() },
     commit: (Drop) -> Unit = {},
     reset: (String) -> Unit = {},
+    outside: (String, Offset) -> Unit = { _, _ -> },
+    hover: (String?, Offset?) -> Unit = { _, _ -> },
     header: @Composable () -> Unit,
 ) {
     val appearance = LocalAppearance.current
@@ -172,7 +176,7 @@ internal fun SidebarContent(
     }
     val strip = rememberLazyListState()
     fun canReset(item: ZenRecord) = item.pinned && sidebar.page(item).url != item.url
-    GestureSidebar(sidebar, modifier, list, strip, select, actions, commit) { gestures ->
+    GestureSidebar(sidebar, modifier, list, strip, select, actions, commit, outside, hover) { gestures ->
         header()
         LazyColumn(Modifier.fillMaxWidth().weight(1f)
             .onGloballyPositioned { gestures.listBounds = it.boundsInRoot() }, state = list,

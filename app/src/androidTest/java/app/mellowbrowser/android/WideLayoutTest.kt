@@ -39,6 +39,97 @@ class WideLayoutTest {
         }
     }
 
+    private fun drag(from: Offset, to: Offset, hold: Boolean = false) {
+        ui.onRoot().performTouchInput {
+            down(from)
+            if (hold) advanceEventTime(750)
+            moveTo((from + to) / 2f)
+            moveTo(to)
+            up()
+        }
+        ui.waitForIdle()
+    }
+
+    @Test fun dragLivePagesResizeSwapAndPromoteGlance() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val prefs = model.prefs
+        val pool = model.pool
+        TestSite { "<title>${it.drop(1)}</title><body>Pane</body>" }.use { site ->
+            try {
+                ui.runOnIdle {
+                    model.configure(prefs.copy(wideSidebar = WideSidebar.OPEN, rightSide = true))
+                    model.open(site.origin + "/Notes")
+                }
+                ui.waitUntil(20_000) { pool.active?.page?.title == "Notes" }
+                val notes = pool.active!!.id
+                ui.runOnIdle { model.open(site.origin + "/Desk") }
+                ui.waitUntil(20_000) { pool.active?.page?.title == "Desk" }
+                val desk = pool.active!!
+                val panes = model.panes
+                val page = ui.runOnIdle {
+                    assertTrue("Window has capacity ${panes.capacity}", panes.capacity >= 2)
+                    panes.bounds.getValue(desk.id)
+                }
+                val source = ui.onNodeWithText("Notes").fetchSemanticsNode().boundsInRoot.center
+                drag(source, page.centerLeft + Offset(70f, 0f), hold = true)
+                ui.waitUntil(12_000) { pool.visibleTabs.size == 2 }
+                ui.onNodeWithContentDescription("Pane 1").assertIsSelected()
+                val left = ui.runOnIdle { panes.bounds.getValue(notes) }
+                val bar = ui.onNodeWithContentDescription("Resize columns")
+                val scale = ui.activity.resources.displayMetrics.density
+                bar.performTouchInput { swipe(center, center + Offset(50 * scale, 0f), 400) }
+                val right = ui.runOnIdle {
+                    assertTrue(panes.bounds.getValue(notes).width > left.width + 10 * scale)
+                    panes.bounds.getValue(desk.id)
+                }
+                val focusAt = android.os.SystemClock.elapsedRealtime()
+                ui.onRoot().performTouchInput { click(right.center) }
+                ui.waitUntil(5_000) { pool.active === desk }
+                val ms = android.os.SystemClock.elapsedRealtime() - focusAt
+                android.util.Log.i("MellowPanes", "paneFocusMs=$ms appPssKiB=${android.os.Debug.getPss()}")
+                ui.onNodeWithContentDescription("Pane 2").assertIsSelected()
+                val second = ui.onNodeWithContentDescription("Pane 2").fetchSemanticsNode().boundsInRoot.center
+                drag(second, left.center)
+                ui.runOnIdle {
+                    assertEquals(listOf(desk.id, notes), panes.view!!.tabs)
+                    assertSame(desk, pool.active)
+                }
+                ui.activityRule.scenario.recreate()
+                ui.onNodeWithContentDescription("Pane 1").assertIsSelected()
+                ui.runOnIdle {
+                    assertSame(desk, pool.active)
+                    assertEquals(2, pool.visibleTabs.size)
+                }
+                ui.onNodeWithContentDescription("Remove pane 2").performClick()
+                ui.waitUntil(5000) { pool.visibleTabs.size == 1 }
+                ui.runOnIdle { model.glances.show(site.origin + "/GlancePage") }
+                ui.waitUntil(15_000) { pool.preview?.page?.title == "GlancePage" }
+                val preview = pool.preview!!
+                val handle = ui.onNodeWithText("Glance").fetchSemanticsNode().boundsInRoot.center
+                val end = ui.runOnIdle { panes.bounds.getValue(desk.id).centerRight - Offset(48f, 0f) }
+                drag(handle, end)
+                ui.waitUntil(12_000) { pool.preview == null && pool.visibleTabs.size == 2 }
+                ui.runOnIdle {
+                    assertFalse(preview.session.isOpen)
+                    assertNotSame(preview.session, pool.active!!.session)
+                    assertEquals(site.origin + "/GlancePage", pool.active!!.page.url)
+                    assertTrue(pool.visibleTabs.containsKey(desk.id))
+                }
+                ui.onAllNodesWithContentDescription("Manage split")[0].performClick()
+                ui.onNodeWithText("Show one page").performClick()
+                ui.waitUntil(5_000) { pool.visibleTabs.size == 1 }
+                ui.runOnIdle { assertEquals(3, model.sidebar.normal.size) }
+            } finally {
+                ui.runOnIdle {
+                    model.dismiss(); model.panes.reset(); model.glances.clear()
+                    model.change(original); model.configure(prefs); model.forget()
+                }
+            }
+        }
+    }
+
     @Test fun changingSidesAndHidingTheRailPreservesTheCurrentTab() {
         org.junit.Assume.assumeTrue(ui.activity.resources.configuration.screenWidthDp >= 700)
         val site = TestSite { "<title>Example Domain</title>" }

@@ -155,6 +155,9 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
             }
             "tab" -> {
                 Note(Address.host(state.page(item).url).ifBlank { "Desktop tab" }, Muted)
+                if (model.panes.canAdd && model.panes.view?.tabs?.contains(id) == false && state.canDisplay(id)) {
+                    Option("Add to split view", Glyph.Grid) { model.panes.add(id) }
+                }
                 if (item.pinned && state.page(item).url != item.url) {
                     Option("Return to pinned page", Glyph.Reload) {
                         model.resetPin(id)

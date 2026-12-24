@@ -14,6 +14,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
         Panel.Menu -> BrowserMenu(model, close)
+        Panel.Split -> SplitSheet(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
         Panel.Diagnostics -> Diagnostics(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
@@ -86,6 +87,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
                 Option("Pin to space", Glyph.Pin) { model.move(current.id, Shelf.PINNED) }
             }
             Option("Tab actions", Glyph.Terminal, page.label) { model.panel = Panel.Actions(current.id) }
+            if (model.panes.capacity > 1 || (model.panes.view?.tabs?.size ?: 0) > 1) {
+                Option("Split view", Glyph.Grid) { model.panel = Panel.Split }
+            }
             Option("Find in page", Glyph.Find, enabled = !tab.failed) { model.findInPage() }
             SwitchOption("Desktop site", tab.desktop, "Remember this choice for this site.") { model.desktopSite(tab, it); close() }
             Option("Site settings", Glyph.Shield) { model.panel = Panel.Site }

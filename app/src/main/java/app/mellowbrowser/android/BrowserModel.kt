@@ -26,6 +26,7 @@ internal sealed interface Panel {
     class Scanned(val url: String?) : Panel
     data class EngineEditor(val engine: Engine? = null) : Panel
     data object Toolbar : Panel
+    data object Split : Panel
     data class Appearance(val space: String) : Panel
     data object Passwords : Panel
     data object Protection : Panel
@@ -67,6 +68,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
     val glances = Glances(this)
+    val panes = Panes(this)
     val metrics = (application as MellowBrowser).metrics
     var switchStarted = 0L
     val updates = (application as MellowBrowser).updates
@@ -134,6 +136,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         sync.setForeground(false)
         if (sync.signingIn != null) sync.cancelLogin()
         glances.clear()
+        panes.reset()
         dismiss()
         undo = null
         file?.body?.close()

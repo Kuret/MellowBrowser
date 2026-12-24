@@ -91,6 +91,7 @@ internal fun GestureSidebar(
     sidebar: Sidebar, modifier: Modifier, list: LazyListState, strip: LazyListState,
     select: (String) -> Unit, actions: (String) -> Unit, commit: (Drop) -> Unit,
     outside: (String, Offset) -> Unit = { _, _ -> },
+    hover: (String?, Offset?) -> Unit = { _, _ -> },
     content: @Composable ColumnScope.(SidebarGestures) -> Unit,
 ) {
     val gestures = remember { SidebarGestures() }
@@ -99,6 +100,7 @@ internal fun GestureSidebar(
     val openMenu by rememberUpdatedState(actions)
     val apply by rememberUpdatedState(commit)
     val across by rememberUpdatedState(outside)
+    val preview by rememberUpdatedState(hover)
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val edge = with(density) { 40.dp.toPx() }
@@ -165,6 +167,9 @@ internal fun GestureSidebar(
                         if (delta.getDistance() > viewConfiguration.touchSlop) dragging = true
                         val at = gestures.origin + change.position
                         if (dragging) {
+                            if (current.items[id]?.isTab == true) {
+                                preview(id, if (change.position.x !in 0f..size.width.toFloat()) at else null)
+                            }
                             gestures.pointer = at
                             gestures.retarget(current)
                         }
@@ -179,6 +184,7 @@ internal fun GestureSidebar(
                         }
                     }
                 } finally {
+                    if (dragging) preview(null, null)
                     gestures.source = null
                     gestures.pointer = null
                     gestures.preview = null

@@ -1,0 +1,228 @@
+package app.mellowbrowser.android
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.mellowbrowser.core.*
+
+internal class Panes(private val model: BrowserModel) {
+    private val groups = mutableStateMapOf<String, List<String>>()
+    private val hidden = mutableStateMapOf<String, Set<String>>()
+    val positions = mutableStateMapOf<DividerKey, Float>()
+    val bounds = mutableMapOf<String, Rect>()
+    var capacity by mutableIntStateOf(1)
+    var target by mutableStateOf<String?>(null)
+    var dragging by mutableStateOf<String?>(null)
+    val view: SplitView?
+        get() {
+            val state = model.sidebar
+            return state.splitView(groups[state.current], state.active?.id !in hidden[state.current].orEmpty())
+        }
+    val canAdd get() = view?.let { it.tabs.size < capacity } == true
+
+    private fun set(group: SplitView) {
+        if (group.tabs.any { !model.sidebar.canDisplay(it) }) return
+        val owner = model.sidebar.current
+        groups[owner] = group.tabs
+        model.select(group.focus)
+    }
+
+    fun add(id: String) {
+        val group = view ?: return
+        if (canAdd && model.sidebar.canDisplay(id)) set(group.beside(id))
+    }
+
+    fun single() {
+        val group = view ?: return
+        val owner = model.sidebar.current
+        hidden[owner] = hidden[owner].orEmpty() + group.tabs
+        groups.remove(owner)
+        model.dismiss()
+    }
+
+    fun desktop() {
+        val owner = model.sidebar.current
+        groups.remove(owner)
+        hidden.remove(owner)
+        model.dismiss()
+    }
+
+    fun remove(id: String) {
+        val group = view ?: return
+        if (id !in group.tabs) return
+        hidden[model.sidebar.current] = hidden[model.sidebar.current].orEmpty() + group.tabs
+        set(group.without(id))
+    }
+
+    fun swap(source: String, destination: String) {
+        val group = view ?: return
+        set(group.swap(source, destination))
+    }
+
+    fun hover(id: String?, point: Offset?) {
+        dragging = id
+        target = point?.let { here -> bounds.entries.firstOrNull { it.value.contains(here) }?.key }
+    }
+
+    fun drop(id: String, point: Offset) {
+        val group = view ?: return
+        val entry = bounds.entries.firstOrNull { it.key in group.tabs && it.value.contains(point) } ?: return
+        val reference = entry.key
+        if (id == reference) return
+        if (id in group.tabs) {
+            swap(id, reference)
+            return
+        }
+        if (!canAdd) return
+        val before = point.x < entry.value.center.x
+        val preview = model.glances.current
+        val new = if (preview?.id == id) {
+            model.glances.promote(preview, model.sidebar.current) ?: return
+        } else id.takeIf(model.sidebar::canDisplay) ?: return
+        set(group.beside(new, reference, before))
+    }
+
+    fun promote(preview: LiveTab) {
+        val group = view ?: return
+        if (!canAdd) return
+        val id = model.glances.promote(preview, model.sidebar.current) ?: return
+        set(group.beside(id))
+    }
+
+    fun reset() {
+        groups.clear()
+        hidden.clear()
+        positions.clear()
+        bounds.clear()
+        hover(null, null)
+    }
+}
+
+@Composable
+internal fun Modifier.dragPane(panes: Panes, id: String): Modifier {
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(panes, id) {
+        var point = Offset.Zero
+        detectDragGestures(
+            onDragStart = { point = origin + it; panes.hover(id, point) },
+            onDragCancel = { panes.hover(null, null) },
+            onDragEnd = { panes.hover(null, null); panes.drop(id, point) },
+        ) { change, _ ->
+            change.consume()
+            point = origin + change.position
+            panes.hover(id, point)
+        }
+    }
+}
+
+@Composable
+internal fun SplitSheet(model: BrowserModel, close: () -> Unit) {
+    val state = model.sidebar
+    val panes = model.panes
+    val view = panes.view ?: return LaunchedEffect(Unit) { close() }
+    val candidates = (state.visibleEssentials(model.prefs.separateEssentials) +
+        state.pins(true).map { it.item } + state.normal)
+        .filter { state.canDisplay(it.id) && it.id !in view.tabs }
+    Sheet("Split view", close) {
+        if (view.tabs.size > 1) {
+            Option("Show one page", Glyph.Out, "Keep the other tabs open.") { panes.single() }
+            for ((i, id) in view.tabs.withIndex()) {
+                Option(state.items.getValue(id).label, leading = { SiteMark(state.page(state.items.getValue(id)).url) },
+                    trailing = {
+                        Row {
+                            if (i > 0) ActionIcon(Glyph.Up, "Move pane earlier") { panes.swap(id, view.tabs[i - 1]) }
+                            if (i < view.tabs.lastIndex) ActionIcon(Glyph.Down, "Move pane later") { panes.swap(id, view.tabs[i + 1]) }
+                            ActionIcon(Glyph.Close, "Remove pane") { panes.remove(id) }
+                        }
+                    }) { model.select(id) }
+            }
+            Option("Reset dividers", Glyph.Reload, enabled = panes.positions.isNotEmpty()) { panes.positions.clear(); close() }
+            Line()
+        }
+        if (state.isSplitMember(view.focus)) {
+            Option("Use desktop split", Glyph.Grid, "Local adjustments leave the split in Zen unchanged.") { panes.desktop() }
+        }
+        when {
+            !panes.canAdd -> Note("There’s no room for another page at this window size.", Muted)
+            candidates.isEmpty() -> Note("Open another tab in this space to use split view.", Muted)
+            else -> {
+                Section("Add a page")
+                for (item in candidates) {
+                    val url = state.page(item).url
+                    Option(item.label, hint = Address.host(url), leading = { SiteMark(url) }) { panes.add(item.id) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PanePages(model: BrowserModel, active: LiveTab?, layout: BrowserLayout, group: SplitView?) {
+    val panes = model.panes
+    val pool = model.pool
+    val ids = group?.takeIf { it.focus == active?.id }?.visible(layout.grid.cells.size) ?: listOfNotNull(active?.id)
+    SideEffect { panes.capacity = layout.capacity }
+    LaunchedEffect(ids, active) {
+        if (active?.id == model.sidebar.active?.id && active === pool.active && !model.recovering) {
+            pool.display(model.sidebar, ids)
+        }
+    }
+    if (ids.isEmpty()) Box(Modifier.area(layout.grid.cells.first())) { PageContent(model, null) }
+    val all = pool.visibleTabs
+    for ((i, id) in ids.withIndex()) key(id) {
+        val tab = all[id]
+        val focused = id == active?.id
+        val split = ids.size > 1
+        val targeted = panes.target == id
+        val color = if (targeted || focused) LocalAppearance.current.accent else Muted
+        DisposableEffect(id) { onDispose { panes.bounds.remove(id) } }
+        Box(Modifier.area(layout.grid.cells[i]).onGloballyPositioned { panes.bounds[id] = it.boundsInRoot() }
+            .then(if (split) Modifier.border(1.dp, if (focused) color.copy(.38f) else Hairline) else Modifier)
+            .pointerInput(id, focused) {
+                if (!focused) awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (panes.view?.tabs?.contains(id) == true) model.select(id)
+                }
+            }) {
+            Column(Modifier.fillMaxSize().padding(if (split) 1.dp else 0.dp)) {
+                if (split) {
+                    Row(Modifier.fillMaxWidth().background(if (focused) LocalAppearance.current.selected else Paper)
+                        .height(39.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).fillMaxHeight().dragPane(panes, id).clickable { model.select(id) }
+                            .semantics { contentDescription = "Pane ${i + 1}"; selected = focused }
+                            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Symbol(Glyph.Grip, color, 17.dp)
+                            Spacer(Modifier.width(8.dp))
+                            OneLine(Address.host(tab?.page?.url.orEmpty()), Modifier.weight(1f), color, 13.sp)
+                        }
+                        ActionIcon(Glyph.Grid, "Manage split") { model.panel = Panel.Split }
+                        ActionIcon(Glyph.Close, "Remove pane ${i + 1}") { panes.remove(id) }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    if (tab != null) PageContent(model, tab, focused)
+                }
+            }
+            if (targeted) Box(Modifier.matchParentSize().background(color.copy(.12f)).border(3.dp, color))
+        }
+    }
+    for (divider in layout.grid.dividers) {
+        val key = divider.key
+        var start by remember(key) { mutableStateOf<Float?>(null) }
+        fun move(value: Int) {
+            if (start == null) start = panes.positions[key] ?: divider.position.toFloat() / divider.length
+            panes.positions[key] = value.toFloat() / divider.length
+        }
+        ResizeHandle(divider.bounds, key.vertical, if (key.vertical) "Resize columns" else "Resize rows",
+            divider.position, divider.range, change = ::move, finish = { move(it); start = null },
+            cancel = { start?.let { panes.positions[key] = it }; start = null })
+    }
+}

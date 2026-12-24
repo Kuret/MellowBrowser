@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -93,7 +94,9 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
         }
     }
     BackHandler { back() }
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val split = model.panes.canAdd
+    val dragging = model.panes.dragging == tab.id
+    BoxWithConstraints(Modifier.fillMaxSize().alpha(if (dragging) .28f else 1f), contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().background(Color.Black.copy(.58f))
             .clickable(interactionSource = null, indication = null, onClickLabel = "Dismiss preview", onClick = ::close))
         val side = if (maxWidth < 480.dp) 12.dp else 32.dp
@@ -106,12 +109,15 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                 Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (left) ActionIcon(Glyph.Close, "Close Glance", onClick = ::close)
                     if (tab.back || choose) ActionIcon(Glyph.Back, "Back", onClick = ::back)
-                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    if (split) Symbol(Glyph.Grip, Soft, 18.dp)
+                    Column(Modifier.weight(1f).then(if (split) Modifier.dragPane(model.panes, tab.id) else Modifier)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)) {
                         OneLine(if (glances.pending > 0) "Glance · ${glances.pending} more" else "Glance",
                             color = LocalAppearance.current.accent, size = 12.sp)
                         Text(Address.host(tab.page.url), color = Bright, fontSize = 14.sp,
                             maxLines = 1, overflow = TextOverflow.StartEllipsis)
                     }
+                    if (split && !choose) ActionIcon(Glyph.Grid, "Add preview to split view") { model.panes.promote(tab) }
                     if (!choose) ActionIcon(if (tab.secure) Glyph.Locked else Glyph.Globe,
                         "View link and destinations", color = Muted) { choose = true }
                     if (!left) ActionIcon(Glyph.Close, "Close Glance", onClick = ::close)
