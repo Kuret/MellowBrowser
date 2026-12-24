@@ -2,10 +2,29 @@ package app.mellowbrowser.android
 
 import app.mellowbrowser.core.Reply
 import app.mellowbrowser.core.Transport
+import mozilla.components.concept.fetch.Client
+import mozilla.components.concept.fetch.MutableHeaders
+import mozilla.components.concept.fetch.Request
+import mozilla.components.concept.fetch.Response
+import mozilla.components.lib.fetch.httpurlconnection.HttpURLConnectionClient
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
+
+private const val AGENT = "MellowBrowser/${BuildConfig.VERSION_NAME} (Android)"
+
+/** Identify the app on requests made by Mozilla's account and sync libraries. */
+internal class AccountTransport : Client() {
+    private val http = HttpURLConnectionClient()
+
+    override fun fetch(request: Request): Response {
+        val headers = MutableHeaders(request.headers?.toList().orEmpty())
+        val original = headers["User-Agent"]
+        headers.set("User-Agent", if (original.isNullOrBlank()) AGENT else "$AGENT $original")
+        return http.fetch(request.copy(headers = headers, useCaches = false))
+    }
+}
 
 internal object Https : Transport {
     override fun request(url: URI, headers: Map<String, String>, body: String?): Reply {
@@ -16,7 +35,7 @@ internal object Https : Transport {
             conn.useCaches = false
             conn.connectTimeout = 12_000
             conn.readTimeout = 25_000
-            conn.setRequestProperty("User-Agent", "MellowBrowser/${BuildConfig.VERSION_NAME} (Android)")
+            conn.setRequestProperty("User-Agent", AGENT)
             headers.forEach { (key, value) -> conn.setRequestProperty(key, value) }
             if (body != null) {
                 val bytes = body.toByteArray()

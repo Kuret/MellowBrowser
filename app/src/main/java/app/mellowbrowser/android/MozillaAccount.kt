@@ -7,7 +7,6 @@ import mozilla.appservices.RustComponentsInitializer
 import mozilla.appservices.fxaclient.*
 import mozilla.appservices.sync15.DeviceType
 import mozilla.appservices.viaduct.RustHttpConfig
-import mozilla.components.lib.fetch.httpurlconnection.HttpURLConnectionClient
 
 /**
  * Runs on a worker thread. Use Mozilla's OAuth and scoped-key implementation.
@@ -92,7 +91,7 @@ internal class MozillaAccount(context: Context) {
 
         private val services by lazy {
             RustComponentsInitializer.init()
-            RustHttpConfig.setClient(lazy { HttpURLConnectionClient() })
+            RustHttpConfig.setClient(lazy { AccountTransport() })
         }
 
         fun initServices() = services
