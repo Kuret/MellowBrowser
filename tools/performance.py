@@ -26,11 +26,12 @@ TIMINGS = {
 
 def timings(root):
     result = {}
-    for key, (_, file, count) in TIMINGS.items():
+    for key, (label, file, count) in TIMINGS.items():
         log = (root / file).read_text(errors="replace")
         samples = re.findall(rf"\bMellowMetrics:\s+{key}=(\S+)", log)
         if len(samples) != count or not all(re.fullmatch(r"[0-9]+", item) for item in samples):
-            raise ValueError(f"{key} requires {count} valid samples from {file.name}")
+            unit = "sample" if count == 1 else "samples"
+            raise ValueError(f"{label} requires {count} valid {unit} from {file.name}")
         result[key] = [int(item) for item in samples]
     return result
 
@@ -43,7 +44,8 @@ def compare(samples, baseline):
         target = median(reference["runs"])
         ceiling = reference["limit"]
         if not (0 < target < ceiling and measured > 0):
-            raise ValueError(f"Invalid measurement or baseline for {key}")
+            label = "ARM64 APK" if key == "apkBytes" else TIMINGS[key][0]
+            raise ValueError(f"Invalid measurement or baseline for {label}")
         report[key] = {
             "samples": values, "median": measured, "baseline": target, "limit": ceiling,
             "change": round(100 * (measured / target - 1), 1), "passed": measured <= ceiling,
