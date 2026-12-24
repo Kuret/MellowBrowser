@@ -136,6 +136,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 loaded.icons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
             }
             pool.icons.putAll(icons)
+            pool.containers.configure(loaded)
             pool.configure(prefs.protect, profile.sites)
             pool.reconcile(sidebar)
             ready = true
@@ -198,6 +199,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         pool.usePrivate(private)
         privateMode = private
         if (!resume) return
+        if (!private) pool.containers.configure(profile)
         pool.configure(prefs.protect, profile.sites)
         pool.reconcile(sidebar)
         if (!private) {
@@ -271,8 +273,11 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    private fun save(next: Profile, reconcile: Boolean = true) {
-        if (!ready || next == profile) return
+    private fun save(value: Profile, reconcile: Boolean = true) {
+        if (!ready || value == profile) return
+        val next = if (value.temporaryTabs.any { value.sidebar.items[it]?.isTab != true }) {
+            value.copy(temporaryTabs = value.temporaryTabs.filterTo(mutableSetOf()) { value.sidebar.items[it]?.isTab == true })
+        } else value
         if (preserved != null || privateMode) {
             profile = next
             if (reconcile) pool.reconcile(next.sidebar)
@@ -282,17 +287,19 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed ||
             profile.preferences.rememberHistory != next.preferences.rememberHistory) journal.retain(next)
         profile = next
+        pool.containers.configure(next)
         routing.retain(next.sidebar)
         store.write(next)
         if (reconcile) pool.reconcile(next.sidebar)
         if (pageSearch?.tab !== pool.active) pageSearch = null
     }
 
-    fun change(next: Sidebar, reconcile: Boolean = true) {
+    fun change(next: Sidebar, reconcile: Boolean = true, temporaryTab: String? = null) {
         val recordsChanged = next.items != sidebar.items
         val updated = if (profile.checkpoint == null && next.removed.isNotEmpty())
             next.copy(removed = emptySet()) else next
-        save(profile.copy(sidebar = updated), reconcile)
+        val isolated = if (temporaryTab == null || privateMode) profile.temporaryTabs else profile.temporaryTabs + temporaryTab
+        save(profile.copy(sidebar = updated, temporaryTabs = isolated), reconcile)
         if (recordsChanged && !privateMode && !recovering) sync.edited()
     }
 
@@ -513,12 +520,17 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         finder = null
     }
 
-    fun open(url: String, owner: String = sidebar.current, background: Boolean = false) {
+    fun open(url: String, owner: String = sidebar.current, background: Boolean = false,
+        storage: StorageOnce = StorageOnce.DEFAULT) {
         val safe = Address.web(url) ?: return
         dismiss()
         val before = sidebar
         val opened = before.open(safe, owner)
-        change(if (background) opened.copy(selected = before.selected, current = before.current) else opened)
+        if (opened === before) return
+        val id = opened.active?.id ?: return
+        if (!privateMode && storage == StorageOnce.PERSISTENT) pool.containers.keepForVisit(id, safe)
+        val next = if (background) opened.copy(selected = before.selected, current = before.current) else opened
+        change(next, temporaryTab = id.takeIf { storage == StorageOnce.TEMPORARY })
         if (background) notice("Opened in background")
     }
 
@@ -602,7 +614,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (opener != sidebar.active?.id) return null
         val updated = sidebar.open(url, sidebar.current, container)
         if (updated === sidebar) return null
-        change(updated, reconcile = false)
+        change(updated, reconcile = false, temporaryTab = updated.active?.id?.takeIf { opener in profile.temporaryTabs })
         return sidebar.active?.id
     }
 

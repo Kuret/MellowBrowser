@@ -14,6 +14,9 @@ class MellowBrowser : Application() {
     internal val updates by lazy { BrowserUpdates(this) }
     internal val alerts by lazy { WebAlerts(this) }
     internal val journal by lazy { SessionJournal(this) }
+    internal val temporary by lazy {
+        TemporaryContexts(this, runtime.storageController::clearDataForSessionContext)
+    }
     internal val library by lazy { FirefoxLibrary(this) }
 
     val runtime: GeckoRuntime by lazy {

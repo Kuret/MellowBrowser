@@ -80,7 +80,7 @@ internal class SessionJournal(context: Context, name: String = "navigation") {
     }
 
     fun capture(tab: LiveTab, state: GeckoSession.SessionState) {
-        if (!enabled || !tab.persist || tab.failed) return
+        if (!enabled || !tab.durable || tab.failed) return
         val raw = runCatching {
             if (state.size !in 1..250 || state.currentIndex !in state.indices ||
                 Address.web(state[state.currentIndex].uri) != tab.page.url) return
@@ -119,7 +119,7 @@ internal class SessionJournal(context: Context, name: String = "navigation") {
     }
 
     fun restore(tab: LiveTab): GeckoSession.SessionState? {
-        if (!enabled || !tab.persist) return null
+        if (!enabled || !tab.durable) return null
         val entry = entries[tab.id] ?: return null
         if (entry.url != tab.page.url || entry.container != tab.container) {
             forget(tab.id)

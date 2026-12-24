@@ -7,7 +7,11 @@ import java.net.SocketException
 import kotlin.concurrent.thread
 
 /** Device-local fixture, kept independent of network connectivity and production services. */
-internal class TestSite(private val page: (String) -> String) : Closeable {
+internal class TestSite(
+    private val redirect: (String) -> String? = { null },
+    private val inspect: (String, List<String>) -> Unit = { _, _ -> },
+    private val page: (String) -> String,
+) : Closeable {
     private val server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
     val origin = "http://127.0.0.1:${server.localPort}"
 
@@ -21,9 +25,12 @@ internal class TestSite(private val page: (String) -> String) : Closeable {
                         runCatching {
                             val request = it.getInputStream().bufferedReader()
                             val path = request.readLine().split(" ")[1]
-                            while (!request.readLine().isNullOrEmpty()) { /* drain headers */ }
-                            val body = page(path).toByteArray()
-                            val head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
+                            val headers = generateSequence { request.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+                            inspect(path, headers)
+                            val target = redirect(path)
+                            val body = if (target == null) page(path).toByteArray() else byteArrayOf()
+                            val status = if (target == null) "200 OK" else "302 Found\r\nLocation: $target"
+                            val head = "HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\n" +
                                 "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: ${body.size}\r\n\r\n"
                             it.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
                         }

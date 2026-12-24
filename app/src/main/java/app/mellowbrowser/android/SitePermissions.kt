@@ -159,7 +159,7 @@ internal class SitePermissions(
         val tab = current(session) ?: return GeckoResult.fromValue(Grant.VALUE_PROMPT)
         val origin = Address.origin(perm.uri) ?: return GeckoResult.fromValue(Grant.VALUE_PROMPT)
         val access = perm.access() ?: return GeckoResult.fromValue(Grant.VALUE_PROMPT)
-        if (access == Access.NOTIFICATIONS && (perm.privateMode || !tab.persist)) {
+        if (access == Access.NOTIFICATIONS && (perm.privateMode || !tab.durable)) {
             return GeckoResult.fromValue(Grant.VALUE_PROMPT)
         }
         val result = GeckoResult<Int>()

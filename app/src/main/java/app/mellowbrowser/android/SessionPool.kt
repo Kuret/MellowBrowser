@@ -9,7 +9,9 @@ import app.mellowbrowser.core.*
 import org.mozilla.geckoview.*
 
 internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page,
-    val persist: Boolean = true) {
+    val persist: Boolean = true, val temporary: TemporaryContext? = null) {
+    val durable get() = persist && temporary == null
+    var storageChanges = emptyList<Long>()
     var loadStarted = 0L
     var document = Any()
     var page by mutableStateOf(initial)
@@ -69,6 +71,7 @@ internal class SessionPool(
     private val journal: SessionJournal,
     private val application: MellowBrowser,
 ) {
+    val containers = TabContainers(application.temporary::issue, application.temporary::retire)
     private val regular = linkedMapOf<String, LiveTab>()
     private val privateTabs = linkedMapOf<String, LiveTab>()
     private var privateContext: String? = null
@@ -92,7 +95,7 @@ internal class SessionPool(
     val permissions = SitePermissions(application, runtime) { active?.takeIf { foreground } }
     init {
         application.alerts.allowed = { origin ->
-            sessions.values.any { it.persist && Access.NOTIFICATIONS in it.grants && Address.origin(it.page.url) == origin }
+            sessions.values.any { it.durable && Access.NOTIFICATIONS in it.grants && Address.origin(it.page.url) == origin }
         }
     }
     private val regularIcons = mutableStateMapOf<String, Bitmap>()
@@ -184,6 +187,7 @@ internal class SessionPool(
             item == null || item.container != tab.container || sidebar.page(item).url != tab.page.url
         }
         stale.forEach { release(it) }
+        if (!recovery && !privateMode) containers.retain(sidebar)
         val selected = sidebar.active?.id
         val ids = if (selected in visibleTabs) visibleTabs.keys.filter(sidebar::canDisplay) else listOfNotNull(selected)
         display(sidebar, ids)
@@ -333,23 +337,29 @@ internal class SessionPool(
         if (privateMode) usePrivate(false)
         discardPrivate()
         unloadAll()
+        containers.close()
         application.alerts.allowed = null
         protection.release()
         main.removeCallbacksAndMessages(null)
     }
 
-    private fun create(id: String, container: String?, page: Page, glance: Boolean = false): LiveTab {
+    private fun create(id: String, container: String?, page: Page, glance: Boolean = false,
+        opener: String? = null): LiveTab {
+        val regularTab = !recovery && !glance && !privateMode
+        val temporary = if (regularTab) containers.acquire(id, page.url, opener) else null
+        if (temporary != null) journal.forget(id)
         val settings = GeckoSessionSettings.Builder()
-            .usePrivateMode(recovery || glance || privateMode)
+            .usePrivateMode(!regularTab || temporary?.privateFallback == true)
             .contextId(when {
                 glance -> id
                 privateMode -> checkNotNull(privateContext)
+                temporary != null -> temporary.id
                 else -> container?.let { "zen-$it" }
             })
             .useTrackingProtection(privateMode || protection.enabled)
             .build()
         val session = GeckoSession(settings)
-        val tab = LiveTab(id, container, session, page, persist = !recovery && !glance && !privateMode)
+        val tab = LiveTab(id, container, session, page, persist = regularTab, temporary = temporary)
         applySite(tab, page.url)
         val delegate = Delegates(tab)
         session.navigationDelegate = delegate
@@ -363,6 +373,36 @@ internal class SessionPool(
         }
         attach(tab)
         return tab
+    }
+
+    // Gecko's context ID is immutable once a session opens. Retire the old document before
+    // issuing a new top-level load, without forwarding POST data, a referrer or any history.
+    private fun replaceStorage(tab: LiveTab, url: String) {
+        if (sessions[tab.id] !== tab) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val previous = tab.storageChanges.filter { now - it < 15_000 }
+        if (previous.size >= 8) {
+            tab.failed = true
+            tab.progress = 100
+            return
+        }
+        val focused = active === tab
+        val shown = visibleTabs[tab.id] === tab
+        release(tab)
+        journal.forget(tab.id)
+        val page = Page(url)
+        events.pageChanged(tab.id, page, false)
+        val replacement = create(tab.id, tab.container, page)
+        replacement.storageChanges = previous + now
+        sessions[tab.id] = replacement
+        replacement.session.open(runtime)
+        if (focused) {
+            active = replacement
+            prompts.owner = replacement.session
+        }
+        if (shown) visibleTabs = visibleTabs + (tab.id to replacement)
+        activate(replacement, shown && foreground && preview == null)
+        replacement.session.loadUri(url)
     }
 
     private fun attachWindow(child: LiveTab, opener: LiveTab) {
@@ -410,6 +450,7 @@ internal class SessionPool(
                 if (owns(tab) && location != tab.page.url) release(tab)
                 return
             }
+            if (tab.persist) containers.navigated(tab.id, location)
             applySite(tab, location)
             if (location == tab.page.url) return
             tab.page = Page(location)
@@ -427,23 +468,44 @@ internal class SessionPool(
                 if (request.hasUserGesture) main.post { if (preview === tab) tab.session.loadUri(url) }
                 return GeckoResult.deny()
             }
+            fun proceed(): AllowOrDeny {
+                if (!live) return AllowOrDeny.DENY
+                if (!sameWindow) return AllowOrDeny.ALLOW
+                if (tab.persist && containers.wantsTemporary(tab.id, url) != (tab.temporary != null)) {
+                    main.post { replaceStorage(tab, url) }
+                    return AllowOrDeny.DENY
+                }
+                applySite(tab, url)
+                return AllowOrDeny.ALLOW
+            }
             if (visible && foreground && request.hasUserGesture && !request.isRedirect && !request.isDirectNavigation) {
                 val handoff = events.linkRequest(tab, url)
                 if (handoff != null) return handoff.map { decision ->
-                    if (decision == AllowOrDeny.ALLOW && live && sameWindow) applySite(tab, url)
-                    decision
+                    if (decision == AllowOrDeny.ALLOW) proceed() else AllowOrDeny.DENY
                 }
             }
-            if (live && sameWindow) applySite(tab, url)
-            return null
+            return if (proceed() == AllowOrDeny.DENY) GeckoResult.deny() else null
         }
 
         override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
             if (!visible || recovery) return null
             val url = Address.web(uri) ?: if (uri.isEmpty() || uri == "about:blank") tab.page.url else return null
             val id = events.openWindow(tab.id, url, tab.container) ?: return null
-            val child = create(id, tab.container, Page(url))
+            val child = create(id, tab.container, Page(url), opener = tab.id)
             sessions[id] = child
+            // A Gecko window.open inherits its opener's origin attributes even if the supplied
+            // session has a different contextId. Open across a boundary with no opener at all.
+            if (child.session.settings.contextId != tab.session.settings.contextId ||
+                child.session.settings.usePrivateMode != tab.session.settings.usePrivateMode) {
+                main.post {
+                    if (sessions[id] === child && live) {
+                        child.session.open(runtime)
+                        attachWindow(child, tab)
+                        child.session.loadUri(url)
+                    } else if (owns(child)) release(child)
+                }
+                return null
+            }
             // Gecko opens this object itself and requires an unopened session
             // in the result. Attach its surface only on the following loop.
             val result = GeckoResult<GeckoSession>()
@@ -463,7 +525,7 @@ internal class SessionPool(
         override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { tab.forward = canGoForward }
 
         override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) {
-            if (owns(tab) && tab.persist) journal.capture(tab, sessionState)
+            if (owns(tab) && tab.durable) journal.capture(tab, sessionState)
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
