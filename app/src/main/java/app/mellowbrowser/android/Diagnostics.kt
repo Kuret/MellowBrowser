@@ -37,8 +37,8 @@ internal fun BrowserModel.diagnosticText(): String = buildString {
     fun timing(value: Long) = if (value >= 0) "$value ms" else "No sample"
     appendLine("Mellow Browser ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
     appendLine("Android API ${Build.VERSION.SDK_INT} · GeckoView $ENGINE_VERSION")
-    appendLine("Profile · " + if (storageError) "Save failed" else "Open")
-    appendLine("Live sessions · ${pool.liveCount} · Target ${pool.limit}")
+    appendLine("Profile · " + if (storageError) "Save failed" else "OK")
+    appendLine("Live tabs · ${pool.liveCount} · Target ${pool.limit}")
     appendLine("Startup · ${timing(metrics.startup)}")
     appendLine("First page paint · ${timing(metrics.firstPaint)}")
     appendLine("Last tab switch · ${timing(metrics.switch)}")
@@ -50,8 +50,8 @@ internal fun BrowserModel.diagnosticText(): String = buildString {
         prefs.syncMode == SyncMode.DOWNLOAD -> "Download only"
         else -> "Two-way sync"
     })
-    sync.problem?.let { appendLine("Sync issue · ${it.name}") }
-    sync.blocked?.let { appendLine("Removals held · ${it.outgoing.size} outgoing · ${it.incoming.size} incoming") }
+    sync.problem?.let { appendLine("Sync issue · ${it.explanation()}") }
+    sync.blocked?.let { appendLine("Removals held · ${it.outgoing.size} on this device · ${it.incoming.size} from other devices") }
     if (sync.library.problem) appendLine("Firefox Sync needs attention")
     appendLine("Extensions · ${addons.installed.count { it.metaData.enabled }} enabled · ${addons.installed.size} installed")
     if (addons.error) appendLine("Last extension change failed")

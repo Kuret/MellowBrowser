@@ -84,20 +84,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
             Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
         }
         Line()
-        sync.problem?.let {
-            Note(when (it) {
-                Reason.SETUP -> "No synced Zen sidebar found. Turn on Spaces in desktop Zen, sync there, then try again."
-                Reason.VERSION -> "This version of Zen Sync is unsupported. Check for an update to Mellow Browser."
-                Reason.RESET -> "The Mozilla account or synced sidebar changed. Check your account before importing a fresh copy."
-                Reason.DELETIONS -> "Sync paused because many items would be removed. Check your desktop sidebar before syncing again."
-                Reason.PARENT -> "A space or folder was removed on another device. Move the affected tabs and folders before syncing."
-                Reason.DAMAGED -> "Mellow Browser couldn’t read or verify the sync data. Try syncing from desktop Zen first."
-                Reason.RACE -> "The sidebar changed during sync. Try again."
-                Reason.BACKOFF -> "Mozilla asked us to wait. Try again later."
-                Reason.AUTH -> "Mozilla couldn’t authorize this session. Try signing in again."
-                Reason.NETWORK -> "Couldn’t reach the sync service. Check your connection and try again."
-            }, Danger)
-        }
+        sync.problem?.let { Note(it.explanation(), Danger) }
         if (sync.connected) {
             val blocked = sync.blocked
             if (blocked != null && (blocked.incoming.isNotEmpty() || blocked.outgoing.isNotEmpty())) {
@@ -190,4 +177,17 @@ private fun LazyListScope.changes(label: String, records: List<ZenRecord>) {
     items(records) { record ->
         Note(record.label.ifBlank { record.kind.replaceFirstChar { it.uppercase() } }.take(200))
     }
+}
+
+internal fun Reason.explanation() = when (this) {
+    Reason.SETUP -> "No synced Zen sidebar found. Turn on Spaces in desktop Zen, sync there, then try again."
+    Reason.VERSION -> "This version of Zen Sync is unsupported. Check for an update to Mellow Browser."
+    Reason.RESET -> "The Mozilla account or synced sidebar changed. Check your account before importing a fresh copy."
+    Reason.DELETIONS -> "Sync paused because many items would be removed. Check your desktop sidebar before syncing again."
+    Reason.PARENT -> "A space or folder was removed on another device. Move the affected tabs and folders before syncing."
+    Reason.DAMAGED -> "Mellow Browser couldn’t read or verify the sync data. Try syncing from desktop Zen first."
+    Reason.RACE -> "The sidebar changed during sync. Try again."
+    Reason.BACKOFF -> "Mozilla asked us to wait. Try again later."
+    Reason.AUTH -> "Mozilla couldn’t authorize this session. Try signing in again."
+    Reason.NETWORK -> "Couldn’t reach the sync service. Check your connection and try again."
 }
