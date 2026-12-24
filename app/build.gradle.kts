@@ -54,6 +54,12 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        managedDevices.localDevices.create("tablet") {
+            device = "Pixel Tablet"
+            apiLevel = 35
+            systemImageSource = "aosp-atd"
+            testedAbi = "x86_64"
+        }
         managedDevices.localDevices.create("phone") {
             device = "Pixel 6"
             apiLevel = 35

@@ -65,7 +65,7 @@ class BrowserActivityTest {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }
         ui.onNodeWithContentDescription("Menu").performClick()
-        ui.onNodeWithText("Zen Sync").performClick()
+        ui.onNodeWithText("Zen Sync").performScrollTo().performClick()
         ui.onNodeWithText("Sign in with Mozilla").performScrollTo().performClick()
         try {
             ui.waitUntil(35_000) {
@@ -107,11 +107,11 @@ class BrowserActivityTest {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }
         ui.onNodeWithContentDescription("Menu").performClick()
-        ui.onNodeWithText("Zen Sync").performClick()
+        ui.onNodeWithText("Zen Sync").performScrollTo().performClick()
         ui.onNodeWithText("Sign in with Mozilla").performScrollTo().assertHasClickAction()
         ui.onNodeWithContentDescription("Dismiss").performClick()
         ui.onNodeWithContentDescription("Menu").performClick()
-        ui.onNodeWithText("Extensions").performClick()
+        ui.onNodeWithText("Extensions").performScrollTo().performClick()
         ui.onNodeWithText("Install uBlock Origin").assertHasClickAction()
     }
 }

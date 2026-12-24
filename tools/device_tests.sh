@@ -4,14 +4,23 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-for suite in app:Debug smoke:Smoke; do
+for suite in app:Debug tablet:Debug smoke:Smoke; do
     module="${suite%:*}"
     variant="${suite#*:}"
-    ./gradlew ":$module:phone${variant}AndroidTest" --rerun \
+    device=phone
+    selection=()
+    if [[ $module == tablet ]]; then
+        device=tablet
+        module=app
+        selection=(-Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.android.WideLayoutTest)
+    elif [[ $module == app ]]; then
+        selection=(-Pandroid.testInstrumentationRunnerArguments.notClass=app.mellowbrowser.android.WideLayoutTest)
+    fi
+    ./gradlew ":$module:${device}${variant}AndroidTest" --rerun "${selection[@]}" \
         -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
         "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}"
     # A runner crash can otherwise look like a successful run of zero tests.
-    result="$module/build/outputs/androidTest-results/managedDevice/${variant,,}/phone/TEST-phone.xml"
+    result="$module/build/outputs/androidTest-results/managedDevice/${variant,,}/$device/TEST-$device.xml"
     python3 - "$result" <<'PY'
 import os
 import sys
