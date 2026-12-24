@@ -1,0 +1,289 @@
+package app.mellowbrowser.android
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.*
+import app.mellowbrowser.core.*
+import org.mozilla.geckoview.*
+
+internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page) {
+    var page by mutableStateOf(initial)
+    var progress by mutableIntStateOf(100)
+    var secure by mutableStateOf(false)
+    var back by mutableStateOf(false)
+    var forward by mutableStateOf(false)
+    var desktop by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    var blocked by mutableIntStateOf(0)
+    var fullscreen by mutableStateOf(false)
+    var crashed by mutableStateOf(false)
+
+    fun desktopMode() {
+        desktop = !desktop
+        session.settings.apply {
+            userAgentMode = if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+            viewportMode = if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+        }
+        session.reload()
+    }
+}
+
+internal interface BrowserEvents {
+    fun pageChanged(id: String, page: Page, finished: Boolean)
+    fun openWindow(opener: String, url: String, container: String?): String?
+    fun pageClosed(id: String)
+    fun linkMenu(url: String)
+    fun download(response: WebResponse)
+}
+
+/** The sidebar may contain thousands of synced tabs. Only visited tabs own a GeckoSession. */
+internal class SessionPool(
+    private val runtime: GeckoRuntime,
+    private val events: BrowserEvents,
+    val prompts: WebPrompts,
+) {
+    private val sessions = linkedMapOf<String, LiveTab>()
+    private val main = Handler(Looper.getMainLooper())
+    private var foreground = true
+    var active by mutableStateOf<LiveTab?>(null)
+        private set
+    val icons = mutableStateMapOf<String, Bitmap>()
+    val protection = Protection(runtime) {
+        for (tab in sessions.values) attach(tab)
+    }.apply { start() }
+
+    private fun attach(tab: LiveTab) {
+        protection.attach(tab.session) { origin, bitmap ->
+            val host = Address.host(origin)
+            if (host == Address.host(tab.page.url) && host.isNotEmpty()) {
+                icons[host] = bitmap
+                if (icons.size > 200) icons.remove(icons.keys.first())
+            }
+        }
+    }
+
+    fun protect(enabled: Boolean) {
+        if (protection.enabled == enabled) return
+        protection.enabled = enabled
+        sessions.values.forEach { it.session.settings.useTrackingProtection = enabled }
+        active?.session?.reload()
+    }
+
+    fun foreground(value: Boolean) {
+        foreground = value
+        active?.let { activate(it, value) }
+    }
+
+    private fun activate(tab: LiveTab, value: Boolean) {
+        if (!tab.session.isOpen) return
+        tab.session.setActive(value)
+        runtime.webExtensionController.setTabActive(tab.session, value)
+    }
+
+    fun reconcile(sidebar: Sidebar) {
+        val stale = sessions.values.filter { tab ->
+            val item = sidebar.items[tab.id]
+            item == null || item.container != tab.container || sidebar.page(item).url != tab.page.url
+        }
+        stale.forEach { release(it) }
+        val record = sidebar.active
+        val old = active
+        if (old != null && old.id == record?.id && sessions[old.id] === old) return
+        if (old != null) {
+            prompts.dismiss()
+            activate(old, false)
+        }
+        if (record == null) {
+            active = null
+            prompts.owner = null
+            return
+        }
+        val existing = sessions.remove(record.id)
+        val current = existing ?: create(record.id, record.container, sidebar.page(record))
+        sessions[record.id] = current
+        active = current
+        prompts.owner = current.session
+        if (existing == null) {
+            current.session.open(runtime)
+            current.session.loadUri(current.page.url)
+        }
+        activate(current, foreground)
+        trim(6)
+    }
+
+    fun retry(tab: LiveTab) {
+        if (tab.crashed) {
+            tab.crashed = false
+            if (!tab.session.isOpen) tab.session.open(runtime)
+            activate(tab, foreground)
+        }
+        tab.failed = false
+        tab.session.loadUri(tab.page.url)
+    }
+
+    fun trim(limit: Int = 1) {
+        while (sessions.size > limit) release(sessions.values.first { it !== active })
+    }
+
+    private fun release(tab: LiveTab) {
+        sessions.remove(tab.id)
+        if (active === tab) {
+            prompts.dismiss()
+            prompts.owner = null
+            active = null
+        }
+        if (tab.session.isOpen) tab.session.close()
+    }
+
+    fun close() {
+        prompts.dismiss()
+        sessions.values.toList().forEach(::release)
+        protection.release()
+        main.removeCallbacksAndMessages(null)
+    }
+
+    private fun create(id: String, container: String?, page: Page): LiveTab {
+        val settings = GeckoSessionSettings.Builder()
+            .contextId(container?.let { "zen-$it" })
+            .useTrackingProtection(protection.enabled)
+            .build()
+        val session = GeckoSession(settings)
+        val tab = LiveTab(id, container, session, page)
+        val delegate = Delegates(tab)
+        session.navigationDelegate = delegate
+        session.progressDelegate = delegate
+        session.contentDelegate = delegate
+        session.contentBlockingDelegate = delegate
+        session.promptDelegate = prompts
+        attach(tab)
+        return tab
+    }
+
+    private fun attachWindow(child: LiveTab, opener: LiveTab) {
+        if (sessions[child.id] !== child) return
+        if (!child.session.isOpen) {
+            sessions.remove(child.id)
+            events.pageClosed(child.id)
+            return
+        }
+        if (active === opener) {
+            prompts.dismiss()
+            activate(opener, false)
+            active = child
+            prompts.owner = child.session
+            activate(child, foreground)
+            trim(6)
+        }
+    }
+
+    private inner class Delegates(private val tab: LiveTab) : GeckoSession.NavigationDelegate,
+        GeckoSession.ProgressDelegate, GeckoSession.ContentDelegate, ContentBlocking.Delegate {
+
+        private val live get() = sessions[tab.id] === tab
+        private val visible get() = live && active === tab
+
+        override fun onLocationChange(
+            session: GeckoSession,
+            url: String?,
+            perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
+            hasUserGesture: Boolean,
+        ) {
+            val location = url?.let(Address::web) ?: return
+            if (!live || location == tab.page.url) return
+            tab.page = Page(location)
+            events.pageChanged(tab.id, tab.page, false)
+        }
+
+        override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest):
+            GeckoResult<AllowOrDeny>? {
+            val uri = request.uri
+            if (uri == "about:blank" || uri.startsWith("blob:")) return null
+            return if (Address.web(uri) == null) GeckoResult.deny() else null
+        }
+
+        override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+            if (!visible) return null
+            val url = Address.web(uri) ?: if (uri.isEmpty() || uri == "about:blank") tab.page.url else return null
+            val id = events.openWindow(tab.id, url, tab.container) ?: return null
+            val child = create(id, tab.container, Page(url))
+            sessions[id] = child
+            // Gecko opens this object itself and requires an unopened session
+            // in the result. Attach its surface only on the following loop.
+            val result = GeckoResult<GeckoSession>()
+            main.post {
+                result.complete(child.session)
+                main.post { attachWindow(child, tab) }
+            }
+            return result
+        }
+
+        override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { tab.back = canGoBack }
+        override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { tab.forward = canGoForward }
+
+        override fun onPageStart(session: GeckoSession, url: String) {
+            tab.secure = false
+            tab.progress = 1
+            tab.blocked = 0
+            tab.failed = false
+        }
+
+        override fun onProgressChange(session: GeckoSession, progress: Int) { tab.progress = progress }
+
+        override fun onSecurityChange(session: GeckoSession, securityInfo: GeckoSession.ProgressDelegate.SecurityInformation) {
+            tab.secure = securityInfo.isSecure
+        }
+
+        override fun onTitleChange(session: GeckoSession, title: String?) {
+            if (!live || title.isNullOrBlank()) return
+            tab.page = tab.page.copy(title = title.take(1024))
+            events.pageChanged(tab.id, tab.page, false)
+        }
+
+        override fun onPageStop(session: GeckoSession, success: Boolean) {
+            tab.progress = 100
+            if (live && success && !tab.failed) events.pageChanged(tab.id, tab.page, true)
+        }
+
+        override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
+            if (live) {
+                val location = uri?.let(Address::web)
+                if (location != null) {
+                    tab.page = Page(location)
+                    events.pageChanged(tab.id, tab.page, false)
+                }
+                tab.failed = true
+                tab.progress = 100
+            }
+            return null
+        }
+
+        override fun onCloseRequest(session: GeckoSession) {
+            if (live) main.post { if (live) events.pageClosed(tab.id) }
+        }
+
+        override fun onCrash(session: GeckoSession) {
+            tab.crashed = true
+            tab.failed = true
+            tab.fullscreen = false
+            tab.progress = 100
+        }
+
+        override fun onKill(session: GeckoSession) = onCrash(session)
+        override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) { tab.fullscreen = fullScreen }
+        override fun onContentBlocked(session: GeckoSession, event: ContentBlocking.BlockEvent) { tab.blocked++ }
+
+        override fun onContextMenu(
+            session: GeckoSession,
+            screenX: Int,
+            screenY: Int,
+            element: GeckoSession.ContentDelegate.ContextElement,
+        ) {
+            if (visible) (element.linkUri ?: element.srcUri)?.let(Address::web)?.let(events::linkMenu)
+        }
+
+        override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+            if (visible) events.download(response) else response.body?.close()
+        }
+    }
+}
