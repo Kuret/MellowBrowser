@@ -40,6 +40,22 @@ class ReconcileTest {
         assertEquals(0, sync(change, change.sidebar, snapshot(after.records)).changes.size)
     }
 
+    @Test fun explicitUnpinDoesNotLeakALocalAddressIntoTheSharedPin() {
+        val first = restore()
+        val pin = pinned.active!!
+        val phone = Profile(sidebar = first.sidebar.navigate(pin.id, "https://local.example", "Away"),
+            checkpoint = first.confirmed(1000))
+        val moved = phone.moveTab(pin.id, Shelf.TAB)
+        assertNotEquals(pin.id, moved.active!!.id)
+        assertEquals("https://local.example", moved.active!!.url)
+        val change = sync(first, moved)
+        assertEquals(setOf(pin.id), change.changes.deletions)
+        assertFalse(change.changes.upserts.toString().contains("local.example"))
+        val next = sync(change, change.sidebar, snapshot(change.confirmed(2000).records))
+        assertEquals(moved.active, next.sidebar.active)
+        assertEquals(0, next.changes.size)
+    }
+
     @Test fun newPinArrivesWithParentAndVisitingOtherPagesStaysLocal() {
         val first = restore()
         val open = first.sidebar.open("https://news.example")

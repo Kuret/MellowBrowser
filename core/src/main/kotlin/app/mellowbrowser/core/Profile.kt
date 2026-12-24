@@ -34,6 +34,20 @@ data class Profile(
 
     fun encode(): String = format.encodeToString(this)
 
+    fun moveTab(id: String, shelf: Shelf, owner: String = sidebar.current, folder: String? = null): Sidebar {
+        val tab = sidebar.items[id] ?: return sidebar
+        if (shelf == Shelf.TAB && tab.pinned && !preferences.includeRegular && checkpoint != null) {
+            // An explicit unpin removes the shared pin. Give the local tab its
+            // own ID so subsequent browsing can never modify the shared record.
+            val page = sidebar.page(tab)
+            if (!sidebar.canRemove(id) || sidebar.items[owner]?.kind != "space" ||
+                Address.web(page.url) == null || folder != null) return sidebar
+            val opened = sidebar.remove(id).open(page.url, owner, tab.container)
+            return opened.navigate(opened.active!!.id, page.url, page.title)
+        }
+        return sidebar.move(id, shelf, owner, folder)
+    }
+
     fun visit(page: Page): Profile {
         if (!preferences.rememberHistory || Address.web(page.url) == null) return this
         return copy(history = listOf(page) + history.asSequence().filterNot { it.url == page.url }.take(499).toList())
