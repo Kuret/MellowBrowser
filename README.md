@@ -41,7 +41,9 @@ and settings.
   template such as `https://example.org/search?q={searchTerms}`. Suggestions
   start off. You can choose a separate suggestions provider.
 - On a phone, open the sidebar with the sidebar button or swipe in from the edge.
-  On a wide screen, use the button to hide or show it. Change its width and side in **Settings**.
+  On wide screens, drag the inner edge to resize it. Tap the sidebar button to
+  collapse it to icons. In **Settings**, under **Wide screens**, choose
+  **Keep sidebar open**, **Collapse to icons** or **Swipe in from the edge**.
 - Press and hold a tab to pin it, add it to Essentials, rename it or move it.
   Hold and drag to rearrange tabs, folders, Essentials and spaces. Drop a tab
   on a folder or space icon to move it there. Tap a space name to create a
@@ -71,6 +73,31 @@ and settings.
   your cookies. **Clear site data** can sign you out in every container.
 - Turn on Android Autofill under **Settings → Password managers**, then
   choose a service in Android settings. Check the website before filling.
+
+## Split view
+
+On an unfolded phone or tablet, drag a tab from the sidebar or the Glance
+title onto a page. You can also choose **Menu → Split view**. Tap a page
+to use its address and controls. Drag a divider to resize pages or drag a
+page’s top bar onto another page to swap them. Removing a pane keeps its
+tab open.
+
+Mellow uses the available space and memory to decide how many pages to
+display. It shows the focused page when the window gets too small. On
+supported foldables, controls stay clear of the hinge. Extension
+popups open beside their buttons when there’s room.
+
+## Link rules
+
+Use **Settings → Link rules** to send links from a domain to a space, pin
+them to a folder, preview them in Glance, open them in an installed app or **Ask
+every time**. **Include subdomains** is optional. **Check destination** shows
+which rule matches without loading the page.
+
+In the space picker, choose **Remember for this site** to save a rule.
+The site settings panel shows which rule opened a tab. Use **Open somewhere
+else** for a one-time choice. If a folder, space or app is missing, Mellow
+asks again. Typed addresses stay in the tab you chose.
 
 ## Zen Sync
 
@@ -108,8 +135,9 @@ tab. **Settings → Diagnostics** shows a local report you can review and copy.
 
 - Zen’s Spaces engine must already contain a version 3 sidebar. A plain Firefox
   account without Zen Spaces cannot initialize the sidebar here.
-- Split views appear as individual tabs. Manage the split itself and live
-  folders in desktop Zen. The mobile app preserves desktop theme data.
+- Mellow displays supported Zen splits. Mobile changes to the layout last
+  for the current session. Manage the synced split and live folders in
+  desktop Zen. The mobile app preserves desktop split and theme data.
 - Mellow uses available memory to decide how many tabs to keep live.
   Unloaded tabs can restore navigation history and scrolling. When that
   state is unavailable, the saved address opens instead. Save unfinished forms.
@@ -137,7 +165,7 @@ an unsigned ARM64 APK. On a Linux host with KVM, the Android emulator and
 the API 35 `aosp_atd` x86_64 image, run `tools/device_tests.sh`. Set
 `NETWORK=true` to also load a public test page, start Mozilla sign-in and
 exercise a signed extension on isolated virtual devices. No credentials are needed.
-To test an upgrade from an earlier release, run `tools/upgrade.sh v0.2.1`.
+To test an upgrade from an earlier release, run `tools/upgrade.sh v0.3.0`.
 It builds both optimized x86_64 APKs with the same local test key.
 
 ## Release

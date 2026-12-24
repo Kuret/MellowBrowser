@@ -24,7 +24,10 @@ They do not have a separate Mellow Browser encryption key.
 Downloaded files go to a location you choose. They can remain after you
 uninstall the app. Copying or sharing a link sends it to the Android clipboard
 or the app you select. Opening a link in another app sends the URL to that
-app. You can remember the destination for a domain.
+app. Link rules stay on this device. You can remember a destination for
+a domain and optionally its subdomains. A rule for an app can open matching links
+in that app automatically. A rule for a folder creates pinned tabs,
+which can sync to desktop Zen if you enable two-way sync.
 
 Websites can request your location, camera, microphone and permission to show
 notifications. Android may also ask for permission. Use the site settings

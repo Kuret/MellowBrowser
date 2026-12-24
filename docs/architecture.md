@@ -37,12 +37,29 @@ Flutter bridge. This project starts with new Kotlin and JavaScript files
 and uses the published Mozilla libraries. See the [MPL FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)
 and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
+## Link destinations
+
+Incoming intents, confirmed scans and user gestures on cross-site links
+share the same domain rules. Explicit choices take priority. The most
+specific eligible domain wins, with subdomains matched on label boundaries.
+Redirects never launch an app. App links require an installed HTTPS handler
+for that domain. A recent handoff that returns to the browser opens the
+picker. An obsolete picker cannot consume a later request.
+
 ## Sidebar and Finder
 
 The same Compose sidebar docks on wide displays and opens over the page on
 narrow ones. The current space owns its selection and folder expansion.
 Essentials occupy a compact grid above the space name, pinned tabs and
 folders. Regular tabs sit below the divider and New Tab button.
+
+The [adaptive layout](../core/src/main/kotlin/app/mellowbrowser/core/BrowserLayout.kt)
+uses window bounds, text scale, memory headroom and [WindowManager folding
+features](https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware).
+Each visible pane has its own live Gecko session. The focused pane handles
+site prompts, Autofill and extension actions. Local split edits refer to tab
+IDs and never replace Zen’s split records. Tests move a real pair of Gecko
+sessions across simulated horizontal and vertical hinges.
 
 [Zen’s address bar styles](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/common/styles/zen-omnibox.css)
 and [design tokens](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/tokens/components/urlbar.tokens.json)

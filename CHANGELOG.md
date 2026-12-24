@@ -1,5 +1,15 @@
 # Releases
 
+## 0.4.0
+
+- Resize the sidebar on a foldable or tablet, collapse it to icons, or swipe
+  it in from the edge.
+- Drag a tab or Glance preview onto a page to use split view. Resize panes
+  with the dividers and drag a pane’s top bar to swap pages.
+- Open extension popups beside their buttons on wide screens.
+- Send links to a space, folder, Glance or an app with **Settings → Link
+  rules**. Check which rule applies, or choose a different destination for one link.
+
 ## 0.3.0
 
 - Hold and drag to organize the sidebar. Swipe to switch spaces and use
