@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         if (!event.isCtrlPressed || !model.ready || model.sync.signingIn != null ||
             model.addons.popup != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
         when (keyCode) {
-            KeyEvent.KEYCODE_T -> model.showFinder()
+            KeyEvent.KEYCODE_T -> if (event.isShiftPressed) model.reopen() else model.showFinder()
             KeyEvent.KEYCODE_L -> model.showFinder(edit = true)
             KeyEvent.KEYCODE_W -> model.sidebar.active?.let { model.pageClosed(it.id) }
             KeyEvent.KEYCODE_R -> model.pool.active?.refresh(model.pool)
@@ -116,6 +116,23 @@ private fun BrowserWindow(model: BrowserModel) {
             else -> {
                 Box(Modifier.fillMaxSize()) {
                     BrowserLayout(model, tab, full)
+                    val undo = model.undo
+                    if (undo != null && finder == null && model.panel == null) {
+                        LaunchedEffect(undo) {
+                            kotlinx.coroutines.delay(6000)
+                            if (model.undo === undo) model.undo = null
+                        }
+                        Snackbar(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 68.dp)
+                            .widthIn(max = 430.dp),
+                            action = {
+                                TextButton(onClick = {
+                                    if (model.undo === undo) {
+                                        model.undo = null
+                                        undo.action()
+                                    }
+                                }) { Text("Undo", color = Peach) }
+                            }, containerColor = Paper, contentColor = Bright) { Text(undo.label) }
+                    }
                     if (finder != null) key(finder) {
                         FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit) {
                             if (it.tabId != null) model.select(requireNotNull(it.tabId)) else model.submit(it.page.url)

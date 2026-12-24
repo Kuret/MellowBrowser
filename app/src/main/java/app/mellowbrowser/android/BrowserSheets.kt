@@ -21,6 +21,14 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Extensions -> ExtensionSheet(model, close)
         Panel.Devices -> DevicesSheet(model, close)
         Panel.Bookmarks, Panel.History -> LibrarySheet(model, panel == Panel.Bookmarks, close)
+        Panel.Closed -> ClosedTabsSheet(model, close)
+        is Panel.Reopen -> Sheet("Reopen in space", close) {
+            Note("The original space or folder is gone. Choose where to reopen this tab.")
+            Note(panel.entry.page.label, Muted)
+            for (space in model.sidebar.spaces) {
+                Option(space.label, leading = { SpaceMark(space) }) { model.reopen(panel.entry, space.id) }
+            }
+        }
         Panel.About -> Sheet("Mellow Browser", close) {
             Note("Version ${BuildConfig.VERSION_NAME} · GeckoView 162.0.2")
             Note("An independent browser for Android. Mellow Browser is unaffiliated with Mozilla and Zen.", Muted)
@@ -73,6 +81,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         Option("New Tab", Glyph.Plus) { model.showFinder() }
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
         Option("History", Glyph.Clock) { model.panel = Panel.History }
+        Option("Recently closed", Glyph.Reload, enabled = model.profile.closed.isNotEmpty()) { model.panel = Panel.Closed }
         if (model.sync.connected && model.prefs.syncTabs) {
             Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
         }
@@ -171,13 +180,34 @@ private fun LibrarySheet(model: BrowserModel, saved: Boolean, close: () -> Unit)
                 }) { model.open(page.url) }
             }
         }
-        if (!saved && model.profile.history.isNotEmpty()) {
+        if (!saved && (model.profile.history.isNotEmpty() || model.profile.closed.isNotEmpty())) {
             Option("Clear local history", Glyph.Trash, color = Danger) {
-                model.panel = Panel.Confirm("Clear local history? Synced visits will stay in Firefox Sync.", "Clear") {
+                model.panel = Panel.Confirm("Clear local history and recently closed tabs? Synced visits will stay in Firefox Sync.", "Clear") {
                     model.forget()
                     close()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ClosedTabsSheet(model: BrowserModel, close: () -> Unit) {
+    val recent = model.profile.closed
+    Sheet("Recently closed", close, scroll = false) {
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            items(recent) { entry ->
+                val space = model.sidebar.items[entry.owner]
+                val folder = model.sidebar.items[entry.tab.folder]
+                val hint = listOfNotNull(space?.label, folder?.label, Address.host(entry.page.url))
+                Option(entry.page.label, hint = hint.joinToString("  ·  "), leading = { SiteMark(entry.page.url) }) {
+                    model.reopen(entry)
+                }
+            }
+        }
+        Option("Clear recently closed tabs", Glyph.Trash, color = Danger) {
+            model.clearClosed()
+            close()
         }
     }
 }

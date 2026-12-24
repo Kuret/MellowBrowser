@@ -22,6 +22,8 @@ internal sealed interface Panel {
     data object Devices : Panel
     data object Bookmarks : Panel
     data object History : Panel
+    data object Closed : Panel
+    data class Reopen(val entry: ClosedTab) : Panel
     data object About : Panel
     class PickSpace(val url: String) : Panel
     data class Actions(val id: String) : Panel
@@ -31,6 +33,8 @@ internal sealed interface Panel {
     data class Label(val id: String? = null, val parent: String? = null) : Panel
     class Confirm(val message: String, val label: String, val action: () -> Unit) : Panel
 }
+
+internal class Undo(val label: String, val action: () -> Unit)
 
 internal class Finder(val value: String, val editId: String? = null)
 
@@ -51,6 +55,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val addons = Addons(runtime, viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
+    var undo by mutableStateOf<Undo?>(null)
     var drawer by mutableStateOf(false)
     var compactRail by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
@@ -145,9 +150,42 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         } else forget(page)
     }
 
-    fun forget(page: Page? = null) = save(profile.copy(
-        history = if (page == null) emptyList() else profile.history - page,
-    ), false)
+    fun forget(page: Page? = null) {
+        undo = null
+        save(profile.copy(
+            history = if (page == null) emptyList() else profile.history - page,
+            closed = if (page == null) emptyList() else profile.closed.filterNot {
+                it.page.url == page.url || it.tab.url == page.url
+            },
+        ), false)
+    }
+
+    fun clearClosed() {
+        undo = null
+        save(profile.copy(closed = emptyList()), false)
+    }
+
+    private fun closeTab(id: String) {
+        val next = profile.closeTab(id)
+        if (next == profile) return
+        save(next)
+        sync.edited()
+        val entry = next.closed.firstOrNull()?.takeIf { it.tab.id == id } ?: return
+        undo = Undo("Tab closed") { reopen(entry) }
+    }
+
+    fun reopen(entry: ClosedTab? = profile.closed.firstOrNull(), owner: String? = null) {
+        if (entry == null || entry !in profile.closed) return
+        undo = null
+        val next = profile.reopen(entry, owner, newIdentity = sync.busy && profile.checkpoint != null)
+        if (next == null) {
+            panel = Panel.Reopen(entry)
+            return
+        }
+        dismiss()
+        save(next)
+        sync.edited()
+    }
 
     fun clearSiteData() {
         pool.icons.clear()
@@ -259,7 +297,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (!sidebar.canRemove(id)) return
         fun apply() {
             panel = null
-            change(sidebar.remove(id))
+            if (item.isTab) closeTab(id) else change(sidebar.remove(id))
         }
         if (item.regular) apply()
         else {
@@ -288,7 +326,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     override fun pageClosed(id: String) {
         val item = sidebar.items[id] ?: return
-        if (item.regular && sidebar.canRemove(id)) change(sidebar.remove(id))
+        if (item.regular && sidebar.canRemove(id)) closeTab(id)
         else if (sidebar.active?.id == id) change(sidebar.copy(selected = sidebar.selected - sidebar.current))
     }
 
