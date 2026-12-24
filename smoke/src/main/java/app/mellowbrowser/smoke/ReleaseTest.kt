@@ -38,6 +38,7 @@ class ReleaseTest {
         find(By.desc("Hide sidebar")).click()
     }
 
+    @androidx.test.filters.LargeTest
     @Test fun realPageAndMozillaSignIn() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
         start("https://example.com/")

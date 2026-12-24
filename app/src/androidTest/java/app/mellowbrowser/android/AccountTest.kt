@@ -19,6 +19,7 @@ class AccountTest {
     }
 
     /** Fetch public service metadata only. Never creates or signs into an account. */
+    @androidx.test.filters.LargeTest
     @Test fun beginsAnOAuthFlowUsingTheNativeClient() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
         val client = MozillaAccount(InstrumentationRegistry.getInstrumentation().targetContext)

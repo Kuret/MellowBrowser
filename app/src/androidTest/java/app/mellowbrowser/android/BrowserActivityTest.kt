@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 class BrowserActivityTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @androidx.test.filters.LargeTest
     @Test fun browsePinSwitchSpacesAndReturn() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
         val model = ui.activity.model
@@ -60,6 +61,7 @@ class BrowserActivityTest {
         }
     }
 
+    @androidx.test.filters.LargeTest
     @Test fun mozillasSignInPageNegotiatesTheWebChannel() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
         val model = ui.activity.model

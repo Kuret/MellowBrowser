@@ -16,6 +16,9 @@ for suite in app:Debug tablet:Debug smoke:Smoke; do
     elif [[ $module == app ]]; then
         selection=(-Pandroid.testInstrumentationRunnerArguments.notClass=app.mellowbrowser.android.WideLayoutTest)
     fi
+    if [[ "${NETWORK:-false}" != true ]]; then
+        selection+=(-Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.LargeTest)
+    fi
     ./gradlew ":$module:${device}${variant}AndroidTest" --rerun "${selection[@]}" \
         -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
         "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}"
@@ -29,9 +32,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 tests = list(ET.parse(sys.argv[1]).iter("testcase"))
-run = [case for case in tests if case.find("skipped") is None]
+run = [case for case in tests if not any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
 print(f"{len(run)} of {len(tests)} tests ran")
-if not run or (os.getenv("NETWORK") == "true" and len(run) != len(tests)):
+if not run or len(run) != len(tests):
     sys.exit(1)
 metrics = []
 for logfile in Path(sys.argv[1]).parent.glob("logcat-*.txt"):

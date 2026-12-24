@@ -11,6 +11,7 @@ import org.mozilla.geckoview.GeckoSession
 
 @RunWith(AndroidJUnit4::class)
 class AddonsTest {
+    @androidx.test.filters.LargeTest
     @Test fun installsAndRemovesSignedAndroidExtension() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MellowBrowser
