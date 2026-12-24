@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) model.pool.trim()
+        model.pool.memoryPressure(level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {

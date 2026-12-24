@@ -31,8 +31,8 @@ class NavigationTest {
                 ui.runOnIdle {
                     model.open("${site.origin}/other")
                     model.pool.trim()
-                    assertFalse(first.session.isOpen)
                 }
+                ui.waitUntil(5000) { ui.runOnUiThread { !first.session.isOpen } }
                 val disk = SessionJournal(app)
                 runBlocking {
                     delay(800)
@@ -49,6 +49,37 @@ class NavigationTest {
                 ui.waitUntil(15_000) { model.pool.active?.page?.title == "/first" && model.pool.active?.forward == true }
                 ui.runOnIdle { model.pool.active!!.session.goForward() }
                 ui.waitUntil(15_000) { model.pool.active?.page?.title == "/second" }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
+    @Test fun pressureKeepsVisibleTabsAndPlaybackAlive() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>Fixture</title>" }.use { site ->
+            try {
+                ui.runOnIdle { model.open("${site.origin}/1") }
+                val playing = model.pool.active!!
+                ui.runOnIdle {
+                    model.open("${site.origin}/2")
+                    playing.playing = true
+                }
+                val other = model.pool.active!!
+                ui.runOnIdle {
+                    model.open("${site.origin}/3")
+                    model.pool.memoryPressure(hidden = false)
+                }
+                ui.waitUntil(8000) { ui.runOnUiThread { !other.session.isOpen } }
+                ui.runOnIdle {
+                    assertTrue(playing.session.isOpen)
+                    assertTrue(model.pool.active!!.session.isOpen)
+                    playing.playing = false
+                    model.pool.trim()
+                }
+                ui.waitUntil(8000) { ui.runOnUiThread { !playing.session.isOpen } }
             } finally {
                 ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
             }

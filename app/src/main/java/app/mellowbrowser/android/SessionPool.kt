@@ -1,5 +1,6 @@
 package app.mellowbrowser.android
 
+import android.app.ActivityManager
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +20,9 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var failed by mutableStateOf(false)
     var blocked by mutableIntStateOf(0)
     var fullscreen by mutableStateOf(false)
+    var playing = false
+    var editedForm = false
+    var unloading = false
     var crashed by mutableStateOf(false)
 
     var grants by mutableStateOf<Set<Access>>(emptySet())
@@ -66,6 +70,10 @@ internal class SessionPool(
 ) {
     private val sessions = linkedMapOf<String, LiveTab>()
     var recovery = false
+    private val memory = application.getSystemService(ActivityManager::class.java)
+    var limit by mutableIntStateOf(1)
+        private set
+    val liveCount get() = sessions.size
     private val main = Handler(Looper.getMainLooper())
     private var foreground = true
     var active by mutableStateOf<LiveTab?>(null)
@@ -121,7 +129,11 @@ internal class SessionPool(
 
     private fun activate(tab: LiveTab, value: Boolean) {
         if (!tab.session.isOpen) return
-        if (!value) permissions.cancel(tab)
+        if (value) tab.unloading = false
+        else {
+            permissions.cancel(tab)
+            tab.session.containsFormData().accept({ tab.editedForm = it == true }, {})
+        }
         tab.session.setActive(value)
         runtime.webExtensionController.setTabActive(tab.session, value)
     }
@@ -160,7 +172,7 @@ internal class SessionPool(
             }
         }
         activate(current, foreground)
-        trim(6)
+        trim(budget())
     }
 
     fun clearHistory() {
@@ -178,8 +190,41 @@ internal class SessionPool(
         tab.session.loadUri(tab.page.url)
     }
 
-    fun trim(limit: Int = 1) {
-        while (sessions.size > limit) release(sessions.values.first { it !== active })
+    private fun budget(): Int {
+        val info = ActivityManager.MemoryInfo()
+        memory.getMemoryInfo(info)
+        return MemoryBudget.sessions(info.totalMem / 1048576, info.availMem / 1048576,
+            memory.isLowRamDevice, info.lowMemory)
+    }
+
+    private fun canUnload(tab: LiveTab) = tab !== active && !tab.playing && !tab.fullscreen && tab.grants.isEmpty()
+
+    fun trim(target: Int = 1) {
+        limit = target
+        val remaining = sessions.values.count { !it.unloading } - target
+        if (remaining <= 0) return
+        val candidates = sessions.values.filter { !it.unloading && canUnload(it) }
+            .sortedBy { it.editedForm }.take(remaining)
+        for (tab in candidates) {
+            if (!tab.session.isOpen || tab.crashed) {
+                release(tab)
+                continue
+            }
+            tab.unloading = true
+            tab.session.flushSessionState()
+            // Give Gecko time to report final scroll state and outstanding edits.
+            main.postDelayed({
+                if (tab.unloading && sessions[tab.id] === tab) {
+                    tab.unloading = false
+                    if (canUnload(tab) && sessions.size > limit &&
+                        (!tab.editedForm || sessions.size > limit + 2)) release(tab)
+                }
+            }, 400)
+        }
+    }
+
+    fun memoryPressure(hidden: Boolean) {
+        trim(if (hidden) minOf(2, budget()) else 1)
     }
 
     private fun release(tab: LiveTab) {
@@ -220,6 +265,7 @@ internal class SessionPool(
         session.progressDelegate = delegate
         session.contentDelegate = delegate
         session.contentBlockingDelegate = delegate
+        session.mediaSessionDelegate = delegate
         if (!recovery) session.promptDelegate = prompts
         if (!recovery) session.permissionDelegate = permissions
         attach(tab)
@@ -239,15 +285,20 @@ internal class SessionPool(
             active = child
             prompts.owner = child.session
             activate(child, foreground)
-            trim(6)
+            trim(budget())
         }
     }
 
     private inner class Delegates(private val tab: LiveTab) : GeckoSession.NavigationDelegate,
-        GeckoSession.ProgressDelegate, GeckoSession.ContentDelegate, ContentBlocking.Delegate {
+        GeckoSession.ProgressDelegate, GeckoSession.ContentDelegate, ContentBlocking.Delegate, MediaSession.Delegate {
 
         private val live get() = sessions[tab.id] === tab
         private val visible get() = live && active === tab
+
+        override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { tab.playing = true }
+        override fun onPause(session: GeckoSession, mediaSession: MediaSession) { tab.playing = false }
+        override fun onStop(session: GeckoSession, mediaSession: MediaSession) { tab.playing = false }
+        override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) { tab.playing = false }
 
         override fun onLocationChange(
             session: GeckoSession,
@@ -304,6 +355,7 @@ internal class SessionPool(
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
+            tab.editedForm = false
             tab.document = Any()
             permissions.leave(tab)
             tab.secure = false
