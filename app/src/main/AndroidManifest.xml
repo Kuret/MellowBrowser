@@ -5,6 +5,7 @@
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:label="Mellow Browser"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/MellowTheme"
         android:usesCleartextTraffic="false" />
 </manifest>

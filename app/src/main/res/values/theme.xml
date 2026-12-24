@@ -1,0 +1,8 @@
+<resources>
+    <color name="ink">#0C0C0D</color>
+    <style name="MellowTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">#FFB27B</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
