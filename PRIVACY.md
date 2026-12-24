@@ -8,7 +8,7 @@ history, bookmarks or sync data to the project maintainer.
 
 ## On your device
 
-Mellow Browser saves open tabs, spaces, pins, folders, settings, site icons,
+For regular browsing, Mellow Browser saves open tabs, spaces, pins, folders, settings, site icons,
 bookmarks, up to 500 recent local pages and 24 recently closed tabs.
 With **Remember history** on, a separate cache can restore navigation and
 scrolling for up to 64 tabs. It omits form fields. The browser encrypts the
@@ -65,6 +65,24 @@ requests. Mellow discards the preview’s cookies when you close it and leaves
 the preview out of history, sync and recently closed tabs. Keeping the page
 in a space or folder opens it again under that container’s normal settings.
 
+Private tabs use a separate in-memory profile. Mellow leaves them out of
+history, recently closed tabs, backups, diagnostics and sync. It turns off
+search suggestions, Autofill and user-installed extensions in these tabs.
+Private tabs share a separate set of cookies. Switching to regular tabs keeps the
+private session open. Closing all private tabs or ending the browser process
+discards it. Websites still receive requests, including searches you submit.
+
+A temporary container separates cookies and site storage in a regular tab.
+The tab’s address and title can appear in history and sync. Mellow records a
+random storage identifier so it can clear leftover data after an interrupted
+shutdown. Container rules and one-time choices stay on this device.
+
+**Remove tracking parameters** can strip known tracking IDs from links to
+other sites. If you turn on **Reject optional cookies**, a built-in script
+looks for a visible rejection button on supported OneTrust and Cookiebot
+banners. The site receives the same choice as if you pressed the button.
+You can turn this off for a site in the address field’s site settings.
+
 ## Mozilla accounts and sync
 
 Sync is optional. When you sign in, you enter your credentials on Mozilla’s
@@ -95,8 +113,11 @@ and [service terms](https://www.mozilla.org/en-US/about/legal/terms/services/).
 
 ## Extensions and external services
 
-Installing or updating an extension contacts Mozilla Add-ons. The catalog
-receives the requested identifier and connection information. An extension
+Browsing the extension catalog contacts Mozilla Add-ons. Mozilla receives
+search terms you submit, requested extension identifiers and connection
+information. Gecko checks for updates to enabled extensions once a day
+while you use Mellow. Turn off **Automatic extension updates** in
+**Extensions** to manage updates yourself. An extension
 can read or change data allowed by its permissions and may contact its own
 services. Review the developer’s privacy policy before granting access.
 

@@ -77,9 +77,26 @@ and unfinished forms. It asks Gecko to flush session state before unloading
 a tab. A bounded encrypted cache stores history and scrolling separately
 from the profile. A tab can reuse that state only if its ID, address and
 container match. Each tab’s container GUID maps to a
-Gecko context. A new window inherits the opener’s context before Gecko opens
-the child session. A local HTTP test checks both cookie inheritance and
-isolation in another container.
+Gecko context. Related windows normally share this context.
+
+Private browsing uses separate tab maps, a new context ID for each private
+session and Gecko’s private mode. In-flight sync operations can only read
+and write the regular profile. Profile storage, session journaling and
+icon capture exclude private pages. The app asks Android to prevent
+screenshots and keyboard personalization in this window.
+
+Temporary containers keep a reference per tab, even when Gecko unloads a
+document. Closing the last tab retires the partition with
+[clearDataForSessionContext](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/StorageController.html).
+The app records a random ID before the first load and retries cleanup after
+an interrupted shutdown. It never reuses a retired ID. A tab explicitly
+opened in temporary storage stays temporary after restore and gets a fresh ID.
+
+Gecko assigns a popup its opener’s origin attributes. When a rule requires a
+different container, Mellow opens a separate tab without an opener instead.
+Top-level navigations across this boundary start a fresh request without
+form data or navigation history. An HTTP fixture checks the cookies sent
+on redirects and popups and reopens retired IDs to test cleanup.
 
 ## Two sync paths
 
@@ -128,10 +145,23 @@ third-party cookies. A small built-in extension blocks subrequests to a
 short list of ad hosts. This filter has no cosmetic rules. Users who want
 broader coverage can install uBlock Origin from Mozilla Add-ons.
 
+The tracking parameter switch controls Gecko’s query stripping in regular
+and private browsing. The built-in filter also covers four click IDs on cross-site GETs
+while Gecko initializes its lists. It preserves the encoding of other fields.
+GeckoView [removed its cookie banner API](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/doc-files/CHANGELOG).
+The opt-in alternative looks for matching accept and reject buttons on
+OneTrust and Cookiebot banners.
+It checks the active document, site policy, visibility and rejection text
+again before acting. It stops on user input and skips login and checkout
+pages it recognizes.
+
 [GeckoView’s WebExtension API](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/consumer/web-extensions.html)
 handles installation, signature verification, toolbar actions and extension
 pages. Android compatibility in the catalog is a first check. Some extensions
-depend on browser features outside the current app.
+depend on browser features outside the current app. Gecko verifies each
+signed package. A foreground check updates enabled extensions in sequence.
+New permissions require user approval. Some extensions
+[defer an update until they reload](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/onUpdateAvailable).
 
 ## Updates
 
@@ -153,7 +183,7 @@ A separate test APK exercises the optimized browser without test hooks.
 An upgrade test installs the prior and current optimized APKs on the same
 emulator and checks that the new build can read an encrypted space.
 Network tests also check Mozilla’s public sign-in handshake and installation,
-launch and removal of uBlock Origin in an isolated emulator.
+launch, updates and removal of signed extensions in an isolated emulator.
 
 The [desktop compatibility test](../tools/zen_roundtrip.mjs) uses Zen’s own
 Spaces model and applier. It supplies in-memory substitutes for the Firefox

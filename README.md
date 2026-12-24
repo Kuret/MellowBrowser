@@ -61,11 +61,14 @@ and settings.
   container to keep its cookies separate. Tabs keep their original container
   when you move them. To show every container’s Essentials in all spaces,
   turn off **Separate Essentials by container** in **Settings**.
-- Gecko’s strict tracking protection and a small ad filter start enabled.
-  For broader coverage, open **Menu → Extensions → Install uBlock Origin**.
-  You can also paste a link to an Android extension from Mozilla Add-ons.
-  Review the permissions before installing. Use the update button in Extensions
-  to check for a new version.
+- Strict tracking protection, a small ad filter and tracking parameter
+  removal start enabled. Under **Menu → Protection**, you can also turn on
+  **Reject optional cookies** for supported OneTrust and Cookiebot banners.
+- Open **Menu → Extensions** to install uBlock Origin, or choose **Browse
+  Android extensions** to search Mozilla Add-ons. Review the publisher and
+  permissions first. Use **Sidebar shortcuts** to hide or move buttons.
+  Mellow checks enabled extensions daily while you use the browser.
+  Mellow asks before granting new permissions.
 - Press **Ctrl+F** to find text on the page. Press **Ctrl+Shift+T** to
   reopen a tab, or choose **Recently closed** from the menu.
 - Tap the icon in the address field to check site permissions, change
@@ -73,6 +76,24 @@ and settings.
   your cookies. **Clear site data** can sign you out in every container.
 - Turn on Android Autofill under **Settings → Password managers**, then
   choose a service in Android settings. Check the website before filling.
+
+## Private tabs and temporary containers
+
+Choose **Menu → New private tab** or press **Ctrl+Shift+P**. Use **Regular
+tabs** to switch back and keep private tabs open. To clear the private
+session, close its last tab or tap the **×** on the bar labeled **Private**. Downloads
+and anything you copy or share can remain outside the browser.
+
+For separate cookies in a regular tab, press and hold a link and choose
+**Open in temporary container**. Look for the clock in the address field.
+Pop-ups can share the container. Mellow clears its site data when you close
+the last related tab. History and sync still follow your regular settings.
+
+Under **Settings → Temporary containers**, choose **Allowlist** to keep
+site data only for listed domains or **Blocklist** to use temporary storage
+only for those domains. List subdomains separately. To override a rule for
+one tab, use site settings or the space picker. Changing containers reopens
+the page, so a sign-in that uses another domain may need a one-time override.
 
 ## Split view
 
@@ -164,8 +185,8 @@ Debug builds use `app.mellowbrowser.android.debug`. The release task produces
 an unsigned ARM64 APK. On a Linux host with KVM, the Android emulator and
 the API 35 `aosp_atd` x86_64 image, run `tools/device_tests.sh`. Set
 `NETWORK=true` to also load a public test page, start Mozilla sign-in and
-exercise a signed extension on isolated virtual devices. No credentials are needed.
-To test an upgrade from an earlier release, run `tools/upgrade.sh v0.3.0`.
+exercise signed extensions on isolated virtual devices. No credentials are needed.
+To test an upgrade from an earlier release, run `tools/upgrade.sh v0.4.0`.
 It builds both optimized x86_64 APKs with the same local test key.
 
 ## Release
