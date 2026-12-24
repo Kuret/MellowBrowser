@@ -38,6 +38,11 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
     var tint by remember(id) { mutableStateOf(prefs.tints[id] ?: Tint.DESKTOP) }
     var mod by remember { mutableStateOf(prefs.mod) }
     var code by remember { mutableStateOf("") }
+    var editing by remember(id) { mutableStateOf(false) }
+    if (editing) {
+        ZenThemeEditor(model, space, saved = { editing = false; tint = Tint.DESKTOP }, back = { editing = false })
+        return
+    }
     val shared = remember(code) { MellowMod.parse(code) }
     val preview = remember(tint, space, mod) { Appearance(SpaceColors.from(space, tint), mod) }
     Sheet("Appearance", close) {
@@ -61,7 +66,10 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
             close()
         }
         Section("Theme for ${space.label}")
-        Note("These changes stay on this device. Your desktop theme stays intact.", Muted)
+        if (!model.privateMode && !model.recovering) {
+            Option("Edit Zen theme", Glyph.Edit, "Choose colors for this space across devices.") { editing = true }
+        }
+        Note("These tints override the Zen theme on this device only.", Muted)
         for (option in Tint.entries) {
             val palette = SpaceColors.from(space, option)
             Option(option.label, leading = {
