@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mellowbrowser.core.*
 import kotlinx.coroutines.runBlocking
+import org.mozilla.geckoview.WebResponse
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -61,6 +62,12 @@ class SpaceLocksTest {
                     model.glances.show(site.origin + "/Preview")
                 }
                 ui.waitUntil(12_000) { model.pool.preview?.page?.title == "Preview" }
+                val download = WebResponse.Builder(site.origin + "/private.pdf")
+                    .body(byteArrayOf(1, 2).inputStream()).build()
+                ui.runOnIdle {
+                    model.download(download)
+                    assertTrue(model.documents.begin(DocumentRequest.Download(download)))
+                }
                 ui.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
                 ui.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
                 ui.onNodeWithText("Unlock").assertExists()
@@ -72,6 +79,9 @@ class SpaceLocksTest {
                     assertTrue(model.shielded)
                     assertNull(model.pool.active)
                     assertNull(model.pool.preview)
+                    assertSame(download, model.file)
+                    model.documents.finish(null)
+                    assertNull(model.file)
                     model.pool.display(model.sidebar, listOf(id))
                     assertTrue(model.pool.visibleTabs.isEmpty())
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/External"))

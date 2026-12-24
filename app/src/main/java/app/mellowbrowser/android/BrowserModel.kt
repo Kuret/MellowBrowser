@@ -36,7 +36,9 @@ internal sealed interface Panel {
     data class EngineEditor(val engine: Engine? = null) : Panel
     data object Toolbar : Panel
     data object Split : Panel
-    data class Appearance(val space: String) : Panel
+    class Appearance(val space: String) : Panel {
+        var imported by mutableStateOf<MellowMod?>(null, neverEqualPolicy())
+    }
     data class Defaults(val space: String) : Panel
     data object Passwords : Panel
     data object Protection : Panel
@@ -158,6 +160,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     var pageSearch by mutableStateOf<PageSearch?>(null)
     var finder by mutableStateOf<Finder?>(null)
+    val documents = PendingDocument(this, viewModelScope)
     var file by mutableStateOf<WebResponse?>(null)
         private set
 
@@ -220,11 +223,13 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             panes.reset()
             feeds.clear()
             catalog.reset()
-            val keep = sheet?.takeIf { !shielded && (it is Panel.Transfer || it is Panel.Appearance) }
+            val keep = sheet?.takeIf { it is Panel.Transfer || it is Panel.Appearance }
             dismiss()
             sheet = keep
-            file?.body?.close()
-            file = null
+            if ((documents.request as? DocumentRequest.Download)?.response !== file) {
+                file?.body?.close()
+                file = null
+            }
             if (preserved != null && !recoveryBusy) closeRecoveryPreview()
         }
         pool.reconcile(sidebar)
@@ -887,7 +892,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             return
         }
         if (downloads.begin(response, uri, privateMode) == null) notice("Couldn’t start the download")
-        else panel = Panel.Downloads
+        else if (!restricted) panel = Panel.Downloads
     }
 
     override fun onCleared() {

@@ -31,6 +31,7 @@ internal val LocalAppearance = staticCompositionLocalOf { Appearance(SpaceColors
 internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit) {
     val context = LocalContext.current
     val prefs = model.prefs
+    val owner = model.panel as? Panel.Appearance
     val space = model.sidebar.items[id]
     if (space?.kind != "space") {
         LaunchedEffect(id) { close() }
@@ -40,6 +41,14 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
     var mod by remember { mutableStateOf(prefs.mod) }
     var code by remember { mutableStateOf("") }
     var editing by remember(id) { mutableStateOf(false) }
+    val imported = owner?.imported
+    LaunchedEffect(imported) {
+        if (imported != null) {
+            mod = imported
+            code = imported.share()
+            owner.imported = null
+        }
+    }
     if (editing) {
         ZenThemeEditor(model, space, saved = { editing = false; tint = Tint.DESKTOP }, back = { editing = false })
         return
@@ -104,15 +113,7 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
             runCatching { context.startActivity(Intent.createChooser(share, "Share Mellow Mod")) }
                 .onFailure { model.notice("No app available for sharing") }
         }
-        JsonFiles(model, "preset", "mellow-mod.json", 512, { mod.share() }) { input ->
-            code = input
-            val preset = MellowMod.parse(input)
-            if (preset == null) model.notice("This preset is invalid or unsupported.")
-            else {
-                mod = preset
-                model.notice("Preview ready. Review it before applying.")
-            }
-        }
+        JsonFiles(model, "preset", "mellow-mod.json", 512) { mod.share() }
         Option("Copy preset", Glyph.Copy, "Copies only the layout values shown here.") {
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
                 ClipData.newPlainText("Mellow Mod", mod.share()))

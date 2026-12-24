@@ -28,6 +28,7 @@ import org.mozilla.geckoview.GeckoSession
 
 class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
+    internal val picker = DocumentPicker(this)
     private val unlock = UnlockPrompt(this) { model.locks }
     private val credentials = registerForActivityResult(StartIntentSenderForResult()) { result ->
         model.passkeys.finish(result.resultCode, result.data)

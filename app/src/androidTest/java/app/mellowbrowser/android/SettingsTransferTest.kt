@@ -32,10 +32,15 @@ class SettingsTransferTest {
                 writeJson(resolver, uri, file.encode(), SettingsFile.LIMIT)
                 readJson(resolver, uri, SettingsFile.LIMIT)
             }
+            assertEquals(file, SettingsFile.parse(text))
             ui.runOnIdle {
-                model.panel = Panel.Transfer()
-                model.previewSettings(text)
+                val sheet = Panel.Transfer()
+                model.panel = sheet
+                assertTrue(model.documents.begin(DocumentRequest.Settings(sheet, SettingsFile.LIMIT, "test.json", null)))
             }
+            ui.activityRule.scenario.recreate()
+            ui.runOnIdle { model.documents.finish(uri) }
+            ui.waitUntil(10_000) { (model.panel as? Panel.Transfer)?.file != null }
             ui.onNodeWithText("19 → 25").assertIsDisplayed()
             assertEquals(original, model.prefs)
             ui.onNodeWithText("Apply settings").performScrollTo().performClick()

@@ -2,11 +2,7 @@ package app.mellowbrowser.android
 
 import android.content.ContentResolver
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
 
 internal suspend fun readJson(resolver: ContentResolver, source: Uri, limit: Int) = withContext(Dispatchers.IO) {
@@ -24,53 +20,15 @@ internal suspend fun writeJson(resolver: ContentResolver, target: Uri, value: St
 }
 
 @Composable
-internal fun JsonFiles(model: BrowserModel, label: String, name: String, limit: Int,
-    content: () -> String, preview: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    val resolver = LocalContext.current.contentResolver
-    var pending by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val save = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri ->
-        val snapshot = pending
-        pending = null
-        if (uri == null) return@rememberLauncherForActivityResult
-        if (snapshot == null || model.privateMode || model.recovering) {
-            model.notice("Choose the file again")
-            return@rememberLauncherForActivityResult
-        }
-        busy = true
-        scope.launch {
-            try {
-                writeJson(resolver, uri, snapshot, limit)
-                model.notice("File saved")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                model.notice("Couldn’t save this file")
-            } finally { busy = false }
-        }
+internal fun JsonFiles(model: BrowserModel, label: String, name: String, limit: Int, content: () -> String) {
+    val picker = (androidx.activity.compose.LocalActivity.current as? MainActivity)?.picker ?: return
+    val owner = model.panel ?: return
+    val ready = model.documents.request == null
+    Option("Export $label", Glyph.Down, enabled = ready) {
+        runCatching { picker.pick(DocumentRequest.Settings(owner, limit, name, content())) }
+            .onFailure { model.notice("Couldn’t start the export") }
     }
-    val read = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        if (uri == null || model.privateMode || model.recovering) return@rememberLauncherForActivityResult
-        busy = true
-        scope.launch {
-            try {
-                preview(readJson(resolver, uri, limit))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                model.notice("Couldn’t read this file. Check its size and format.")
-            } finally { busy = false }
-        }
-    }
-    Option("Export $label", Glyph.Down, enabled = !busy) {
-        runCatching { pending = content(); save.launch(name) }.onFailure {
-            pending = null
-            model.notice("Couldn’t start the export")
-        }
-    }
-    Option("Import $label", Glyph.OpenFolder, enabled = !busy) {
-        runCatching { read.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-            .onFailure { model.notice("No file picker available") }
+    Option("Import $label", Glyph.OpenFolder, enabled = ready) {
+        picker.pick(DocumentRequest.Settings(owner, limit, name, null))
     }
 }

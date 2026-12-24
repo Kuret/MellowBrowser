@@ -19,7 +19,7 @@ internal fun SettingsTransfer(model: BrowserModel, file: SettingsFile?, close: (
             Note("Copy the layout, Reader settings, gestures, shortcuts, Glance controls and built-in search engine to another device.")
             Note("The file leaves out browsing data, passwords, accounts, site rules, space locks, privacy settings and custom search engines.", Muted)
             JsonFiles(model, "settings", "mellow-settings.json", SettingsFile.LIMIT,
-                { SettingsFile.from(model.prefs).encode() }, model::previewSettings)
+                { SettingsFile.from(model.prefs).encode() })
         }
         return
     }

@@ -16,17 +16,13 @@ import org.mozilla.geckoview.GeckoSession.PromptDelegate.*
 internal fun DownloadSheet(model: BrowserModel) {
     val file = model.file ?: return
     val name = remember(file) { file.filename }
-    val picker = rememberLauncherForActivityResult(CreateDocument(file.mime)) { uri ->
-        if (model.file === file) model.saveDownload(uri?.takeIf { it.scheme == "content" })
-    }
+    val picker = (androidx.activity.compose.LocalActivity.current as? MainActivity)?.picker ?: return
+    if (model.documents.request is DocumentRequest.Download) return
     Sheet("Download file", { model.saveDownload(null) }) {
         Note(name)
         Note(Address.host(file.uri), Muted)
-        Primary("Save as…") {
-            try { picker.launch(name) } catch (_: android.content.ActivityNotFoundException) {
-                model.saveDownload(null)
-                model.notice("No file picker available")
-            }
+        Primary("Save as…", enabled = model.documents.request == null) {
+            picker.pick(DocumentRequest.Download(file))
         }
     }
 }
