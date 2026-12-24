@@ -20,6 +20,7 @@ class CatalogTest {
         val model = ui.activity.model
         val addons = model.addons
         val catalog = model.catalog
+        val prefs = model.prefs
         ui.waitUntil(20_000) { model.ready && !addons.busy }
         fun tap(name: String) { ui.onNodeWithText(name).performScrollTo().performClick() }
         try {
@@ -54,11 +55,28 @@ class CatalogTest {
                 assertFalse(extension.isBuiltIn)
                 assertTrue(extension.metaData.enabled)
             }
+            ui.waitUntil(5_000) { listing.id in addons.buttons }
+            tap("Sidebar shortcuts")
+            tap(listing.name)
+            ui.runOnIdle {
+                assertTrue(model.prefs.extensionShortcuts!!.isEmpty())
+                assertTrue(addons.installed.single { it.id == listing.id }.metaData.enabled)
+                model.dismiss()
+                model.drawer = true
+            }
+            ui.onAllNodesWithContentDescription(listing.name).assertCountEquals(0)
+            ui.runOnIdle { model.drawer = false; model.panel = Panel.Extensions }
+            ui.onNodeWithContentDescription("Open ${listing.name}").assertIsDisplayed()
+            tap("Sidebar shortcuts")
+            tap("Show all in the default order")
+            ui.runOnIdle { model.dismiss(); model.drawer = true }
+            ui.onNodeWithContentDescription(listing.name).assertIsDisplayed()
         } finally {
             ui.runOnIdle {
                 addons.prompt?.answer?.invoke(false)
                 addons.installed.firstOrNull { it.id == AddonCatalog.UBLOCK }?.let { addons.remove(it) }
                 model.dismiss()
+                model.configure(prefs)
             }
             ui.waitUntil(30_000) { !addons.busy }
         }

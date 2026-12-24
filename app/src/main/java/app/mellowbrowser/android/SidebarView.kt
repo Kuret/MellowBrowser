@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import app.mellowbrowser.core.Address
 import app.mellowbrowser.core.Sidebar
+import app.mellowbrowser.core.shortcutOrder
 import app.mellowbrowser.core.ZenRecord
 import org.mozilla.geckoview.WebExtension
 
@@ -44,7 +45,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
                 edit = { model.showFinder(edit = true) },
                 details = { model.panel = if (current != null) Panel.Site else Panel.Menu },
             )
-            ExtensionStrip(model.addons) { model.drawer = false }
+            ExtensionStrip(model) { model.drawer = false }
         },
     )
 }
@@ -93,8 +94,10 @@ internal fun AddressField(
 }
 
 @Composable
-private fun ExtensionStrip(addons: Addons, onOpen: () -> Unit) {
-    val active = addons.installed.filter { it.metaData.enabled && it.id in addons.buttons }
+private fun ExtensionStrip(model: BrowserModel, onOpen: () -> Unit) {
+    val addons = model.addons
+    val enabled = addons.actions()
+    val active = model.prefs.shortcutOrder(enabled.keys.toList()).mapNotNull(enabled::get)
     if (active.isEmpty()) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp)) {

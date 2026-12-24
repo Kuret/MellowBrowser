@@ -2,6 +2,7 @@ package app.mellowbrowser.android
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import app.mellowbrowser.core.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
             catalog.lookup(input) { if (model.panel == Panel.Extensions) model.panel = Panel.AddonDetails(it, catalog = false) }
         }
         if (addons.error) Note("Couldn’t complete that change. Check your connection and the extension’s Android compatibility.", Danger)
+        if (addons.actions().isNotEmpty()) Option("Sidebar shortcuts", Glyph.Grid) { model.panel = Panel.Shortcuts }
         for (item in addons.installed) {
             val meta = item.metaData
             val name = meta.name ?: item.id
@@ -54,6 +56,40 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
         }
         Entry("Mozilla Add-ons link or short name", slug, limit = 512) { slug = it }
         Primary("Review extension", enabled = !addons.busy && !catalog.busy && slug.isNotBlank()) { review(slug) }
+    }
+}
+
+internal fun Addons.actions() = installed.filter { it.metaData.enabled && it.id in buttons }.associateBy { it.id }
+
+@Composable
+internal fun ShortcutSheet(model: BrowserModel) {
+    val actions = model.addons.actions()
+    val available = actions.keys.toList()
+    val prefs = model.prefs
+    val shown = prefs.shortcutOrder(available)
+    Sheet("Sidebar shortcuts", { model.panel = Panel.Extensions }) {
+        Note("Hidden extensions still run. You can open them from Extensions.", Muted)
+        for ((i, id) in (shown + (available - shown.toSet())).withIndex()) {
+            val item = actions.getValue(id)
+            val name = item.metaData.name ?: id
+            val show = id in shown
+            Option(name, leading = { ExtensionMark(item) }, trailing = {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    if (show) {
+                        ActionIcon(Glyph.Up, "Move $name earlier", enabled = i > 0) {
+                            model.configure(prefs.moveShortcut(available, id, -1))
+                        }
+                        ActionIcon(Glyph.Down, "Move $name later", enabled = i < shown.lastIndex) {
+                            model.configure(prefs.moveShortcut(available, id, 1))
+                        }
+                    }
+                    Switch(show, onCheckedChange = null)
+                }
+            }) { model.configure(prefs.shortcut(available, id, !show)) }
+        }
+        Option("Show all in the default order", Glyph.Reload, enabled = prefs.extensionShortcuts != null) {
+            model.configure(prefs.copy(extensionShortcuts = null))
+        }
     }
 }
 

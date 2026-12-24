@@ -33,6 +33,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.DesktopSites -> DesktopSites(model, close)
         Panel.Protection -> ProtectionSheet(model, close)
         Panel.Extensions -> ExtensionSheet(model, close)
+        Panel.Shortcuts -> ShortcutSheet(model)
         Panel.Catalog -> CatalogSheet(model)
         is Panel.AddonDetails -> AddonDetails(model, panel)
         Panel.Devices -> DevicesSheet(model, close)

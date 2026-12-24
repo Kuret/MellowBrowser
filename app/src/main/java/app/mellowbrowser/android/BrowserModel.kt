@@ -35,6 +35,7 @@ internal sealed interface Panel {
     data object Site : Panel
     data object DesktopSites : Panel
     data object Extensions : Panel
+    data object Shortcuts : Panel
     data object Catalog : Panel
     data class AddonDetails(val item: Addon, val catalog: Boolean) : Panel
     data object Devices : Panel
