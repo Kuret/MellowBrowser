@@ -1,0 +1,175 @@
+package app.mellowbrowser.android
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.mellowbrowser.core.*
+import kotlin.math.roundToInt
+
+@Composable
+internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
+    val close = { model.panel = null }
+    when (panel) {
+        Panel.Menu -> BrowserMenu(model, close)
+        Panel.Settings -> SettingsSheet(model, close)
+        Panel.Sync -> SyncSheet(model, close)
+        Panel.Protection -> ProtectionSheet(model, close)
+        Panel.Extensions -> ExtensionSheet(model, close)
+        Panel.Bookmarks, Panel.History -> LibrarySheet(model, panel == Panel.Bookmarks, close)
+        Panel.About -> Sheet("Mellow Browser", close) {
+            Note("Version ${BuildConfig.VERSION_NAME} · GeckoView 162.0.2")
+            Note("An independent browser for Android. Mellow Browser is unaffiliated with Mozilla and Zen.", Muted)
+            Option("Privacy policy", Glyph.Shield) { model.open(PRIVACY) }
+            Option("Source code", Glyph.Out) { model.open(REPOSITORY) }
+            Option("Licenses and source notices", Glyph.Info) { model.open("$REPOSITORY/blob/master/THIRD_PARTY_NOTICES.md") }
+            Option("Releases", Glyph.Out) { model.open("$REPOSITORY/releases") }
+        }
+        is Panel.Confirm -> Sheet("Confirm", close) {
+            Note(panel.message)
+            Primary(panel.label, destructive = true, onClick = panel.action)
+            Option("Cancel", click = close)
+        }
+        is Panel.Link -> LinkSheet(model, panel.url, close)
+        is Panel.PickSpace -> SpacePicker(model, panel, close)
+        is Panel.Space -> SpaceEditor(model, panel.id, close)
+        is Panel.Label -> LabelEditor(model, panel, close)
+        is Panel.Move -> MoveSheet(model, panel, close)
+        is Panel.Actions -> WorkspaceActions(model, panel.id, close)
+    }
+}
+
+@Composable
+private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
+    val tab = model.pool.active
+    val current = model.sidebar.active
+    Sheet("Mellow Browser", close) {
+        if (tab != null && current != null) {
+            val page = tab.page
+            val saved = model.profile.bookmarks.any { it.url == page.url }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ActionIcon(Glyph.Back, "Back", tab.back) { tab.session.goBack(); close() }
+                ActionIcon(Glyph.Forward, "Forward", tab.forward) { tab.session.goForward(); close() }
+                ActionIcon(if (tab.progress < 100) Glyph.Close else Glyph.Reload, "Stop or reload") {
+                    tab.refresh(model.pool)
+                    close()
+                }
+                ActionIcon(Glyph.Bookmark, if (saved) "Remove bookmark" else "Add bookmark",
+                    color = if (saved) Peach else Soft) { model.bookmark(page); close() }
+                ActionIcon(Glyph.More, "Tab actions") { model.panel = Panel.Actions(current.id) }
+            }
+            Line()
+            if (current.regular) {
+                Option("Pin to space", Glyph.Pin) { model.move(current.id, Shelf.PINNED) }
+            }
+            Option("Tab actions", Glyph.Terminal, page.label) { model.panel = Panel.Actions(current.id) }
+            SwitchOption("Desktop site", tab.desktop) { tab.desktopMode(); close() }
+            Line()
+        }
+        Option("New Tab", Glyph.Plus) { model.showFinder() }
+        Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
+        Option("History", Glyph.Clock) { model.panel = Panel.History }
+        Line()
+        Option("Zen Sync", Glyph.Sync, if (model.sync.problem != null) "Needs attention" else null) {
+            model.panel = Panel.Sync
+        }
+        Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
+        Option("Settings", Glyph.Settings) { model.panel = Panel.Settings }
+    }
+}
+
+@Composable
+private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
+    val prefs = model.prefs
+    Sheet("Settings", close) {
+        Option("Zen Sync", Glyph.Sync, if (model.sync.connected) "Connected" else "Connect your Mozilla account") {
+            model.panel = Panel.Sync
+        }
+        Line()
+        Section("Sidebar")
+        SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
+        SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.") {
+            model.configure(prefs.copy(askForSpace = it))
+        }
+        var width by remember { mutableFloatStateOf(prefs.railWidth.toFloat()) }
+        Section("Width · ${width.roundToInt()} dp")
+        Slider(width, onValueChange = { width = it }, modifier = Modifier.padding(horizontal = 12.dp),
+            valueRange = 220f..320f, steps = 9,
+            onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.roundToInt())) })
+        Line()
+        Section("Search engine")
+        for (engine in SearchEngine.entries) {
+            ChoiceLine(engine.label, engine == prefs.search) { model.configure(prefs.copy(search = engine)) }
+        }
+        Line()
+        SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
+        Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
+        Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("About Mellow Browser", Glyph.Info) { model.panel = Panel.About }
+    }
+}
+
+@Composable
+private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
+    val tab = model.pool.active
+    val prefs = model.prefs
+    Sheet("Protection", close) {
+        if (tab != null) {
+            Option(Address.host(tab.page.url), if (tab.secure) Glyph.Locked else Glyph.Globe,
+                if (tab.secure) "Secure connection" else "No verified secure connection") {
+                model.showFinder(edit = true)
+            }
+            Note("Gecko blocked ${tab.blocked} requests on this page.", Muted)
+            Line()
+        }
+        SwitchOption("Block ads and trackers", prefs.protect, "Apply to all sites and reload this tab.") {
+            model.configure(prefs.copy(protect = it))
+        }
+        if (prefs.protect && model.pool.protection.available == false) {
+            Note("The extra ad filter couldn’t start. Gecko tracking protection is still on.", Danger)
+        }
+        Option("Extensions", Glyph.Addon, "Manage uBlock Origin and other add-ons.") { model.panel = Panel.Extensions }
+        Line()
+        Option("Clear cookies and site data", Glyph.Trash, color = Danger) {
+            model.panel = Panel.Confirm("Clear cookies, site data and cache for every container? This signs you out of websites.", "Clear") {
+                model.clearSiteData()
+                close()
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySheet(model: BrowserModel, saved: Boolean, close: () -> Unit) {
+    var search by remember { mutableStateOf("") }
+    val pages = if (saved) model.profile.bookmarks else model.profile.history
+    val result = remember(pages, search) { pages.filter { it.label.contains(search, true) || it.url.contains(search, true) } }
+    Sheet(if (saved) "Bookmarks" else "History", close, scroll = false) {
+        if (pages.isNotEmpty()) Entry("Search", search) { search = it }
+        if (result.isEmpty()) Note(when {
+            search.isNotBlank() -> "No matches"
+            saved -> "No bookmarks yet"
+            else -> "No browsing history"
+        }, Muted)
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            items(result, key = { it.url }) { page ->
+                Option(page.label, hint = Address.host(page.url), leading = { SiteMark(page.url) }, trailing = {
+                    ActionIcon(Glyph.Close, "Remove", color = Muted) {
+                        if (saved) model.bookmark(page) else model.forget(page)
+                    }
+                }) { model.open(page.url) }
+            }
+        }
+        if (!saved && pages.isNotEmpty()) {
+            Option("Clear history", Glyph.Trash, color = Danger) {
+                model.panel = Panel.Confirm("Clear browsing history on this device?", "Clear") {
+                    model.forget()
+                    close()
+                }
+            }
+        }
+    }
+}
