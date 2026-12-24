@@ -18,6 +18,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Diagnostics -> Diagnostics(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
+        Panel.Toolbar -> ToolbarEditor(model, close)
         is Panel.Appearance -> AppearanceSheet(model, panel.space, close)
         Panel.Sync -> SyncSheet(model, close)
         Panel.SyncPreview -> SyncPreview(model)
@@ -90,6 +91,11 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             Option("Update to ${release.version}", Glyph.Reload, color = Peach) { model.panel = Panel.Updates }
         }
         Option("New Tab", Glyph.Plus) { model.showFinder() }
+        if (!model.drawer) Option("Show sidebar", Glyph.RailRight) {
+            close()
+            model.compactRail = false
+            model.drawer = true
+        }
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
         Option("History", Glyph.Clock) { model.panel = Panel.History }
         Option("Recently closed", Glyph.Reload, enabled = model.profile.closed.isNotEmpty()) { model.panel = Panel.Closed }
@@ -114,6 +120,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             model.panel = Panel.Sync
         }
         Line()
+        Option("Bottom toolbar", Glyph.Settings) { model.panel = Panel.Toolbar }
         Section("Sidebar")
         Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }
         SwitchOption("Reduce motion", prefs.reduceMotion) { model.configure(prefs.copy(reduceMotion = it)) }

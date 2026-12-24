@@ -21,6 +21,7 @@ internal sealed interface Panel {
     data object Diagnostics : Panel
     data object Updates : Panel
     data object Settings : Panel
+    data object Toolbar : Panel
     data class Appearance(val space: String) : Panel
     data object Passwords : Panel
     data object Protection : Panel

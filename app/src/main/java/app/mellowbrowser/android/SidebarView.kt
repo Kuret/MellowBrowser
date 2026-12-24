@@ -283,19 +283,3 @@ private fun RailRow(
             onClick = remove)
     }
 }
-
-@Composable
-internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
-    val tab = model.pool.active
-    val right = model.prefs.rightSide
-    Row(Modifier.fillMaxWidth().background(LocalAppearance.current.rail).padding(horizontal = 4.dp).height(56.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (!right) ActionIcon(Glyph.RailLeft, "Show sidebar", onClick = toggle)
-        ActionIcon(Glyph.Back, "Back", enabled = tab?.back == true) { tab?.session?.goBack() }
-        AddressField(tab?.page?.url, tab?.secure == true, { model.showFinder(edit = true) },
-            { model.panel = Panel.Site }, Modifier.weight(1f))
-        ActionIcon(Glyph.Plus, "New Tab") { model.showFinder() }
-        if (right) ActionIcon(Glyph.RailRight, "Show sidebar", onClick = toggle)
-        ActionIcon(Glyph.More, "Menu") { model.panel = Panel.Menu }
-    }
-}
