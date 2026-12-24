@@ -43,7 +43,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
                 hasTab = tab != null, loading = (tab?.progress ?: 100) < 100,
                 menu = { model.panel = Panel.Menu }, toggle = toggle, goBack = { tab?.session?.goBack() },
                 goForward = { tab?.session?.goForward() }, reload = { tab?.refresh(model.pool) },
-                history = { if (tab != null) model.panel = Panel.TabHistory(tab) },
+                history = { if (tab != null) model.panel = Panel.TabHistory(tab) }, docked = model.docked,
             )
             AddressField(
                 page = tab?.page?.url, secure = tab?.secure == true, temporary = tab?.temporary != null,
@@ -67,14 +67,15 @@ internal fun LiveTab.refresh(pool: SessionPool) {
 internal fun RailToolbar(
     right: Boolean, back: Boolean, forward: Boolean, hasTab: Boolean, loading: Boolean,
     menu: () -> Unit, toggle: () -> Unit, goBack: () -> Unit, goForward: () -> Unit, reload: () -> Unit,
-    history: (() -> Unit)? = null,
+    history: (() -> Unit)? = null, docked: Boolean = false,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth
         Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = width),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             ActionIcon(Glyph.More, "Menu", onClick = menu)
-            ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft, "Hide sidebar", onClick = toggle)
+            ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft,
+                if (docked) "Collapse sidebar" else "Hide sidebar", onClick = toggle)
             ActionIcon(Glyph.Back, "Back", enabled = back, hold = history, onClick = goBack)
             ActionIcon(Glyph.Forward, "Forward", enabled = forward, onClick = goForward)
             ActionIcon(if (loading) Glyph.Close else Glyph.Reload, if (loading) "Stop" else "Reload",

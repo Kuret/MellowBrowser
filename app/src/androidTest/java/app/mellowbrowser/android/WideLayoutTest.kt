@@ -78,7 +78,7 @@ class WideLayoutTest {
             }
             ui.waitUntil(3000) { model.prefs.railWidth > 290 }
             val moved = model.prefs.railWidth
-            ui.onNodeWithContentDescription("Hide sidebar").performClick()
+            ui.onNodeWithContentDescription("Collapse sidebar").performClick()
             ui.onNodeWithContentDescription("Switch spaces").assertIsDisplayed()
             ui.activityRule.scenario.recreate()
             ui.onNodeWithContentDescription("Show sidebar").assertIsDisplayed().performClick()
@@ -209,7 +209,7 @@ class WideLayoutTest {
         val width = ui.onRoot().fetchSemanticsNode().boundsInRoot.width
         val menu = ui.onNodeWithContentDescription("Menu")
         try {
-            ui.onNodeWithContentDescription("Hide sidebar").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Collapse sidebar").assertIsDisplayed()
             assertTrue(menu.fetchSemanticsNode().boundsInRoot.center.x > width/2)
             ui.onNodeWithText("New Tab").performClick()
             val address = ui.onNodeWithContentDescription("Search or enter address")
@@ -227,7 +227,7 @@ class WideLayoutTest {
             ui.onNodeWithText("Show on the right").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Dismiss").performClick()
             assertTrue(menu.fetchSemanticsNode().boundsInRoot.center.x < width/2)
-            ui.onNodeWithContentDescription("Hide sidebar").performClick()
+            ui.onNodeWithContentDescription("Collapse sidebar").performClick()
             ui.onNodeWithContentDescription("Show sidebar").assertIsDisplayed().performClick()
             ui.onNodeWithText("Example Domain").assertIsSelected()
             ui.activityRule.scenario.recreate()
