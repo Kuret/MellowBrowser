@@ -21,6 +21,19 @@ private storage. Optional Firefox Sync features use Mozilla’s SQLite databases
 there. These databases rely on Android’s app isolation and device encryption.
 They do not have a separate Mellow Browser encryption key.
 
+Optional space locks use Android’s biometric prompt. Mellow receives the
+result of the check. Biometric data stays with Android. Mellow stores the
+protected space IDs in a separate encrypted file on this device. Spaces stay
+unlocked until you lock them again or Mellow goes into the background.
+Space names remain visible.
+Locks restrict what you can open in Mellow. They do not change cookie
+isolation, extension access or sync with other devices.
+
+When you export settings, Mellow writes a readable JSON file to the location
+you choose. It contains layout, Reader, gesture, shortcut, Glance
+and search settings. It excludes accounts, credentials, browsing data,
+space locks, custom search engines, site settings and link rules.
+
 Downloaded files go to a location you choose. They can remain after you
 uninstall the app. Mellow holds the download list in memory. Active downloads
 can continue in the background. Opening a local PDF uses a separate session.
@@ -31,7 +44,7 @@ the page title in media controls.
 Copying or sharing a link sends it to the Android clipboard
 or the app you select. Opening a link in another app sends the URL to that
 app. Link rules stay on this device. You can remember a destination for
-a domain and optionally its subdomains. A rule for an app can open matching links
+a domain, its subdomains or a path pattern. A rule for an app can open matching links
 in that app automatically. A rule for a folder creates pinned tabs,
 which can sync to desktop Zen if you enable two-way sync.
 

@@ -83,6 +83,43 @@ and settings.
 - Turn on Android Autofill under **Settings → Password managers**, then
   choose a service in Android settings. Check the website before filling.
 
+## Personalize Mellow
+
+Under **Settings → Space preferences**, choose the defaults for the current
+space. You can override search, suggestions, protection, cookie banners,
+desktop mode and Glance. Site settings take priority. **Use browser defaults**
+removes the overrides for that space.
+
+Open **Settings → Gestures and keyboard** to change the toolbar and sidebar
+swipes. You can also turn off **Swipe from the edge** or assign shortcuts.
+Pick a command, then press a Ctrl shortcut or enter a letter or number.
+Remove an existing assignment before using that shortcut for another command.
+
+Press and hold a tab and choose **Select tabs** to work with up to 24 tabs
+in the current space. Move them to another space, pin them to a folder or
+review which tabs and pins to close. Essentials and tabs in saved Zen splits
+stay out of the selection. Moving a tab keeps its original container.
+
+**Settings → Transfer settings** saves a JSON file with layout preferences,
+Reader settings, gestures, shortcuts, Glance controls and the built-in search engine.
+Review each change before applying it. Tap **Undo** to revert the import.
+Space preferences, custom search engines, accounts, Protection, site settings,
+link rules, space locks and browsing data stay on the original device.
+
+## Space locks
+
+Choose **Settings → Space locks** to protect spaces with a strong Android
+biometric such as a fingerprint. Space names stay visible. A single check
+unlocks all protected spaces and shared data, including Essentials, history
+and bookmarks. Mellow locks them again when it goes into the background or
+when you choose **Lock now**. You can still open a space that has no lock.
+
+Locks apply to this device’s interface. Cookies, downloaded files, extensions
+and other devices follow their usual rules. To keep cookies separate,
+use different containers. With any lock enabled, screenshots are disabled
+throughout Mellow. Protected tabs can’t use picture-in-picture, background
+playback or site notifications.
+
 ## Pages, files and media
 
 Swipe left or right across the bottom toolbar to switch tabs in the current
@@ -170,6 +207,12 @@ Use **Settings → Link rules** to send links from a domain to a space, pin
 them to a folder, preview them in Glance, open them in an installed app or **Ask
 every time**. **Include subdomains** is optional. **Check destination** shows
 which rule matches without loading the page.
+
+Use **Path pattern** to match `/work/*` or `/search?q=*`. An asterisk matches
+any text in the path or query. Paths are case-sensitive. Mellow ignores
+fragments and checks the query only if the pattern includes one. The closest
+matching domain wins, then an exact path, then the wildcard pattern with the
+most literal text. Turn on **HTTPS only** to limit the rule to secure links.
 
 In the space picker, choose **Remember for this site** to save a rule.
 The site settings panel shows which rule opened a tab. Use **Open somewhere

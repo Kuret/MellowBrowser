@@ -39,12 +39,31 @@ and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Link destinations
 
-Incoming intents, confirmed scans and user gestures on cross-site links
-share the same domain rules. Explicit choices take priority. The most
-specific eligible domain wins, with subdomains matched on label boundaries.
+Incoming intents, confirmed scans and user gestures on links share domain
+and path rules. Explicit choices take priority. The most specific eligible
+domain wins, with subdomains matched on label boundaries. An exact path
+beats a wildcard. Mellow breaks ties by preferring more literal characters,
+fewer wildcards, then an HTTPS-only rule. It compares the rule keys in
+lexical order if there’s still a tie.
+The matcher treats the path and query separately and ignores fragments.
+A tap on the same site stays in the tab unless it enters a path that
+matches a different rule.
 Redirects never launch an app. App links require an installed HTTPS handler
 for that domain. A recent handoff that returns to the browser opens the
 picker. An obsolete picker cannot consume a later request.
+
+## Local access
+
+A dedicated Keystore-backed file stores the set of protected space IDs.
+Only a successful Android Class 3 biometric prompt can add or remove a lock
+or grant access. The grant lives in memory until the app stops or the user
+locks it. Late prompt results cannot authorize a different request.
+
+A locked space never supplies a visible Gecko session. An unlocked space
+can still show its own tabs. Finder gets a filtered view while sync retains
+the full record tree. Bookmarks, history and recovery need the same
+unlock. A space lock does not add a separate Gecko profile or a separate
+encryption key for the contents of that space.
 
 ## Sidebar and Finder
 

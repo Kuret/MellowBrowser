@@ -65,17 +65,22 @@ two signed-in devices still needs a check.
 
 ## 0.8.0 — Personalization and organization
 
-- [ ] **Space preferences.** Override search, protection and browsing
+Android tests cover inherited settings, shortcut conflicts, bulk changes,
+link matching, settings previews and access to locked tabs after switching
+apps. They simulate biometric results. We still need to check the Android
+prompt with an enrolled fingerprint on a physical device.
+
+- [x] **Space preferences.** Override search, protection and browsing
   settings per space. Make inheritance and reset clear.
-- [ ] **Gestures and keyboard.** Configure gestures and keyboard shortcuts,
+- [x] **Gestures and keyboard.** Configure gestures and keyboard shortcuts,
   detect conflicts and restore defaults.
-- [ ] **Bulk actions.** Select multiple tabs to move, organize or close.
+- [x] **Bulk actions.** Select multiple tabs to move, organize or close.
   Preview destructive changes and keep sync safeguards in place.
-- [ ] **Link rules.** Match paths and URL patterns. Explain which rule
+- [x] **Link rules.** Match paths and URL patterns. Explain which rule
   wins and support a one-time destination.
-- [ ] **Space locks.** Require biometrics to open selected spaces on this
+- [x] **Space locks.** Require biometrics to open selected spaces on this
   device. Cover alternate entry points, previews and app switching.
-- [ ] **Settings transfer.** Export, inspect and import a versioned settings
+- [x] **Settings transfer.** Export, inspect and import a versioned settings
   file. Exclude credentials, space locks and browsing data.
 
 ## 1.0.0 — Stability and polish

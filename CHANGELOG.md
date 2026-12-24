@@ -1,5 +1,18 @@
 # Releases
 
+## 0.8.0
+
+- Choose a search engine, search suggestions, protection and desktop
+  mode for each space. Choose whether Glance previews links to other sites.
+- Reassign keyboard shortcuts or change what a horizontal swipe does.
+- Press and hold a tab and choose **Select tabs** to move, pin or close
+  several tabs together. Review the changes before confirming.
+- Match a path such as `/work/*` in a link rule. Use **Check destination**
+  without opening the link.
+- Lock spaces with Android biometrics. Browse in a space without
+  a lock, or unlock to see protected tabs and shared browsing data.
+- Export your browser settings and review changes before importing a file.
+
 ## 0.7.0
 
 - Edit Zen space gradients, save split groups to Zen and open Live Folders.
