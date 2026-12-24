@@ -78,13 +78,13 @@ internal class Finder(val value: String, val editId: String? = null)
 
 internal class BrowserModel(application: Application) : AndroidViewModel(application), BrowserEvents {
     private val runtime = (application as MellowBrowser).runtime
-    private val store = ProfileStore(application) { storageError = true }
+    private val store = (application as MellowBrowser).store
     private var foreground = false
     private val pendingIntents = ArrayDeque<Intent>()
     var ready by mutableStateOf(false)
         private set
-    var storageError by mutableStateOf(false)
-        private set
+    private var readError by mutableStateOf(false)
+    val storageError get() = readError || store.failed
     private var regular by mutableStateOf(Profile())
     private var ephemeral by mutableStateOf<Profile?>(null)
     var privateMode by mutableStateOf(false)
@@ -172,7 +172,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 withContext(Dispatchers.IO) { store.read() }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                storageError = true
+                readError = true
                 return@launch
             }
             journal.load()
@@ -906,6 +906,5 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         pool.close()
         downloads.forgetPrivate()
         file?.body?.close()
-        store.finish()
     }
 }

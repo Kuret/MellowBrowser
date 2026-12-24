@@ -16,6 +16,7 @@ class MellowBrowser : Application() {
     internal val metrics by lazy { Metrics() }
     internal val updates by lazy { BrowserUpdates(this) }
     internal val alerts by lazy { WebAlerts(this) }
+    internal val store by lazy { ProfileStore(this) }
     internal val journal by lazy { SessionJournal(this) }
     internal val temporary by lazy {
         TemporaryContexts(this, runtime.storageController::clearDataForSessionContext)

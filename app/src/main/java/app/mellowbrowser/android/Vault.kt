@@ -4,6 +4,9 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.mellowbrowser.core.Profile
 import java.io.File
 import java.security.KeyStore
@@ -13,6 +16,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /** Single-device secrets. Store neither the key nor OAuth state in Android backups. */
 internal class Vault(context: Context, private val name: String) {
@@ -29,8 +34,10 @@ internal class Vault(context: Context, private val name: String) {
         }
     }
 
-    fun exists() = file.baseFile.exists()
-    val modified get() = file.baseFile.lastModified()
+    // AtomicFile on older Android versions may leave only its backup after process death.
+    private val backup = File(file.baseFile.path + ".bak")
+    fun exists() = file.baseFile.exists() || backup.exists()
+    val modified get() = if (backup.exists()) backup.lastModified() else file.baseFile.lastModified()
 
     @Synchronized
     fun load(): String? {
@@ -59,27 +66,61 @@ internal class Vault(context: Context, private val name: String) {
             file.failWrite(out)
             throw e
         }
+        check(file.baseFile.length() == 12L + content.size && !File(file.baseFile.path + ".new").exists())
     }
 
     @Synchronized
     fun clear() = file.delete()
 }
 
-internal class ProfileStore(context: Context, onFailure: () -> Unit) {
-    private val main = Vault(context, "library")
-    private val queue = Channel<Profile>(Channel.CONFLATED)
+internal class ProfileWriteFailure : Exception()
 
-    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-        for (next in queue) {
-            try {
-                main.save(next.encode())
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { onFailure() }
+/** One writer for the browser process. A newer full profile can satisfy an older waiter. */
+internal class ProfileStore(private val load: () -> Profile, private val persist: (Profile) -> Unit) : AutoCloseable {
+    constructor(context: Context) : this(Vault(context, "library"))
+    private constructor(vault: Vault) : this(
+        { vault.load()?.let(Profile::read) ?: Profile() },
+        { vault.save(it.encode()) },
+    )
+
+    private data class Write(val generation: Long, val profile: Profile)
+    private data class Receipt(val generation: Long, val saved: Boolean)
+    private val queue = Channel<Write>(Channel.CONFLATED)
+    private val written = MutableStateFlow(Receipt(0, true))
+    @Volatile private var submitted = 0L
+    var failed by mutableStateOf(false)
+        private set
+
+    init {
+        CoroutineScope(Dispatchers.IO).launch {
+            for ((generation, profile) in queue) {
+                try {
+                    persist(profile)
+                    failed = false
+                } catch (_: Exception) {
+                    failed = true
+                }
+                written.value = Receipt(generation, !failed)
             }
         }
     }
 
-    fun read() = main.load()?.let(Profile::read) ?: Profile()
-    fun write(next: Profile) { queue.trySend(next) }
-    fun finish() { queue.close() }
+    suspend fun read(): Profile {
+        awaitSaved()
+        return load()
+    }
+
+    @Synchronized
+    fun write(next: Profile) {
+        val generation = submitted + 1
+        check(queue.trySend(Write(generation, next)).isSuccess)
+        submitted = generation
+    }
+
+    suspend fun awaitSaved() {
+        val target = submitted
+        if (!written.first { it.generation >= target }.saved) throw ProfileWriteFailure()
+    }
+
+    override fun close() { queue.close() }
 }
