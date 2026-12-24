@@ -10,6 +10,7 @@ data class Preferences(
     val reduceMotion: Boolean = false,
     val toolbar: List<BarAction> = emptyList(),
     val railWidth: Int = 260,
+    val wideSidebar: WideSidebar = WideSidebar.OPEN,
     val search: SearchEngine = SearchEngine.DUCK,
     val engineKey: String? = null,
     val customEngines: List<Engine> = emptyList(),
