@@ -34,6 +34,10 @@ internal fun DownloadsSheet(model: BrowserModel, close: () -> Unit) {
                 }
             } else if (item.state == TransferState.SAVED) {
                 Option(item.name, Glyph.Out, status) {
+                    if (item.mime.equals("application/pdf", true)) {
+                        model.panel = Panel.Document(item.destination)
+                        return@Option
+                    }
                     val open = Intent(Intent.ACTION_VIEW).setDataAndType(item.destination, item.mime)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     runCatching { context.startActivity(open) }.onFailure { model.notice("Couldn’t open this file") }

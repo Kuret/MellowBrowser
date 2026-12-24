@@ -19,6 +19,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Split -> SplitSheet(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
         Panel.Diagnostics -> Diagnostics(model, close)
+        is Panel.Document -> PdfWindow(model, panel, close)
         Panel.Downloads -> DownloadsSheet(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
@@ -132,6 +133,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Settings", Glyph.Settings) { model.panel = Panel.Settings }
+        Line()
+        OpenDocumentOption(model)
+        if (tab != null && current != null) DocumentActions(model, tab, close)
     }
 }
 

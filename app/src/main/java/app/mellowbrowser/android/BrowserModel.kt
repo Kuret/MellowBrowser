@@ -19,6 +19,7 @@ internal sealed interface Panel {
     data object Sync : Panel
     data object SyncPreview : Panel
     data object Diagnostics : Panel
+    data class Document(val uri: Uri) : Panel
     data object Downloads : Panel
     data object Updates : Panel
     data object Settings : Panel

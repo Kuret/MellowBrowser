@@ -89,6 +89,8 @@ internal fun PrivateMenu(model: BrowserModel, close: () -> Unit) {
             Option("Site settings", Glyph.Shield) { model.panel = Panel.Site }
         }
         Line()
+        if (tab != null) DocumentActions(model, tab, close)
+        OpenDocumentOption(model)
         Option("Downloads", Glyph.Down) { model.panel = Panel.Downloads }
         Option("Close all private tabs", Glyph.Trash, color = Danger) { model.closePrivate() }
     }
