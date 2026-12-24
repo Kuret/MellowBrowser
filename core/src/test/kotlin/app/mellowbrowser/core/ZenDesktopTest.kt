@@ -71,5 +71,15 @@ class ZenDesktopTest {
         java.io.File("build/zen-apply.json").writeText(
             JsonArray(changes.upserts.values.map { it.wire() }).toString(),
         )
+        val records = remote.records + changes.upserts
+        val confirmed = first.beforeUpload.copy(records = records)
+        val theme = ZenTheme(listOf(0x003366, 0xD18E8F), .58f)
+        val grouped = changed.shareSplit(listOf("welcome", "map"), false)
+            .applyTheme(home, ZenTheme.from(changed.space)!!, theme)
+        val second = Reconcile.plan(grouped, confirmed, remote.copy(records = records), "test", false).changes
+        assertEquals(setOf(home, "cities", grouped.zenSplit("map")!!.id), second.upserts.keys)
+        java.io.File("build/zen-edits.json").writeText(
+            JsonArray(second.upserts.values.map { it.wire() }).toString(),
+        )
     }
 }

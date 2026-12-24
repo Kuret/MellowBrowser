@@ -12,6 +12,7 @@ install -m 755 "$(node -p process.execPath)" "$staged/node"
 install -m 644 tools/zen_roundtrip.mjs "$staged/check.mjs"
 install -Dm 644 core/src/test/resources/zen-v3.json "$staged/core/src/test/resources/zen-v3.json"
 install -Dm 644 core/build/zen-apply.json "$staged/core/build/zen-apply.json"
+install -Dm 644 core/build/zen-edits.json "$staged/core/build/zen-edits.json"
 chmod -R a+rX "$staged"
 runner=(bwrap)
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then

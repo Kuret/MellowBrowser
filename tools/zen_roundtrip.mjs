@@ -81,6 +81,24 @@ const services = {
       gZenWindowSync: {propagateWorkspacesToAllWindows: setSpaces},
       gZenThemePicker: {onWorkspaceChange() {}},
       gZenFolders: {},
+      gZenViewSplitter: {
+        splitTabs(members, gridType, index, {groupFetchId}) {
+          const parent = members[0].group;
+          assert.equal(index, -1);
+          assert.equal(parent.id, "cities");
+          assert.equal(gridType, "grid");
+          const tabs = Array.from(members, item => item.id);
+          assert.deepEqual(tabs, ["welcome", "map"]);
+          const groupId = groupFetchId;
+          sidebar.splitViewData.push({groupId, gridType, tabs});
+          sidebar.folders.push({id: groupId, splitViewGroup: true, parentId: parent.id});
+          for (const member of members) member.tab.groupId = groupId;
+          elements.set(groupId, {
+            id: groupId, group: parent, tabs: members, parentNode: parent,
+            hasAttribute: key => key === "split-view-group",
+          });
+        },
+      },
       document: {getElementById: id => elements.get(id)},
       Node: {DOCUMENT_POSITION_PRECEDING: 2},
       gBrowser: {isTab: item => !!item?.tab, zenHandleTabMove: (_, apply) => apply()},
@@ -154,4 +172,13 @@ assert.equal(after.get(home).data.icon, "📚");
 assert.deepEqual(after.get("cities").data.children, ["welcome", "map"]);
 assert.equal(after.get("welcome").data.folderId, "cities");
 assert.deepEqual(after, expected);
-console.log("Zen round trip passed for %d records.", after.size);
+const edits = JSON.parse(read("core/build/zen-edits.json"));
+const requests = edits.map(cleartext => ({id: cleartext.id, cleartext}));
+assert.equal((await applier.namespace.ZenSpacesSyncApplier.applyBatch(requests)).length, 0);
+const result = new Map(project().map(entry => [entry.id, entry]));
+const split = edits.find(entry => entry.kind === "split");
+assert.deepEqual(result.get("cities").data.children, [split.id]);
+assert.equal(result.get(split.id).data.folderId, "cities");
+assert.equal(result.get(home).data.theme.gradientColors[1].c, "#D18E8F");
+assert.deepEqual(result, new Map([...after, ...edits.map(entry => [entry.id, entry])]));
+console.log("Zen round trip passed for %d records, including a new split and a theme edit.", result.size);
