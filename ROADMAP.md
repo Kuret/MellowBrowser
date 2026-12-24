@@ -4,10 +4,10 @@ Start from [0.1.0](CHANGELOG.md). The six phases below follow the order
 we plan to build and test them. Maintenance runs throughout. Check off
 an item after testing its behavior and, where applicable, recovery.
 
-**0.2.0** implements the first phase. Tests cover imports, pending
-changes and two-way sync against a simulated storage service with synthetic
-records. Live account testing, 1Password matching and an Android upgrade
-from a previous signed release still need separate verification.
+**0.3.0** covers the first three phases. Tests exercise imports, pending
+changes and two-way sync on a simulated storage service. A signed upgrade
+from 0.1.0 to 0.2.1 worked in place on Android. A live account round trip,
+1Password matching and the in-app installer still need separate verification.
 
 See [research and design decisions](docs/roadmap-notes.md) for Zen themes,
 Mods, desktop tabs, 1Password and updates.
@@ -63,31 +63,31 @@ spaces, extensions and settings survive.
 
 ## Phase 2 — Sidebar and Glance
 
-- [ ] **Drag and drop.** Reorder tabs, folders, Essentials and spaces.
+- [x] **Drag and drop.** Reorder tabs, folders, Essentials and spaces.
   Drop tabs into folders or another space, with edge scrolling, cancellation,
   Undo and accessible menu actions. Preserve container identity.
-- [ ] **Zen Glance.** Preview links over the current page. For incoming
+- [x] **Zen Glance.** Preview links over the current page. For incoming
   links, offer Glance first, then dismiss back to the source app or promote
   to a tab in a chosen space or a pin in a folder. Keep previews out of
   sync, history and recently closed tabs until promoted. Reopen the URL
   when changing containers so cookies stay separate.
-- [ ] **Swipe between spaces.** Swipe across the sidebar or its row of space
+- [x] **Swipe between spaces.** Swipe across the sidebar or its row of space
   icons. Keep page gestures, drag and drop and Android Back distinct.
   Remember the active tab and sidebar position for each space.
-- [ ] **Space themes.** Render [synced Zen colors and gradients](docs/roadmap-notes.md#space-themes).
+- [x] **Space themes.** Render [synced Zen colors and gradients](docs/roadmap-notes.md#space-themes).
   Provide a neutral option and local overrides. Preserve desktop theme
   fields even when the phone cannot render them.
-- [ ] **Animated sidebar.** Follow the finger as the sidebar opens and
+- [x] **Animated sidebar.** Follow the finger as the sidebar opens and
   closes. Support gesture cancellation and reduced motion.
-- [ ] **Pinned tab reset.** Add a direct reset gesture alongside the
+- [x] **Pinned tab reset.** Add a direct reset gesture alongside the
   existing menu action. Return to the original address without removing
   the pin or changing its position.
-- [ ] **Configurable toolbar.** Show, hide and reorder actions. Keep an
+- [x] **Configurable toolbar.** Show, hide and reorder actions. Keep an
   accessible way to reach hidden actions and restore the default layout.
 - [x] **Research Zen Mods.** [Catalog and implementation review](docs/roadmap-notes.md#zen-mods)
   completed. Zen’s styles depend on desktop UI elements that Compose
   does not expose.
-- [ ] **Evaluate Mellow Mods.** Prototype a few reversible appearance
+- [x] **Evaluate Mellow Mods.** Prototype a few reversible appearance
   presets. Test whether a restricted, shareable mobile format adds enough
   value beyond ordinary settings before committing to a catalog.
 
@@ -98,19 +98,19 @@ dismissed or promoted exactly once. Switch themes with large text enabled.
 
 ## Phase 3 — Finder and the search toolbar
 
-- [ ] **Fuzzy matching.** Rank title and host matches, tolerate small
+- [x] **Fuzzy matching.** Rank title and host matches, tolerate small
   typos and keep exact matches easy to reach. Preserve direct URL entry.
-- [ ] **Search across spaces.** Show the space icon, folder and container
+- [x] **Search across spaces.** Show the space icon, folder and container
   when needed. Selecting a result switches to that tab and reveals its
   folder. Keep identical URLs in different spaces distinguishable.
-- [ ] **Custom search engines.** Support URL templates, typed shortcuts
+- [x] **Custom search engines.** Support URL templates, typed shortcuts
   and a tappable engine icon. Let a one-off choice leave the default intact.
-- [ ] **Suggestions.** Let people turn suggestions off, use the selected
+- [x] **Suggestions.** Let people turn suggestions off, use the selected
   engine or choose a separate [suggestions provider](docs/roadmap-notes.md#search-and-suggestions).
   Show local matches immediately and discard late responses.
-- [ ] **Quick actions.** Add Paste and go, Copy URL and QR code scanning.
+- [x] **Quick actions.** Add Paste and go, Copy URL and QR code scanning.
   Read the clipboard on request. Show a scanned destination before opening.
-- [ ] **Desktop tabs.** Search the synced sidebar first. When **Tabs on
+- [x] **Desktop tabs.** Search the synced sidebar first. When **Tabs on
   other devices** is enabled, include [remote-only results](docs/roadmap-notes.md#what-finder-should-show)
   with a device label. Avoid offering a second copy of an existing tab.
 
@@ -211,9 +211,11 @@ desktop-mode exception that is later removed.
 - [x] **Adaptive memory use.** Replace the fixed six-session limit with
   a budget based on available RAM and memory pressure. Give visible panes,
   active playback and unfinished work priority. Save state before unloading.
-- [ ] **Size and speed.** Track signed APK size, cold startup, time to
-  first usable page and tab-switch latency on consistent devices. Record a
-  baseline before setting regression thresholds.
+- [x] **Size and speed.** Track signed APK size, cold startup, time to
+  first page paint and tab-switch latency on consistent devices. Record a
+  baseline before setting regression thresholds. The [0.2.0 run](https://github.com/Kuret/MellowBrowser/actions/runs/51637643234)
+  measured 104,970,993 bytes, a 1,343 ms launch, a 2,540 ms first paint
+  and a 35 ms tab switch on the API 35 phone emulator.
 - [x] **Local diagnostics.** Show app and engine versions, sync status,
   reasons for paused uploads and extension errors. Exclude URLs, titles, credentials
   and account identifiers. Let the user inspect any report before sharing.
