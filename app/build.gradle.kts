@@ -66,7 +66,7 @@ android {
         managedDevices.localDevices.create("phone") {
             device = "Pixel 6"
             apiLevel = 35
-            systemImageSource = "aosp-atd"
+            systemImageSource = if (providers.gradleProperty("fullPhone").isPresent) "google" else "aosp-atd"
             testedAbi = "x86_64"
         }
     }
