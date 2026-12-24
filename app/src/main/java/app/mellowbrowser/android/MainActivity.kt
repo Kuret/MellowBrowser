@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         if (!event.isCtrlPressed || !model.ready || model.recovering || model.sync.signingIn != null ||
-            model.addons.popup != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
+            model.addons.popup != null || model.glances.current != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_T -> if (event.isShiftPressed) model.reopen() else model.showFinder()
             KeyEvent.KEYCODE_F -> model.findInPage()
@@ -153,11 +153,13 @@ private fun BrowserWindow(model: BrowserModel) {
                             if (it.tabId != null) model.select(requireNotNull(it.tabId)) else model.submit(it.page.url)
                         }
                     }
+                    model.glances.current?.let { preview -> key(preview) { GlanceCard(model, preview) } }
                 }
                 val panel = model.panel
                 val prompt = model.pool.prompts.current
                 val permission = model.addons.prompt
                 when {
+                    model.glances.current != null -> Unit
                     permission != null -> key(permission) { PermissionSheet(permission) }
                     panel != null -> key(panel) { BrowserSheets(model, panel) }
                     model.links.pending != null -> AppLinkSheet(model.links, model.links.pending!!)

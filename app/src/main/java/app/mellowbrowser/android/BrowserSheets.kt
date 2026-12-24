@@ -121,7 +121,12 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
             model.configure(prefs.copy(separateEssentials = it))
         }
-        SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.") {
+        SwitchOption("Preview links in Glance", prefs.glanceFirst,
+            "Preview links from other apps before choosing a space. Closing a preview discards its cookies.") {
+            model.configure(prefs.copy(glanceFirst = it))
+        }
+        SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.",
+            enabled = !prefs.glanceFirst) {
             model.configure(prefs.copy(askForSpace = it))
         }
         val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 9, trackRange = 220f..320f)

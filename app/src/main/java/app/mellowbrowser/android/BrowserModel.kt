@@ -50,7 +50,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val runtime = (application as MellowBrowser).runtime
     private val store = ProfileStore(application) { storageError = true }
     private var foreground = false
-    private var pendingIntent: Intent? = null
+    private val pendingIntents = ArrayDeque<Intent>()
     var ready by mutableStateOf(false)
         private set
     var storageError by mutableStateOf(false)
@@ -61,6 +61,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
+    val glances = Glances(this)
     val metrics = (application as MellowBrowser).metrics
     var switchStarted = 0L
     val updates = (application as MellowBrowser).updates
@@ -100,7 +101,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             journal.retain(loaded)
             profile = loaded
             if (application.recoveryRequested) {
-                pendingIntent = null
+                pendingIntents.clear()
                 ready = true
                 enterRecovery()
                 return@launch
@@ -112,8 +113,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             pool.configure(prefs.protect, profile.sites)
             pool.reconcile(sidebar)
             ready = true
-            pendingIntent?.let(::receive)
-            pendingIntent = null
+            while (pendingIntents.isNotEmpty()) receive(pendingIntents.removeFirst())
             sync.setForeground(foreground)
             if (foreground) updates.foreground()
             if (sync.connected) loaded.checkpoint?.let { library.load(it.account, prefs) }
@@ -128,6 +128,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         sync.suspendSync(true)
         sync.setForeground(false)
         if (sync.signingIn != null) sync.cancelLogin()
+        glances.clear()
         dismiss()
         undo = null
         file?.body?.close()
@@ -362,7 +363,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             return
         }
         if (!ready) {
-            pendingIntent = intent
+            if (pendingIntents.size < 24) pendingIntents.addLast(intent)
             return
         }
         val text = when (intent.action) {
@@ -377,7 +378,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             return
         }
         dismiss()
-        if (prefs.askForSpace && sidebar.spaces.size > 1) panel = Panel.PickSpace(url)
+        if (prefs.glanceFirst || glances.current != null) glances.show(url, external = true)
+        else if (prefs.askForSpace && sidebar.spaces.size > 1) panel = Panel.PickSpace(url)
         else open(url)
     }
 
@@ -473,6 +475,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     override fun iconArrived(host: String, data: String) = save(profile.withIcon(host, data), false)
 
     override fun pageChanged(id: String, page: Page, finished: Boolean) {
+        if (sidebar.items[id]?.isTab != true) return
         change(sidebar.navigate(id, page.url, page.title), reconcile = false)
         if (finished && prefs.rememberHistory) {
             if (prefs.syncHistory && profile.checkpoint != null) editLibrary(true) { it.visit(page) }

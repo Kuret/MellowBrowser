@@ -1,0 +1,106 @@
+package app.mellowbrowser.android
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class GlanceTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun queuedIncomingLinksAreIsolatedAndPromotedOnlyOnce() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.profile
+        val work = original.sidebar.createSpace("Work", "🚋", "builtin-2").addFolder("Read later")
+        val folder = work.pins().first().item
+        val before = work.switch(original.sidebar.current)
+        TestSite { path ->
+            """<script>
+            document.title = document.cookie.includes('preview=1') ? 'Leaked' : '$path';
+            document.cookie = 'preview=1;path=/;SameSite=Lax';
+            </script>"""
+        }.use { site ->
+            try {
+                ui.runOnIdle {
+                    model.configure(original.preferences.copy(glanceFirst = true))
+                    model.change(before)
+                    for (path in listOf("/first", "/second")) {
+                        model.receive(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + path)))
+                    }
+                }
+                val first = checkNotNull(model.glances.current)
+                ui.waitUntil(15_000) { first.page.title == "/first" && first.progress == 100 }
+                ui.runOnIdle {
+                    assertTrue(first.session.settings.usePrivateMode)
+                    assertFalse(first.persist)
+                    assertEquals(1, model.glances.pending)
+                    assertFalse(model.profile.encode().contains(site.origin))
+                    assertFalse(model.glances.close(first))
+                    assertFalse(model.glances.close(first))
+                    assertNull(model.glances.promote(first, work.current, folder.id))
+                }
+                val next = checkNotNull(model.glances.current)
+                ui.waitUntil(15_000) { next.page.title == "/second" && next.progress == 100 }
+                ui.runOnIdle {
+                    assertFalse(first.session.isOpen)
+                    assertFalse(model.profile.encode().contains(site.origin))
+                    assertEquals(before, model.sidebar)
+                    assertNull(model.glances.promote(next, work.current, "stale"))
+                    assertSame(next, model.glances.current)
+                }
+                ui.onNodeWithText("Open in…").performClick()
+                ui.onNodeWithContentDescription("Folders in Work").performClick()
+                ui.onNodeWithText("Read later").performClick()
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "/second" }
+                ui.runOnIdle {
+                    assertNull(model.glances.current)
+                    assertNull(model.glances.promote(next, work.current))
+                    assertEquals(work.current, model.sidebar.current)
+                    assertEquals(folder.id, model.sidebar.active!!.folder)
+                    assertEquals("builtin-2", model.pool.active!!.container)
+                    assertEquals(1, model.sidebar.items.values.count { it.url.startsWith(site.origin) })
+                    assertFalse(model.pool.active!!.session.settings.usePrivateMode)
+                    assertFalse(model.profile.encode().contains(site.origin + "/first"))
+                    assertEquals(original.closed, model.profile.closed)
+                }
+            } finally {
+                ui.runOnIdle {
+                    model.glances.clear()
+                    model.change(original.sidebar)
+                    model.configure(original.preferences)
+                    model.forget()
+                }
+            }
+        }
+    }
+
+    @Test fun closingAnInternalPreviewKeepsTheOriginalTab() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { path -> "<title>$path</title>" }.use { site ->
+            try {
+                ui.runOnIdle { model.open(site.origin + "/start") }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "/start" }
+                val tab = model.pool.active
+                ui.runOnIdle { model.linkMenu(site.origin + "/preview") }
+                ui.onNodeWithText("Open in Glance").performClick()
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "/preview" }
+                ui.onNodeWithContentDescription("Close Glance").performClick()
+                ui.runOnIdle {
+                    assertNull(model.glances.current)
+                    assertSame(tab, model.pool.active)
+                    assertFalse(model.profile.encode().contains("/preview"))
+                }
+            } finally {
+                ui.runOnIdle { model.glances.clear(); model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+}

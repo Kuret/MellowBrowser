@@ -224,6 +224,7 @@ internal fun LinkActions(url: String, close: () -> Unit) {
 @Composable
 internal fun LinkSheet(model: BrowserModel, url: String, close: () -> Unit) {
     Sheet(Address.host(url), close) {
+        Option("Open in Glance", Glyph.Out) { model.glances.show(url) }
         Option("Open in new tab", Glyph.Plus) { model.open(url) }
         Option("Open in background", Glyph.Terminal) { model.open(url, background = true) }
         Option("Open in app", Glyph.Out) {

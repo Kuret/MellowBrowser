@@ -13,6 +13,7 @@ data class Preferences(
     val autofill: Boolean = true,
     val rememberHistory: Boolean = true,
     val askForSpace: Boolean = true,
+    val glanceFirst: Boolean = false,
     val separateEssentials: Boolean = true,
     val includeRegular: Boolean = false,
     val syncMode: SyncMode = SyncMode.DOWNLOAD,
