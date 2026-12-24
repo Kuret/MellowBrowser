@@ -114,6 +114,23 @@ A separate test APK exercises the optimized browser without test hooks.
 Network tests also check Mozilla’s public sign-in handshake and installation,
 launch and removal of uBlock Origin in an isolated emulator.
 
+The [desktop compatibility test](../tools/zen_roundtrip.mjs) uses Zen’s own
+Spaces model and applier. It supplies in-memory substitutes for the Firefox
+window, preferences and file storage. The Spaces model projects 15 synthetic
+records. The Kotlin tests import them and edit a space’s name, icon and
+position. Zen then applies the changes. The test checks every resulting record, including
+the hidden regular tab and the original theme.
+
+To repeat this check, use a trusted checkout of
+[desktop Zen at the tested revision](https://github.com/zen-browser/desktop/tree/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe).
+From the root of Mellow Browser, run the following commands with Node.js 22
+or newer.
+
+```sh
+./gradlew :core:test --rerun-tasks
+node --experimental-vm-modules tools/zen_roundtrip.mjs /path/to/desktop
+```
+
 The tests do not sign in to a personal account or modify a live Zen profile.
 A complete signed-in round trip with desktop Zen remains to be verified.
 Use a disposable test profile and follow the
