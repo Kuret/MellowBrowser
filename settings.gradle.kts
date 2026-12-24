@@ -20,3 +20,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "MellowBrowser"
 include(":core", ":app", ":smoke")
+if (providers.gradleProperty("upgradeApks").isPresent) include(":upgrade")
