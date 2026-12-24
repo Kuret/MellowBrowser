@@ -9,6 +9,7 @@ data class ClosedTab(
     val page: Page,
     val owner: String,
     val index: Int,
+    val temporary: Boolean = false,
 ) {
     fun hasDestination(sidebar: Sidebar): Boolean {
         if (sidebar.items[owner]?.kind != "space") return false
@@ -26,9 +27,11 @@ fun Profile.closeTab(id: String): Profile {
     val tab = sidebar.items[id]?.takeIf { it.isTab && sidebar.canRemove(id) } ?: return this
     val next = sidebar.remove(id)
     val updated = if (checkpoint == null) next.copy(removed = emptySet()) else next
-    if (!preferences.rememberHistory || Address.web(tab.url) == null) return copy(sidebar = updated)
-    val entry = ClosedTab(tab, sidebar.page(tab), tab.space ?: sidebar.current, sidebar.siblings(tab).indexOf(id))
-    return copy(sidebar = updated, closed = (listOf(entry) + closed.filterNot { it.tab.id == id }).take(24))
+    val remaining = copy(sidebar = updated, temporaryTabs = temporaryTabs - id)
+    if (!preferences.rememberHistory || Address.web(tab.url) == null) return remaining
+    val entry = ClosedTab(tab, sidebar.page(tab), tab.space ?: sidebar.current,
+        sidebar.siblings(tab).indexOf(id), temporary = id in temporaryTabs)
+    return remaining.copy(closed = (listOf(entry) + closed.filterNot { it.tab.id == id }).take(24))
 }
 
 /** A missing space or folder needs an explicit destination. Never revive a sent tombstone. */
@@ -58,5 +61,6 @@ fun Profile.reopen(entry: ClosedTab, destination: String? = null, newIdentity: B
     val visits = if (tab.pinned && entry.page.url != tab.url) sidebar.visitedPins + (id to entry.page) else sidebar.visitedPins
     val next = sidebar.copy(items = sidebar.items + (id to tab) + (parent.id to parent),
         removed = sidebar.removed - id, visitedPins = visits, current = owner).select(id)
-    return copy(sidebar = next, closed = closed - entry)
+    return copy(sidebar = next, closed = closed - entry,
+        temporaryTabs = if (entry.temporary) temporaryTabs + id else temporaryTabs)
 }

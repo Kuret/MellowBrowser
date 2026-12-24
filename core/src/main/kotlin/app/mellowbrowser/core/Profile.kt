@@ -27,6 +27,7 @@ data class Preferences(
     val syncHistory: Boolean = false,
     val syncTabs: Boolean = false,
     val protect: Boolean = true,
+    val containers: ContainerRules = ContainerRules(),
     val tints: Map<String, Tint> = emptyMap(),
     val mod: MellowMod = MellowMod(),
 ) {
@@ -51,6 +52,8 @@ data class Profile(
     val history: List<Page> = emptyList(),
     val bookmarks: List<Page> = emptyList(),
     val closed: List<ClosedTab> = emptyList(),
+    // Only the isolation choice may survive a restart, never the temporary storage identifier.
+    val temporaryTabs: Set<String> = emptySet(),
     val icons: Map<String, String> = emptyMap(),
     val checkpoint: Checkpoint? = null,
     val syncedAt: Long = 0,
