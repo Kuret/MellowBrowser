@@ -8,6 +8,7 @@ fun Preferences.privateSession(): Profile {
         preferences = Preferences(
             rightSide = rightSide,
             reduceMotion = reduceMotion,
+            readerSize = readerSize,
             wideSidebar = wideSidebar,
             railWidth = railWidth,
             separateEssentials = separateEssentials,

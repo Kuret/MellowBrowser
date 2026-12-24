@@ -13,7 +13,8 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     val durable get() = persist && temporary == null
     var storageChanges = emptyList<Long>()
     var loadStarted = 0L
-    var document = Any()
+    var document by mutableStateOf(Any())
+    var readerPosition = 0 to 0
     var page by mutableStateOf(initial)
     var progress by mutableIntStateOf(100)
     var secure by mutableStateOf(false)
@@ -551,6 +552,7 @@ internal class SessionPool(
             tab.loadStarted = android.os.SystemClock.elapsedRealtime()
             tab.editedForm = false
             tab.document = Any()
+            tab.readerPosition = 0 to 0
             permissions.leave(tab)
             tab.secure = false
             tab.progress = 1

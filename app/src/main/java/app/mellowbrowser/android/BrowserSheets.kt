@@ -19,6 +19,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Split -> SplitSheet(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
         Panel.Diagnostics -> Diagnostics(model, close)
+        is Panel.Reader -> Reader(model, panel, close)
         is Panel.Document -> PdfWindow(model, panel, close)
         Panel.Downloads -> DownloadsSheet(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
@@ -101,6 +102,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             if (model.panes.capacity > 1 || (model.panes.view?.tabs?.size ?: 0) > 1) {
                 Option("Split view", Glyph.Grid) { model.panel = Panel.Split }
             }
+            Option("Reader mode", Glyph.Bookmark, enabled = !tab.failed) { model.panel = Panel.Reader(tab) }
             Option("Find in page", Glyph.Find, enabled = !tab.failed) { model.findInPage() }
             SwitchOption("Desktop site", tab.desktop, "Remember this choice for this site.") { model.desktopSite(tab, it); close() }
             Option("Site settings", Glyph.Shield) { model.panel = Panel.Site }

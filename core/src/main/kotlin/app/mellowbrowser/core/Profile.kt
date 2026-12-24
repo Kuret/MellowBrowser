@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 data class Preferences(
     val rightSide: Boolean = true,
     val reduceMotion: Boolean = false,
+    val readerSize: Int = 19,
     val toolbar: List<BarAction> = emptyList(),
     val railWidth: Int = 260,
     val wideSidebar: WideSidebar = WideSidebar.OPEN,

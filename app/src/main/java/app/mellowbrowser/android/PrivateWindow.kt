@@ -84,6 +84,7 @@ internal fun PrivateMenu(model: BrowserModel, close: () -> Unit) {
             if (model.panes.capacity > 1 || (model.panes.view?.tabs?.size ?: 0) > 1) {
                 Option("Split view", Glyph.Grid) { model.panel = Panel.Split }
             }
+            Option("Reader mode", Glyph.Bookmark, enabled = !tab.failed) { model.panel = Panel.Reader(tab) }
             Option("Find in page", Glyph.Find, enabled = !tab.failed) { model.findInPage() }
             SwitchOption("Desktop site", tab.desktop, "For this private session.") { model.desktopSite(tab, it); close() }
             Option("Site settings", Glyph.Shield) { model.panel = Panel.Site }

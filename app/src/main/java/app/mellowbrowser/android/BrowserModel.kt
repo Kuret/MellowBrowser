@@ -19,6 +19,7 @@ internal sealed interface Panel {
     data object Sync : Panel
     data object SyncPreview : Panel
     data object Diagnostics : Panel
+    class Reader(val tab: LiveTab, val document: Any = tab.document, val url: String = tab.page.url) : Panel
     data class Document(val uri: Uri) : Panel
     data object Downloads : Panel
     data object Updates : Panel
