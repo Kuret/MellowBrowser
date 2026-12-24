@@ -33,6 +33,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    // Compress Gecko for direct APK distribution. Android extracts it at install time.
+    packaging { jniLibs.useLegacyPackaging = true }
     buildFeatures {
         buildConfig = true
         compose = true
