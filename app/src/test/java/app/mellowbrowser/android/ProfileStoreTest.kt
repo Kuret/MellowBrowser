@@ -57,6 +57,7 @@ class ProfileStoreTest {
                 fail("A failed write was acknowledged")
             } catch (_: ProfileWriteFailure) {}
             assertTrue(store.failed)
+            assertEquals(1L, store.read().syncedAt)
             assertEquals(profile, disk.get())
             val latest = profile.copy(syncedAt = 2)
             store.write(latest)

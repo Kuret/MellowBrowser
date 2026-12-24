@@ -91,9 +91,9 @@ internal class ProfileStore(private val load: () -> Profile, private val persist
     )
 
     private data class Write(val generation: Long, val profile: Profile)
-    private data class Receipt(val generation: Long, val saved: Boolean)
+    private data class Receipt(val generation: Long, val unsaved: Profile?)
     private val queue = Channel<Write>(Channel.CONFLATED)
-    private val written = MutableStateFlow(Receipt(0, true))
+    private val written = MutableStateFlow(Receipt(0, null))
     @Volatile private var submitted = 0L
     var failed by mutableStateOf(false)
         private set
@@ -107,15 +107,18 @@ internal class ProfileStore(private val load: () -> Profile, private val persist
                 } catch (_: Exception) {
                     failed = true
                 }
-                written.value = Receipt(generation, !failed)
+                written.value = Receipt(generation, if (failed) profile else null)
             }
         }
     }
 
-    suspend fun read(): Profile {
-        awaitSaved()
-        return load()
+    private suspend fun receipt(): Receipt {
+        val target = submitted
+        return written.first { it.generation >= target }
     }
+
+    // Recreating the window after a full disk must not replace newer edits with an older save.
+    suspend fun read(): Profile = receipt().unsaved ?: load()
 
     @Synchronized
     fun write(next: Profile) {
@@ -125,8 +128,7 @@ internal class ProfileStore(private val load: () -> Profile, private val persist
     }
 
     suspend fun awaitSaved() {
-        val target = submitted
-        if (!written.first { it.generation >= target }.saved) throw ProfileWriteFailure()
+        if (receipt().unsaved != null) throw ProfileWriteFailure()
     }
 
     override fun close() { queue.close() }
