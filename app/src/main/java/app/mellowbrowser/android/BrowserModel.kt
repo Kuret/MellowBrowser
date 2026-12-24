@@ -83,6 +83,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val routing = LinkRouter(this)
     val addons = Addons(runtime, viewModelScope)
     val catalog = ExtensionCatalog(viewModelScope)
+    val addonUpdates = AddonUpdates(application, addons, viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
     var undo by mutableStateOf<Undo?>(null)
@@ -130,6 +131,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             while (pendingIntents.isNotEmpty()) receive(pendingIntents.removeFirst())
             sync.setForeground(foreground)
             if (foreground) updates.foreground()
+            addonUpdates.foreground(foreground)
             if (sync.connected) loaded.checkpoint?.let { library.load(it.account, prefs) }
         }
     }
@@ -141,6 +143,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         recoveryBusy = true
         sync.suspendSync(true)
         sync.setForeground(false)
+        addonUpdates.foreground(false)
         if (sync.signingIn != null) sync.cancelLogin()
         glances.clear()
         panes.reset()
@@ -190,6 +193,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             sync.suspendSync(false)
             sync.setForeground(foreground)
             recoveryBusy = false
+            addonUpdates.foreground(foreground)
             if (sync.connected) restored.checkpoint?.let { library.load(it.account, prefs) }
         }
     }
@@ -345,6 +349,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         foreground = value
         pool.foreground(value)
         if (ready && !recovering) sync.setForeground(value)
+        addonUpdates.foreground(ready && !recovering && value)
         if (ready && value && !recovering) updates.foreground()
     }
 

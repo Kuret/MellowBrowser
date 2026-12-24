@@ -19,12 +19,21 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
             catalog.lookup(input) { if (model.panel == Panel.Extensions) model.panel = Panel.AddonDetails(it, catalog = false) }
         }
         if (addons.error) Note("Couldn’t complete that change. Check your connection and the extension’s Android compatibility.", Danger)
+        val updates = model.addonUpdates
+        SwitchOption("Automatic extension updates", updates.automatic,
+            "Check enabled extensions daily while you use Mellow. Updates that need more access ask first.") {
+            updates.configure(it)
+        }
+        if (updates.running) Note("Checking for extension updates…", Muted)
+        else if (updates.checked > 0) Note("Last checked · " +
+            java.text.DateFormat.getDateTimeInstance().format(java.util.Date(updates.checked)), Muted)
         if (addons.actions().isNotEmpty()) Option("Sidebar shortcuts", Glyph.Grid) { model.panel = Panel.Shortcuts }
         for (item in addons.installed) {
             val meta = item.metaData
             val name = meta.name ?: item.id
             val button = addons.buttons[item.id]
-            Option(name, hint = meta.version, enabled = !addons.busy,
+            val hint = if (item.id in addons.postponed) "${meta.version} · Updates when the extension reloads" else meta.version
+            Option(name, hint = hint, enabled = !addons.busy,
                 leading = { ExtensionMark(item) }, trailing = {
                     Switch(meta.enabled, onCheckedChange = null, enabled = !addons.busy)
                 }) { addons.setEnabled(item, !meta.enabled) }
@@ -35,7 +44,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
                 if (meta.enabled && !meta.optionsPageUrl.isNullOrBlank()) {
                     ActionIcon(Glyph.Settings, "$name settings") { model.dismiss(); addons.onOpenOptionsPage(item) }
                 }
-                ActionIcon(Glyph.Reload, "Update $name", enabled = !addons.busy) { addons.update(item) }
+                ActionIcon(Glyph.Reload, "Update $name", enabled = !addons.busy && item.id !in addons.postponed) { addons.update(item) }
                 ActionIcon(Glyph.Trash, "Remove $name", enabled = !addons.busy, color = Danger) {
                     model.panel = Panel.Confirm("Remove $name and its local data?", "Remove") {
                         addons.remove(item)
@@ -96,7 +105,8 @@ internal fun ShortcutSheet(model: BrowserModel) {
 @Composable
 internal fun PermissionSheet(prompt: ExtensionPrompt) {
     Sheet(prompt.name, { prompt.answer(false) }) {
-        Note("Allow this extension to use the following permissions?")
+        Note(if (prompt.update) "Allow this update to use the additional permissions below?"
+            else "Allow this extension to use the following permissions?")
         for (permission in prompt.permissions) Note(permission, Muted)
         Primary("Allow") { prompt.answer(true) }
         Option("Cancel") { prompt.answer(false) }

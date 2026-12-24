@@ -55,6 +55,7 @@ internal fun BrowserModel.diagnosticText(): String = buildString {
     if (sync.library.problem) appendLine("Firefox Sync needs attention")
     appendLine("Extensions · ${addons.installed.count { it.metaData.enabled }} enabled · ${addons.installed.size} installed")
     if (addons.error) appendLine("Last extension change failed")
+    addons.updateIssue?.let { appendLine("Extension update · $it") }
     appendLine("Built-in ad filter · " + when (pool.protection.applied) {
         true -> "On"
         false -> "Off"

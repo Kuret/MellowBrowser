@@ -6,12 +6,23 @@ import app.mellowbrowser.core.AddonCatalog
 import kotlinx.coroutines.*
 import org.mozilla.geckoview.*
 
-internal class ExtensionPrompt(val name: String, val permissions: List<String>, val answer: (Boolean) -> Unit)
+internal class ExtensionPrompt(
+    val name: String, val permissions: List<String>, val update: Boolean = false, accept: (Boolean) -> Unit,
+) {
+    private var pending = true
+    val answer: (Boolean) -> Unit = {
+        if (pending) {
+            pending = false
+            accept(it)
+        }
+    }
+}
 internal class ExtensionPage(val id: String, val title: String, val session: GeckoSession, val action: Boolean)
 
 /** Install on demand from Mozilla's catalog. Gecko verifies the downloaded XPI. */
 internal class Addons(private val runtime: GeckoRuntime, private val scope: CoroutineScope) :
-    WebExtensionController.PromptDelegate, WebExtension.ActionDelegate, WebExtension.TabDelegate {
+    WebExtensionController.PromptDelegate, WebExtension.ActionDelegate, WebExtension.TabDelegate,
+    WebExtensionController.AddonManagerDelegate {
     private val controller = runtime.webExtensionController
     var installed by mutableStateOf<List<WebExtension>>(emptyList())
         private set
@@ -19,23 +30,40 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         private set
     var error by mutableStateOf(false)
         private set
+    var updateIssue by mutableStateOf<String?>(null)
+        private set
     var prompt by mutableStateOf<ExtensionPrompt?>(null)
         private set
     var popup by mutableStateOf<ExtensionPage?>(null)
         private set
+    val postponed = mutableStateMapOf<String, String>()
     private var expected: Addon? = null
+    private var closed = false
+    private var blocked = false
     val buttons = mutableStateMapOf<String, WebExtension.Action>()
     val anchors = mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
 
     init {
         controller.promptDelegate = this
+        controller.setAddonManagerDelegate(this)
+        refresh()
+    }
+
+    override fun onReady(extension: WebExtension) {
+        if (closed || busy || extension.isBuiltIn) return
+        val older = installed.find { it.id == extension.id } ?: return
+        if (older.metaData.version == extension.metaData.version) return
+        busy = true
         refresh()
     }
 
     private fun refresh() {
+        if (closed) return
         controller.list().accept({ entries ->
+            if (closed) return@accept
             installed = entries.orEmpty().filterNot { it.isBuiltIn }
             buttons.keys.retainAll(installed.filter { it.metaData.enabled }.map { it.id }.toSet())
+            postponed.keys.retainAll(installed.filter { postponed[it.id] == it.metaData.version }.map { it.id }.toSet())
             installed.forEach { extension ->
                 extension.setActionDelegate(this)
                 extension.tabDelegate = this
@@ -46,6 +74,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
 
     /** APP and USER are distinct Gecko flags. Recovery never enables a user-disabled extension. */
     suspend fun recovery(disable: Boolean, keepOff: Set<String> = emptySet()): Boolean {
+        blocked = true
         closePopup()
         prompt?.answer?.invoke(false)
         while (busy) delay(50)
@@ -65,6 +94,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
             val after = checkNotNull(controller.list().value()).filterNot { it.isBuiltIn }
             if (disable) check(after.none { it.metaData.enabled })
             else check(after.none { it.id in keepOff && it.metaData.enabled })
+            blocked = disable
             refresh()
             true
         } catch (e: Exception) {
@@ -81,13 +111,13 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     fun install(listing: Addon) = install { listing }
 
     private fun install(resolve: () -> Addon) {
-        if (busy) return
+        if (busy || blocked || closed) return
         busy = true
         error = false
         scope.launch {
             try {
                 val listing = withContext(Dispatchers.IO) { resolve() }
-                require(installed.none { it.id == listing.id })
+                require(!blocked && !closed && installed.none { it.id == listing.id })
                 expected = listing
                 controller.install(listing.file, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept({
                     expected = null
@@ -101,7 +131,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     }
 
     fun setEnabled(item: WebExtension, enabled: Boolean) {
-        if (busy || item.isBuiltIn) return
+        if (busy || blocked || closed || item.isBuiltIn) return
         busy = true
         error = false
         val source = WebExtensionController.EnableSource.USER
@@ -110,17 +140,56 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     }
 
     fun remove(item: WebExtension) {
-        if (busy || item.isBuiltIn) return
+        if (busy || blocked || closed || item.isBuiltIn) return
         busy = true
         error = false
         controller.uninstall(item).accept({ refresh() }, { failed() })
     }
 
     fun update(item: WebExtension) {
-        if (busy || item.isBuiltIn) return
+        if (item.id in postponed || busy || blocked || closed || item.isBuiltIn) return
         busy = true
         error = false
-        controller.update(item).accept({ refresh() }, { failed() })
+        updateIssue = null
+        controller.update(item).accept({ refresh() }, {
+            updateResult(item, it)
+            refresh()
+        })
+    }
+
+    /** Gecko stages an update when an extension listens for runtime.onUpdateAvailable. */
+    private fun updateResult(item: WebExtension, cause: Throwable?) {
+        val code = (cause as? WebExtension.InstallException)?.code
+        when (code) {
+            WebExtension.InstallException.ErrorCodes.ERROR_POSTPONED -> postponed[item.id] = item.metaData.version
+            WebExtension.InstallException.ErrorCodes.ERROR_USER_CANCELED -> Unit
+            else -> {
+                updateIssue = code?.let { "GeckoView $it" } ?: cause?.javaClass?.simpleName
+                error = true
+            }
+        }
+    }
+
+    suspend fun checkUpdates(keepGoing: () -> Boolean): Int {
+        if (busy || blocked || closed) return 0
+        busy = true
+        error = false
+        var changed = 0
+        updateIssue = null
+        try {
+            for (item in installed) {
+                if (blocked || closed || !keepGoing()) break
+                if (item.isBuiltIn || !item.metaData.enabled || item.id in postponed) continue
+                try {
+                    if (controller.update(item).value() != null) changed++
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    updateResult(item, e)
+                    if (item.id in postponed) changed++
+                }
+            }
+        } finally { refresh() }
+        return changed
     }
 
     private fun failed() {
@@ -133,7 +202,8 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         extension: WebExtension, permissions: Array<String>, origins: Array<String>, dataCollectionPermissions: Array<String>,
     ): GeckoResult<WebExtension.PermissionPromptResponse>? {
         val listing = expected ?: return null
-        if (extension.id != listing.id || extension.metaData.version != listing.version || prompt != null) return null
+        if (blocked || closed || extension.id != listing.id || extension.metaData.version != listing.version ||
+            prompt != null) return null
         val result = GeckoResult<WebExtension.PermissionPromptResponse>()
         prompt = ExtensionPrompt(extension.metaData.name ?: extension.id,
             (permissions + origins + dataCollectionPermissions).distinct()) { accept ->
@@ -150,10 +220,10 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     override fun onUpdatePrompt(
         extension: WebExtension, newPermissions: Array<String>, newOrigins: Array<String>, newDataCollectionPermissions: Array<String>,
     ): GeckoResult<AllowOrDeny>? {
-        if (prompt != null || installed.none { it.id == extension.id }) return null
+        if (blocked || closed || prompt != null || installed.none { it.id == extension.id }) return null
         val result = GeckoResult<AllowOrDeny>()
         prompt = ExtensionPrompt(extension.metaData.name ?: extension.id,
-            (newPermissions + newOrigins + newDataCollectionPermissions).distinct()) { accept ->
+            (newPermissions + newOrigins + newDataCollectionPermissions).distinct(), update = true) { accept ->
             prompt = null
             result.complete(if (accept) AllowOrDeny.ALLOW else AllowOrDeny.DENY)
         }
@@ -198,9 +268,11 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     }
 
     fun close() {
+        closed = true
         closePopup()
         prompt?.answer?.invoke(false)
         installed.forEach { it.setActionDelegate(null); it.tabDelegate = null }
         controller.promptDelegate = null
+        controller.setAddonManagerDelegate(null)
     }
 }
