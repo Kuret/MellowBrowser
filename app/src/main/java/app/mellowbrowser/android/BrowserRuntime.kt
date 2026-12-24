@@ -37,6 +37,7 @@ class MellowBrowser : Application() {
         GeckoRuntime.create(this, GeckoRuntimeSettings.Builder()
             .contentBlocking(protection)
             .consoleOutput(false)
+            .debugLogging(false)
             .build()).also { engine ->
             engine.webNotificationDelegate = alerts
             // A process can die before a one-time grant is returned to prompt.
