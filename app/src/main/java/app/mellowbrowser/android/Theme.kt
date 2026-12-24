@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -28,7 +29,7 @@ internal val Selected = Color(0xFF272729)
 internal val Hairline = Color.White.copy(alpha = .105f)
 internal val Bright = Color(0xFFEFEFF0)
 internal val Soft = Color(0xFFC5C5C9)
-internal val Muted = Color(0xFF99999F)
+internal val Muted = Color(0xFFB8B8BF)
 internal val Peach = Color(0xFFFFB27B)
 internal val Danger = Color(0xFFFF9687)
 internal val SmallCorner = RoundedCornerShape(8.dp)
@@ -109,9 +110,13 @@ internal fun ActionIcon(
     val gesture = if (hold == null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         else Modifier.combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = "Tab history",
             onLongClick = hold, onClick = onClick)
-    Box(modifier.size(44.dp).clip(SmallCorner).then(gesture),
+    var focused by remember { mutableStateOf(false) }
+    Box(modifier.size(48.dp).clip(SmallCorner)
+        .onFocusChanged { focused = it.isFocused }
+        .then(if (focused) Modifier.border(2.dp, Peach, SmallCorner) else Modifier)
+        .then(gesture).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
-        Symbol(icon, if (enabled) color else color.copy(alpha = .32f), label = label)
+        Symbol(icon, if (enabled) color else color.copy(alpha = .32f))
     }
 }
 

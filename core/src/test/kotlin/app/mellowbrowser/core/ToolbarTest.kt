@@ -20,7 +20,7 @@ class ToolbarTest {
             val actions = all.toolbarForWidth(dp)
             assertEquals(actions.distinct(), actions)
             assertTrue(BarAction.ADDRESS in actions && BarAction.MENU in actions)
-            assertTrue((actions.size - 1) * 44 <= dp - 110)
+            assertTrue((actions.size - 1) * 48 <= dp - 112)
         }
         assertEquals(all, all.toggleAction(BarAction.MENU))
         assertEquals(all, all.toggleAction(BarAction.ADDRESS))

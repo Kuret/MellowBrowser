@@ -249,7 +249,7 @@ internal fun PanePages(model: BrowserModel, active: LiveTab?, layout: BrowserLay
             Column(Modifier.fillMaxSize().padding(if (split) 1.dp else 0.dp)) {
                 if (split) {
                     Row(Modifier.fillMaxWidth().background(if (focused) LocalAppearance.current.selected else Paper)
-                        .height(39.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).fillMaxHeight().dragPane(panes, id).clickable { model.select(id) }
                             .semantics { contentDescription = "Pane ${i + 1}"; selected = focused }
                             .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {

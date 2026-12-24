@@ -21,7 +21,7 @@ fun Preferences.toolbarItems(): List<BarAction> {
 }
 
 fun Preferences.toolbarForWidth(dp: Int): List<BarAction> {
-    var optional = ((dp - 112) / 44 - 1).coerceIn(0, 7)
+    var optional = ((dp - 112) / 48 - 1).coerceIn(0, 7)
     return toolbarItems().filter { it.required || optional-- > 0 }
 }
 

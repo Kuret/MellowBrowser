@@ -103,7 +103,7 @@ internal fun ToolbarEditor(model: BrowserModel, close: () -> Unit) {
                 }
                 if (!action.required) ActionIcon(Glyph.Close, "Remove ${action.label} from toolbar") {
                     model.configure(prefs.toggleAction(action))
-                } else Spacer(Modifier.size(44.dp))
+                } else Spacer(Modifier.size(48.dp))
             }
         }
         Line()

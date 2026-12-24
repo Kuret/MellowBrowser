@@ -8,7 +8,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -27,13 +29,27 @@ internal fun ResizeHandle(
     val done by rememberUpdatedState(finish)
     val abort by rememberUpdatedState(cancel)
     var dragging by remember { mutableStateOf(false) }
-    val ink = if (dragging) LocalAppearance.current.accent else Muted
-    Box(Modifier.area(box).background(if (dragging) Selected else Ink)
+    var focused by remember { mutableStateOf(false) }
+    val ink = if (dragging || focused) LocalAppearance.current.accent else Muted
+    Box(Modifier.area(box).background(if (dragging || focused) Selected else Ink)
+        .onFocusChanged { focused = it.isFocused }
         .semantics {
             contentDescription = label
             progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat())
             setProgress { finish(it.roundToInt().coerceIn(range)); true }
         }
+        .onKeyEvent {
+            if (it.type != KeyEventType.KeyDown) return@onKeyEvent false
+            val step = when (it.key) {
+                Key.DirectionLeft -> if (vertical) -12 else return@onKeyEvent false
+                Key.DirectionRight -> if (vertical) 12 else return@onKeyEvent false
+                Key.DirectionUp -> if (!vertical) -12 else return@onKeyEvent false
+                Key.DirectionDown -> if (!vertical) 12 else return@onKeyEvent false
+                else -> return@onKeyEvent false
+            }
+            finish((value + if (reverse) -step else step).coerceIn(range))
+            true
+        }.focusable()
         .pointerInput(vertical, reverse, density) {
             var start = 0
             var delta = 0f
@@ -53,7 +69,7 @@ internal fun ResizeHandle(
             }
         }, Alignment.Center) {
         Box((if (vertical) Modifier.size(3.dp, 38.dp) else Modifier.size(38.dp, 3.dp))
-            .background(ink.copy(alpha = if (dragging) 1f else .56f), CircleShape))
+            .background(ink.copy(alpha = if (dragging || focused) 1f else .56f), CircleShape))
     }
 }
 
@@ -76,9 +92,9 @@ internal fun IconRail(model: BrowserModel, modifier: Modifier, expand: () -> Uni
         LazyColumn(Modifier.weight(1f), state = list) {
             items(items, key = { it.id }) { item ->
                 val selected = item.id == current
-                Box(Modifier.size(44.dp).clip(SmallCorner)
+                Box(Modifier.size(48.dp).clip(SmallCorner)
                     .background(if (selected) LocalAppearance.current.selected else androidx.compose.ui.graphics.Color.Transparent)
-                    .combinedClickable(role = Role.Button, onClick = { model.select(item.id) },
+                    .combinedClickable(role = Role.Tab, onClick = { model.select(item.id) }, onLongClickLabel = "Tab actions",
                         onLongClick = { model.panel = Panel.Actions(item.id) })
                     .semantics { contentDescription = item.label; this.selected = selected }, Alignment.Center) {
                     SiteMark(item.url, model.profile.icons[Address.host(item.url)].orEmpty(),
@@ -88,7 +104,7 @@ internal fun IconRail(model: BrowserModel, modifier: Modifier, expand: () -> Uni
                 }
             }
         }
-        Box(Modifier.size(44.dp).clip(SmallCorner).clickable { model.drawer = true }
+        Box(Modifier.size(48.dp).clip(SmallCorner).clickable(role = Role.Button) { model.drawer = true }
             .semantics { contentDescription = "Switch spaces" }, Alignment.Center) {
             SpaceMark(sidebar.space)
         }

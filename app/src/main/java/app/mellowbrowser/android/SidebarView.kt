@@ -15,6 +15,7 @@ import app.mellowbrowser.core.Drop
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import app.mellowbrowser.core.Address
@@ -68,15 +69,17 @@ internal fun RailToolbar(
     menu: () -> Unit, toggle: () -> Unit, goBack: () -> Unit, goForward: () -> Unit, reload: () -> Unit,
     history: (() -> Unit)? = null,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ActionIcon(Glyph.More, "Menu", modifier = Modifier.weight(1f, fill = false), onClick = menu)
-        ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft, "Hide sidebar",
-            modifier = Modifier.weight(1f, fill = false), onClick = toggle)
-        Spacer(Modifier.weight(.5f))
-        ActionIcon(Glyph.Back, "Back", enabled = back, modifier = Modifier.weight(1f, fill = false), hold = history, onClick = goBack)
-        ActionIcon(Glyph.Forward, "Forward", enabled = forward, modifier = Modifier.weight(1f, fill = false), onClick = goForward)
-        ActionIcon(if (loading) Glyph.Close else Glyph.Reload, if (loading) "Stop" else "Reload",
-            enabled = hasTab, modifier = Modifier.weight(1f, fill = false), onClick = reload)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = maxWidth
+        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = width),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            ActionIcon(Glyph.More, "Menu", onClick = menu)
+            ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft, "Hide sidebar", onClick = toggle)
+            ActionIcon(Glyph.Back, "Back", enabled = back, hold = history, onClick = goBack)
+            ActionIcon(Glyph.Forward, "Forward", enabled = forward, onClick = goForward)
+            ActionIcon(if (loading) Glyph.Close else Glyph.Reload, if (loading) "Stop" else "Reload",
+                enabled = hasTab, onClick = reload)
+        }
     }
 }
 
@@ -85,10 +88,10 @@ internal fun AddressField(
     page: String?, secure: Boolean, edit: () -> Unit, details: () -> Unit, modifier: Modifier = Modifier,
     temporary: Boolean = false,
 ) {
-    Row(modifier.fillMaxWidth().height(42.dp).clip(SmallCorner).background(Selected),
+    Row(modifier.fillMaxWidth().height(48.dp).clip(SmallCorner).background(Selected),
         verticalAlignment = Alignment.CenterVertically) {
         if (page != null) ActionIcon(if (secure) Glyph.Locked else Glyph.Globe,
-            "Site settings", modifier = Modifier.width(37.dp), onClick = details)
+            "Site settings", onClick = details)
         Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = edit)
             .padding(start = if (page == null) 12.dp else 0.dp, end = 10.dp)
             .semantics { contentDescription = "Address" }, contentAlignment = Alignment.CenterStart) {
@@ -113,10 +116,10 @@ private fun ExtensionStrip(model: BrowserModel, onOpen: () -> Unit) {
         for (extension in active) key(extension.id) {
             val action = addons.buttons.getValue(extension.id)
             DisposableEffect(extension.id) { onDispose { addons.anchors.remove(extension.id) } }
-            Box(Modifier.size(48.dp, 36.dp).onGloballyPositioned {
+            Box(Modifier.size(48.dp).onGloballyPositioned {
                 addons.anchors[extension.id] = it.boundsInWindow()
             }.clip(SmallCorner).background(Tile)
-                .clickable(onClickLabel = extension.metaData.name) { onOpen(); action.click() },
+                .clickable(role = Role.Button, onClickLabel = extension.metaData.name) { onOpen(); action.click() },
                 Alignment.Center) {
                 ExtensionMark(extension, action)
             }
@@ -209,24 +212,25 @@ internal fun SidebarContent(
                             .then(if (picked) Modifier.border(1.dp, Hairline, SmallCorner) else Modifier)
                             .dragTarget(gestures, tab.id, Area.TILE) { actions(tab.id) }
                             .clickable(role = Role.Tab) { select(tab.id) }
-                            .semantics { contentDescription = tab.label; selected = picked },
+                            .semantics {
+                                contentDescription = tab.label
+                                selected = picked
+                                if (canReset(tab)) customActions = listOf(CustomAccessibilityAction("Return to pinned page") {
+                                    reset(tab.id)
+                                    true
+                                })
+                            },
                             contentAlignment = Alignment.Center) {
                             SiteMark(tab.url, tab.icon, icons[Address.host(tab.url)], (appearance.mod.tileHeight * .42f).dp)
-                            if (canReset(tab)) {
-                                ActionIcon(Glyph.Reload, "Return to pinned page",
-                                    modifier = Modifier.align(Alignment.TopEnd).size(27.dp), color = appearance.accent) {
-                                    reset(tab.id)
-                                }
-                            }
                         }
                     }
                     repeat(3 - entries.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().heightIn(min = 45.dp).clip(SmallCorner)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
                     .dragTarget(gestures, current, Area.HEADER)
-                    .clickable { actions(sidebar.current) }.padding(horizontal = 10.dp),
+                    .clickable(role = Role.Button) { actions(sidebar.current) }.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SpaceMark(sidebar.space)
                     OneLine(sidebar.space.label, Modifier.weight(1f), Muted, 14.sp, FontWeight.Medium)
@@ -250,7 +254,7 @@ internal fun SidebarContent(
             }
             item {
                 HorizontalDivider(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp, bottom = 8.dp), color = Hairline)
-                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(SmallCorner)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
                     .clickable(role = Role.Button, onClick = newTab).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Symbol(Glyph.Plus, Muted)
@@ -275,7 +279,7 @@ internal fun SidebarContent(
                 state = strip, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 items(spaces, key = { it.id }) { space ->
                     val picked = space.id == sidebar.current
-                    Box(Modifier.size(44.dp).clip(SmallCorner).background(if (picked) LocalAppearance.current.selected else Color.Transparent)
+                    Box(Modifier.size(48.dp).clip(SmallCorner).background(if (picked) LocalAppearance.current.selected else Color.Transparent)
                         .dragTarget(gestures, space.id, Area.SPACE) { actions(space.id) }
                         .clickable(role = Role.Tab) { select(space.id) }
                         .semantics { selected = picked; contentDescription = space.label },
@@ -296,14 +300,15 @@ private fun RailRow(
         .background(if (picked) LocalAppearance.current.selected else Color.Transparent)
         .then(modifier).clickable(role = if (strong) Role.Button else Role.Tab, onClick = click)
         .semantics { selected = picked; if (state != null) stateDescription = state }
-        .heightIn(min = 44.dp).padding(start = (10 + 16 * depth.coerceAtMost(5)).dp),
+        .heightIn(min = 48.dp).padding(start = (10 + 16 * depth.coerceAtMost(
+            if (LocalDensity.current.fontScale > 1.25f) 2 else 4)).dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), Alignment.Center) { icon() }
         OneLine(title, Modifier.padding(start = 10.dp, end = 3.dp).weight(1f),
             size = LocalAppearance.current.mod.tabSize.sp, color = if (picked) Bright else Soft, weight = if (strong) FontWeight.Medium else FontWeight.Normal)
         if (reset != null) ActionIcon(Glyph.Reload, "Return to pinned page", color = LocalAppearance.current.accent,
-            modifier = Modifier.width(38.dp), onClick = reset)
-        if (remove != null) ActionIcon(Glyph.Close, "Close tab", color = Muted, modifier = Modifier.width(38.dp),
+            onClick = reset)
+        if (remove != null) ActionIcon(Glyph.Close, "Close tab", color = Muted,
             onClick = remove)
     }
 }
