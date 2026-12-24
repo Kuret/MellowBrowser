@@ -56,6 +56,29 @@ class DownloadsTest {
         }
     }
 
+    @Test fun anInterruptedResponseFailsWithoutClaimingASavedFile() {
+        val model = ui.activity.model
+        val resolver = ui.activity.contentResolver
+        ui.waitUntil(20_000) { model.ready }
+        val uri = document()
+        try {
+            val item = ui.runOnIdle {
+                val response = WebResponse.Builder("https://example.org/cut.bin")
+                    .body(byteArrayOf(1, 2, 3).inputStream()).header("Content-Length", "400").build()
+                model.download(response)
+                model.saveDownload(uri)
+                model.downloads.items(false).first()
+            }
+            ui.waitUntil(8000) { item.state != TransferState.RUNNING }
+            assertEquals(TransferState.FAILED, item.state)
+            ui.onNodeWithText("Download failed").assertExists()
+            assertTrue(ui.runOnUiThread { model.downloads.active.isEmpty() })
+        } finally {
+            ui.runOnIdle { model.dismiss(); model.downloads.clear(false) }
+            resolver.delete(uri, null, null)
+        }
+    }
+
     private class HeldBody : InputStream() {
         val release = CountDownLatch(1)
         var first = true
