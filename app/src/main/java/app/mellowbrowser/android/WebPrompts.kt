@@ -38,6 +38,9 @@ internal class WebPrompts : PromptDelegate, PromptInstanceDelegate {
         result = null
     }
 
+    override fun onWebAuthnRelatedOriginPrompt(session: GeckoSession, prompt: WebAuthnRelatedOriginPrompt) =
+        offer(session, prompt)
+
     override fun onAlertPrompt(session: GeckoSession, prompt: AlertPrompt) = offer(session, prompt)
     override fun onButtonPrompt(session: GeckoSession, prompt: ButtonPrompt) = offer(session, prompt)
     override fun onTextPrompt(session: GeckoSession, prompt: TextPrompt) = offer(session, prompt)

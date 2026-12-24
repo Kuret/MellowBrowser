@@ -6,6 +6,9 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.*
 import androidx.activity.compose.*
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import org.mozilla.geckoview.GeckoRuntime
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +28,12 @@ import org.mozilla.geckoview.GeckoSession
 
 class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
+    private val credentials = registerForActivityResult(StartIntentSenderForResult()) { result ->
+        model.passkeys.finish(result.resultCode, result.data)
+    }
+    private val geckoActivity = GeckoRuntime.ActivityDelegate { pending ->
+        model.passkeys.start { credentials.launch(IntentSenderRequest.Builder(pending).build()) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,8 +68,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); model.foreground(true) }
-    override fun onStop() { model.foreground(false); super.onStop() }
+    override fun onStart() {
+        super.onStart()
+        (application as MellowBrowser).runtime.activityDelegate = geckoActivity
+        model.foreground(true)
+    }
+
+    override fun onStop() {
+        val runtime = (application as MellowBrowser).runtime
+        if (runtime.activityDelegate === geckoActivity) runtime.activityDelegate = null
+        model.foreground(false)
+        super.onStop()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

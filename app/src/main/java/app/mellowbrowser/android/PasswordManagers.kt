@@ -34,6 +34,18 @@ internal fun PasswordManagers(model: BrowserModel, close: () -> Unit) {
             }
         }
         Line()
+        Section("Passkeys")
+        Note("Android handles passkey requests from websites. Your provider must support Mellow Browser.", Muted)
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            Option("Passkey settings", Glyph.Settings) {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_CREDENTIAL_PROVIDER, "package:${context.packageName}".toUri()))
+                } catch (_: Exception) {
+                    model.notice("Passkey settings unavailable")
+                }
+            }
+        }
+        Line()
         Section("1Password")
         Note("Select 1Password in Android settings. Check the website in each suggestion before filling. If only Mellow Browser appears, open 1Password and look up the website.")
         Option("1Password Autofill guide", Glyph.Out) { model.open("https://support.1password.com/android-autofill/") }

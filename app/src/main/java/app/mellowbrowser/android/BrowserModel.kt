@@ -100,6 +100,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val catalog = ExtensionCatalog(viewModelScope)
     val addonUpdates = AddonUpdates(application, addons, viewModelScope)
     val library = (application as MellowBrowser).library
+    val passkeys = PasskeyRequest(::credentialDocument)
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { regular }, ::saveSynced)
     var undo by mutableStateOf<Undo?>(null)
     var preserved by mutableStateOf<Profile?>(null)
@@ -447,6 +448,12 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun notice(message: String) = Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show()
 
+    private fun credentialDocument(): Any? {
+        if (!ready || recovering || glances.current != null || addons.popup != null || panel != null ||
+            finder != null || (drawer && !docked)) return null
+        return sync.signingIn ?: pool.active?.takeIf { it.session.isOpen && it.secure && !it.failed }?.document
+    }
+
     fun foreground(value: Boolean) {
         foreground = value
         pool.foreground(value)
@@ -667,6 +674,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     override fun onCleared() {
+        passkeys.finish(android.app.Activity.RESULT_CANCELED, null)
         links.cancel()
         sync.close()
         addons.close()

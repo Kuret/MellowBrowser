@@ -38,6 +38,24 @@ internal fun PromptSheet(model: BrowserModel, prompt: BasePrompt) {
     fun answer(block: () -> PromptResponse) = prompts.respond(prompt, block)
     Sheet(origin, prompts::dismiss, scroll = prompt !is ChoicePrompt) {
         when (prompt) {
+            is WebAuthnRelatedOriginPrompt -> {
+                val tab = model.pool.active
+                val matched = if (tab?.secure == true) relatedWebOrigin(tab.page.url, prompt.origin, prompt.rpId) else null
+                if (matched == null) {
+                    LaunchedEffect(prompt) { answer { prompt.confirm(AllowOrDeny.DENY) } }
+                } else {
+                    val (site, party) = matched
+                    Note(if (prompt.isCreate) "Allow $site to create a passkey for $party?"
+                        else "Allow $site to use a passkey for $party?")
+                    Primary("Continue") {
+                        val current = model.pool.active
+                        val allowed = current === tab && current?.secure == true &&
+                            relatedWebOrigin(current.page.url, prompt.origin, prompt.rpId) == matched
+                        answer { prompt.confirm(if (allowed) AllowOrDeny.ALLOW else AllowOrDeny.DENY) }
+                    }
+                    Option("Cancel") { answer { prompt.confirm(AllowOrDeny.DENY) } }
+                }
+            }
             is AlertPrompt -> {
                 Note(prompt.message.orEmpty().take(5000))
                 Primary("OK", onClick = prompts::dismiss)
