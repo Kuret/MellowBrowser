@@ -1,6 +1,5 @@
 package app.mellowbrowser.android
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.*
@@ -234,7 +233,7 @@ private fun FinderActions(narrow: Boolean, url: String?, scan: (() -> Unit)?, pa
             else paste(value)
         }
         if (url != null) Quick("Copy URL", Glyph.Copy) {
-            clipboard()?.setPrimaryClip(ClipData.newPlainText("URL", url))
+            clipboard()?.setPrimaryClip(linkClip(url))
         }
         if (scan != null) Quick("Scan QR", Glyph.Grid, scan)
     }

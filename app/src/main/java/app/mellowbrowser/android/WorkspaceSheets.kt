@@ -217,11 +217,18 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
     }
 }
 
+/** A URL can contain a sign-in code even outside a private tab. */
+internal fun linkClip(url: String) = ClipData.newPlainText("Link", url).apply {
+    description.extras = android.os.PersistableBundle().apply {
+        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+    }
+}
+
 @Composable
 internal fun LinkActions(url: String, close: () -> Unit) {
     val context = LocalContext.current
     Option("Copy link", Glyph.Copy) {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Link", url))
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(linkClip(url))
         close()
     }
     Option("Share", Glyph.Share) {

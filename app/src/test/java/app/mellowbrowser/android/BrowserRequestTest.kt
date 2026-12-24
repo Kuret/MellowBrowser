@@ -11,6 +11,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BrowserRequestTest {
+    @Test fun linkCopyMarksTheClipboardPreviewAsSensitive() {
+        val url = "https://example.org/callback?token=sample"
+        val data = linkClip(url)
+        assertTrue(data.description.extras!!.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+        assertEquals(url, data.getItemAt(0).text)
+        assertEquals(1, data.itemCount)
+    }
+
     @Test fun viewOpensOnlyCompleteWebAddresses() {
         fun view(url: String) = BrowserRequest.parse(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         val site = "https://example.org/doc?q=letters"
