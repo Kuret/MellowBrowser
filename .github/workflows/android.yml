@@ -119,6 +119,32 @@ jobs:
             --ks "$key" --ks-key-alias mellowbrowser --ks-type PKCS12 \
             --ks-pass env:PASSWORD --key-pass env:PASSWORD --v4-signing-enabled false \
             --out "$APK" unsigned/app-release-unsigned.apk
+          cat > "$RUNNER_TEMP/SignUpdate.java" <<'JAVA'
+          import java.nio.file.*;
+          import java.security.*;
+          import java.util.HexFormat;
+          class SignUpdate {
+            public static void main(String[] args) throws Exception {
+              var password = System.getenv("PASSWORD").toCharArray();
+              var store = KeyStore.getInstance(Path.of(args[0]).toFile(), password);
+              var digest = MessageDigest.getInstance("SHA-256");
+              try (var in = Files.newInputStream(Path.of(args[1]))) {
+                new DigestInputStream(in, digest).transferTo(java.io.OutputStream.nullOutputStream());
+              }
+              var checksum = HexFormat.of().formatHex(digest.digest()) + "  " + args[1] + "\n";
+              var message = ("Mellow Browser Android update v1\n" + checksum).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+              var signer = Signature.getInstance("SHA256withRSA");
+              signer.initSign((PrivateKey) store.getKey("mellowbrowser", password));
+              signer.update(message);
+              var proof = signer.sign();
+              signer.initVerify(store.getCertificate("mellowbrowser"));
+              signer.update(message);
+              if (!signer.verify(proof)) throw new SignatureException();
+              Files.write(Path.of(args[1] + ".sig"), proof);
+            }
+          }
+          JAVA
+          java "$RUNNER_TEMP/SignUpdate.java" "$key" "$APK"
 
       - name: Verify signing identity and alignment
         shell: bash
@@ -148,4 +174,4 @@ jobs:
           [Zen Sync setup]($source/README.md#zen-sync) · [Changes in this version]($source/CHANGELOG.md)
           EOF
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Mellow Browser $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "$APK" "$APK.sha256"
+            --title "Mellow Browser $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "$APK" "$APK.sha256" "$APK.sig"
