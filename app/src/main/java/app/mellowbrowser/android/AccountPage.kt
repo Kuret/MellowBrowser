@@ -17,6 +17,8 @@ internal class AccountPage(
     val session = GeckoSession(GeckoSessionSettings.Builder().contextId(context).build())
     private var active = true
     private var submitted = false
+    var webChannelReady = false
+        private set
 
     fun start() {
         require(isAccountOrigin(url) && expectedState.isNotBlank())
@@ -47,9 +49,12 @@ internal class AccountPage(
             sender.webExtension.id != EXTENSION || !sender.isTopLevel || !isAccountOrigin(sender.url) ||
             message !is JSONObject) return null
         return when (message.optString("command")) {
-            "fxaccounts:fxa_status" -> GeckoResult.fromValue(JSONObject()
-                .put("signedInUser", JSONObject.NULL)
-                .put("capabilities", JSONObject().put("engines", JSONArray()).put("can_link_account_uid", true)))
+            "fxaccounts:fxa_status" -> {
+                webChannelReady = true
+                GeckoResult.fromValue(JSONObject()
+                    .put("signedInUser", JSONObject.NULL)
+                    .put("capabilities", JSONObject().put("engines", JSONArray()).put("can_link_account_uid", true)))
+            }
             "fxaccounts:can_link_account" -> GeckoResult.fromValue(JSONObject().put("ok", true))
             "fxaccounts:oauth_login" -> {
                 val state = message.optString("state")

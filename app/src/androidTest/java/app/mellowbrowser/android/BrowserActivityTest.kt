@@ -58,6 +58,26 @@ class BrowserActivityTest {
         }
     }
 
+    @Test fun mozillasSignInPageNegotiatesTheWebChannel() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        ui.onNodeWithContentDescription("Menu").performClick()
+        ui.onNodeWithText("Zen Sync").performClick()
+        ui.onNodeWithText("Sign in with Mozilla").performScrollTo().performClick()
+        try {
+            ui.waitUntil(35_000) {
+                model.sync.signingIn?.webChannelReady == true || model.sync.problem != null
+            }
+            ui.runOnIdle {
+                assertTrue(model.sync.signingIn!!.webChannelReady)
+                assertFalse(model.sync.connected)
+            }
+        } finally {
+            ui.runOnIdle { model.sync.cancelLogin() }
+        }
+    }
+
     @Test fun menuAllowsReachingSyncAndAddonsWithoutSignIn() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }
