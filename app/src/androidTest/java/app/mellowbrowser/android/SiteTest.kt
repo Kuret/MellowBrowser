@@ -46,6 +46,47 @@ class SiteTest {
         }
     }
 
+    @Test fun aDelayedAndroidResultCannotGrantAccessToANewDocumentAtTheSameOrigin() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val permissions = model.pool.permissions
+        TestSite { """<title>Request</title><script>
+            window.onload = () => navigator.geolocation.getCurrentPosition(
+                () => document.title = "unexpected", () => document.title = "declined");
+            </script>""" }.use { site ->
+            try {
+                ui.runOnIdle { model.open(site.origin + "/one") }
+                ui.waitUntil(15_000) { permissions.request != null }
+                val tab = model.pool.active!!
+                val first = permissions.request!!
+                ui.runOnIdle {
+                    assertFalse(Access.LOCATION.available(ui.activity))
+                    permissions.answer(first, true) { /* defer Android's reply until after navigation */ }
+                    assertSame(first, permissions.waitingForAndroid)
+                    tab.session.loadUri(site.origin + "/two")
+                }
+                ui.waitUntil(10_000) { tab.document !== first.document && tab.page.title == "declined" && tab.progress == 100 }
+                ui.runOnIdle {
+                    assertNull(permissions.waitingForAndroid)
+                    assertNull(permissions.request)
+                    permissions.androidResult(mapOf(android.Manifest.permission.ACCESS_COARSE_LOCATION to true))
+                    assertTrue(tab.grants.isEmpty())
+                    tab.session.reload()
+                }
+                ui.waitUntil(10_000) { permissions.request != null }
+                ui.runOnIdle {
+                    assertNotSame(first.document, permissions.request!!.document)
+                    permissions.answer(permissions.request!!, true) { throw IllegalStateException("No permission UI") }
+                    assertNull(permissions.waitingForAndroid)
+                    assertTrue(tab.grants.isEmpty())
+                }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); permissions.androidResult(emptyMap()); model.forget() }
+            }
+        }
+    }
+
     @Test fun siteChoicesOverrideTheDefaultAndCanBeForgottenWithoutClearingCookies() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

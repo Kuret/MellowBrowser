@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import org.mozilla.geckoview.GeckoRuntime
 import androidx.compose.foundation.*
@@ -30,6 +31,9 @@ import org.mozilla.geckoview.GeckoSession
 class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
     internal val picker = DocumentPicker(this)
+    internal val siteAccess = registerForActivityResult(RequestMultiplePermissions()) { result ->
+        model.pool.permissions.androidResult(result)
+    }
     private val unlock = UnlockPrompt(this) { model.locks }
     private val credentials = registerForActivityResult(StartIntentSenderForResult()) { result ->
         model.passkeys.finish(result.resultCode, result.data)

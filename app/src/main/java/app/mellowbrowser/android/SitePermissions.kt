@@ -6,8 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.*
 import app.mellowbrowser.core.Address
 import org.mozilla.geckoview.*
@@ -42,7 +41,9 @@ internal class SiteRequest(
     val androidOnly: Boolean,
     val content: Grant? = null,
     val finish: (Boolean?) -> Unit,
-)
+) {
+    val document = tab.document
+}
 
 /** Only the visible document can make a request. A replaced prompt can never grant access. */
 internal class SitePermissions(
@@ -57,36 +58,41 @@ internal class SitePermissions(
     var waitingForAndroid by mutableStateOf<SiteRequest?>(null)
         private set
 
+    private var discardedPrompt = false
+
     private fun current(session: GeckoSession): LiveTab? =
-        active()?.takeIf { it.session === session && session.isOpen && !it.failed }
+        active()?.takeIf { it.session === session && session.isOpen && it.onScreen && !it.failed }
 
     private fun submit(entry: SiteRequest) {
-        if (request != null || waitingForAndroid != null || current(entry.tab.session) !== entry.tab ||
-            Address.origin(entry.tab.page.url) != entry.origin) entry.finish(null)
+        if (request != null || waitingForAndroid != null || discardedPrompt || !valid(entry)) entry.finish(null)
         else request = entry
     }
 
     fun answer(entry: SiteRequest, allow: Boolean, launch: (Array<String>) -> Unit = {}) {
         if (request !== entry) return
         request = null
-        if (!allow || !valid(entry)) {
-            entry.finish(if (!allow) false else null)
-            return
-        }
+        if (!valid(entry)) return entry.finish(null)
+        if (!allow) return entry.finish(false)
         val missing = entry.needs.filterNot { it.available(context) }.flatMap { it.permissions }.distinct()
         if (missing.isEmpty()) return complete(entry)
         waitingForAndroid = entry
-        runCatching { launch(missing.toTypedArray()) }.onFailure { cancel(entry.tab) }
+        try {
+            launch(missing.toTypedArray())
+        } catch (_: RuntimeException) {
+            waitingForAndroid = null
+            entry.finish(null)
+        }
     }
 
-    fun androidResult() {
+    fun androidResult(grants: Map<String, Boolean>) {
+        discardedPrompt = false
         val entry = waitingForAndroid ?: return
         waitingForAndroid = null
-        complete(entry)
+        if (grants.values.none { it }) entry.finish(null) else complete(entry)
     }
 
     private fun valid(entry: SiteRequest) = current(entry.tab.session) === entry.tab &&
-        Address.origin(entry.tab.page.url) == entry.origin
+        entry.tab.document === entry.document && Address.origin(entry.tab.page.url) == entry.origin
 
     private fun complete(entry: SiteRequest) {
         val ok = valid(entry) && entry.needs.all { it.available(context) }
@@ -100,6 +106,8 @@ internal class SitePermissions(
             it.finish(null)
         }
         waitingForAndroid?.takeIf { it.tab === tab }?.let {
+            // Wait for this activity result before admitting a prompt from a new document.
+            discardedPrompt = true
             waitingForAndroid = null
             it.finish(null)
         }
@@ -205,10 +213,8 @@ internal class SitePermissions(
 @androidx.annotation.OptIn(ExperimentalGeckoViewApi::class)
 @Composable
 internal fun SitePermissionDialog(permissions: SitePermissions) {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        permissions.androidResult()
-    }
     val request = permissions.request ?: return
+    val launcher = (LocalActivity.current as? MainActivity)?.siteAccess ?: return
     val deny = { permissions.answer(request, false) }
     val devices = request.needs.joinToString(" and ") { it.label }
     Sheet(if (request.androidOnly) "Android permission" else "Site permission", deny) {
