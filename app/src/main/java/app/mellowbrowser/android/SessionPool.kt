@@ -17,6 +17,7 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var page by mutableStateOf(initial)
     var progress by mutableIntStateOf(100)
     var secure by mutableStateOf(false)
+    var previous by mutableStateOf<List<Visit>>(emptyList())
     var back by mutableStateOf(false)
     var forward by mutableStateOf(false)
     var desktop by mutableStateOf(false)
@@ -376,6 +377,7 @@ internal class SessionPool(
         applySite(tab, page.url)
         val delegate = Delegates(tab)
         session.navigationDelegate = delegate
+        session.historyDelegate = delegate
         session.progressDelegate = delegate
         session.contentDelegate = delegate
         session.contentBlockingDelegate = delegate
@@ -437,7 +439,7 @@ internal class SessionPool(
     }
 
     private inner class Delegates(private val tab: LiveTab) : GeckoSession.NavigationDelegate,
-        GeckoSession.ProgressDelegate, GeckoSession.ContentDelegate, ContentBlocking.Delegate, MediaSession.Delegate {
+        GeckoSession.ProgressDelegate, GeckoSession.HistoryDelegate, GeckoSession.ContentDelegate, ContentBlocking.Delegate, MediaSession.Delegate {
 
         private val live get() = sessions[tab.id] === tab || preview === tab
         private val visible get() = live && preview == null && active === tab
@@ -536,6 +538,10 @@ internal class SessionPool(
 
         override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { tab.back = canGoBack }
         override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { tab.forward = canGoForward }
+
+        override fun onHistoryStateChange(session: GeckoSession, historyList: GeckoSession.HistoryDelegate.HistoryList) {
+            if (owns(tab)) tab.previous = historyList.previous()
+        }
 
         override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) {
             if (owns(tab) && tab.durable) journal.capture(tab, sessionState)

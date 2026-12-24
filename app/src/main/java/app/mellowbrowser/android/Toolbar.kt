@@ -55,7 +55,8 @@ internal fun MobileBar(model: BrowserModel, toggle: () -> Unit, rail: Boolean = 
                     BarAction.NEW -> ActionIcon(Glyph.Plus, item.label) { model.showFinder() }
                     BarAction.SIDEBAR -> if (!rail) ActionIcon(if (prefs.rightSide) Glyph.RailRight else Glyph.RailLeft,
                         item.label, onClick = toggle)
-                    BarAction.BACK -> ActionIcon(Glyph.Back, item.label, enabled = tab?.back == true) { tab?.session?.goBack() }
+                    BarAction.BACK -> ActionIcon(Glyph.Back, item.label, enabled = tab?.back == true,
+                        hold = { if (tab != null) model.panel = Panel.TabHistory(tab) }) { tab?.session?.goBack() }
                     BarAction.FORWARD -> ActionIcon(Glyph.Forward, item.label, enabled = tab?.forward == true) {
                         tab?.session?.goForward()
                     }

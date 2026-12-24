@@ -71,7 +71,9 @@ internal fun PrivateMenu(model: BrowserModel, close: () -> Unit) {
         if (tab != null) {
             Line()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ActionIcon(Glyph.Back, "Back", enabled = tab.back) { tab.session.goBack(); close() }
+                ActionIcon(Glyph.Back, "Back", enabled = tab.back, hold = { model.panel = Panel.TabHistory(tab) }) {
+                    tab.session.goBack(); close()
+                }
                 ActionIcon(Glyph.Forward, "Forward", enabled = tab.forward) { tab.session.goForward(); close() }
                 ActionIcon(if (tab.progress < 100) Glyph.Close else Glyph.Reload, if (tab.progress < 100) "Stop" else "Reload") {
                     tab.refresh(model.pool)

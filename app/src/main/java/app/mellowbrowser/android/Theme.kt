@@ -103,9 +103,13 @@ internal fun ActionIcon(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: Color = Soft,
+    hold: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Box(modifier.size(44.dp).clip(SmallCorner).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    val gesture = if (hold == null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        else Modifier.combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = "Tab history",
+            onLongClick = hold, onClick = onClick)
+    Box(modifier.size(44.dp).clip(SmallCorner).then(gesture),
         contentAlignment = Alignment.Center) {
         Symbol(icon, if (enabled) color else color.copy(alpha = .32f), label = label)
     }

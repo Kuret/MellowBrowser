@@ -13,6 +13,32 @@ import org.junit.runner.RunWith
 class NavigationTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @Test fun holdBackNavigatesDirectlyToTheChosenEntry() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>${it.drop(1)}</title>" }.use { site ->
+            try {
+                val tab = ui.runOnIdle { model.open(site.origin + "/Oldest"); model.pool.active!! }
+                for (title in listOf("Oldest", "Middle", "Latest")) {
+                    if (title != "Oldest") ui.runOnIdle { tab.session.loadUri(site.origin + "/" + title) }
+                    ui.waitUntil(15_000) { tab.page.title == title && tab.progress == 100 }
+                }
+                ui.waitUntil(5_000) { tab.previous.size == 2 }
+                ui.onNodeWithContentDescription("Back").performTouchInput { longClick() }
+                ui.onNodeWithText("Tab history").assertIsDisplayed()
+                ui.onNodeWithText("Oldest").performClick()
+                ui.waitUntil(10_000) { tab.page.title == "Oldest" && !tab.back && tab.forward }
+                ui.runOnIdle {
+                    assertSame(tab, model.pool.active)
+                    assertNull(model.panel)
+                }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
     @Test fun unloadedPageRestoresHistoryFromAnEncryptedSession() {
         val model = ui.activity.model
         val app = ui.activity.application as MellowBrowser

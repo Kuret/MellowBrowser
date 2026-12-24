@@ -39,6 +39,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
                 hasTab = tab != null, loading = (tab?.progress ?: 100) < 100,
                 menu = { model.panel = Panel.Menu }, toggle = toggle, goBack = { tab?.session?.goBack() },
                 goForward = { tab?.session?.goForward() }, reload = { tab?.refresh(model.pool) },
+                history = { if (tab != null) model.panel = Panel.TabHistory(tab) },
             )
             AddressField(
                 page = tab?.page?.url, secure = tab?.secure == true, temporary = tab?.temporary != null,
@@ -62,13 +63,14 @@ internal fun LiveTab.refresh(pool: SessionPool) {
 internal fun RailToolbar(
     right: Boolean, back: Boolean, forward: Boolean, hasTab: Boolean, loading: Boolean,
     menu: () -> Unit, toggle: () -> Unit, goBack: () -> Unit, goForward: () -> Unit, reload: () -> Unit,
+    history: (() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         ActionIcon(Glyph.More, "Menu", modifier = Modifier.weight(1f, fill = false), onClick = menu)
         ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft, "Hide sidebar",
             modifier = Modifier.weight(1f, fill = false), onClick = toggle)
         Spacer(Modifier.weight(.5f))
-        ActionIcon(Glyph.Back, "Back", enabled = back, modifier = Modifier.weight(1f, fill = false), onClick = goBack)
+        ActionIcon(Glyph.Back, "Back", enabled = back, modifier = Modifier.weight(1f, fill = false), hold = history, onClick = goBack)
         ActionIcon(Glyph.Forward, "Forward", enabled = forward, modifier = Modifier.weight(1f, fill = false), onClick = goForward)
         ActionIcon(if (loading) Glyph.Close else Glyph.Reload, if (loading) "Stop" else "Reload",
             enabled = hasTab, modifier = Modifier.weight(1f, fill = false), onClick = reload)

@@ -41,6 +41,7 @@ internal sealed interface Panel {
     data class AddonDetails(val item: Addon, val catalog: Boolean) : Panel
     data object Devices : Panel
     data object Bookmarks : Panel
+    data class TabHistory(val tab: LiveTab) : Panel
     data object History : Panel
     data object Closed : Panel
     data class Reopen(val entry: ClosedTab) : Panel

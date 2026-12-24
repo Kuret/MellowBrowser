@@ -39,6 +39,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         is Panel.AddonDetails -> AddonDetails(model, panel)
         Panel.Devices -> DevicesSheet(model, close)
         Panel.Bookmarks, Panel.History -> LibrarySheet(model, panel == Panel.Bookmarks, close)
+        is Panel.TabHistory -> TabHistory(model, panel.tab, close)
         Panel.Closed -> ClosedTabsSheet(model, close)
         is Panel.Reopen -> Sheet("Reopen in space", close) {
             Note("The original space or folder is gone. Choose where to reopen this tab.")
@@ -78,7 +79,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             val page = tab.page
             val saved = model.combinedLibrary.bookmarks.any { it.url == page.url }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ActionIcon(Glyph.Back, "Back", enabled = tab.back) { tab.session.goBack(); close() }
+                ActionIcon(Glyph.Back, "Back", enabled = tab.back, hold = { model.panel = Panel.TabHistory(tab) }) {
+                    tab.session.goBack(); close()
+                }
                 ActionIcon(Glyph.Forward, "Forward", enabled = tab.forward) { tab.session.goForward(); close() }
                 ActionIcon(if (tab.progress < 100) Glyph.Close else Glyph.Reload, if (tab.progress < 100) "Stop" else "Reload") {
                     tab.refresh(model.pool)
