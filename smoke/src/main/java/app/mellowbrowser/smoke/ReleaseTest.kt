@@ -24,6 +24,15 @@ class ReleaseTest {
     private fun find(selector: BySelector): UiObject2 =
         checkNotNull(phone.wait(Until.findObject(selector), 20_000)) { "Missing $selector" }
 
+    private fun tapInSheet(label: String) {
+        val item = By.text(label)
+        // A newly opened sheet may still have the previous window's accessibility tree.
+        phone.waitForIdle()
+        if (android.os.Build.VERSION.SDK_INT >= 34) runner.uiAutomation.clearCache()
+        if (!phone.wait(Until.hasObject(item), 2_000)) find(By.scrollable(true)).scroll(Direction.DOWN, .8f)
+        find(item).click()
+    }
+
     @Test fun launchAndOpenFinder() {
         val started = android.os.SystemClock.elapsedRealtime()
         start()
@@ -47,11 +56,10 @@ class ReleaseTest {
         find(By.text("Pin to space")).click()
         find(By.desc("Show sidebar")).click()
         find(By.text("Example Domain")).click()
+        find(By.desc("Show sidebar"))
         find(By.desc("Menu")).click()
-        find(By.text("Zen Sync")).click()
-        val login = By.text("Sign in with Mozilla")
-        if (!phone.wait(Until.hasObject(login), 2000)) find(By.scrollable(true)).scroll(Direction.DOWN, 1f)
-        find(login).click()
+        tapInSheet("Zen Sync")
+        tapInSheet("Sign in with Mozilla")
         find(By.text("accounts.firefox.com"))
         find(By.desc("Close")).click()
     }
