@@ -18,6 +18,7 @@ internal sealed interface Panel {
     data object Menu : Panel
     data object Sync : Panel
     data object SyncPreview : Panel
+    data object Diagnostics : Panel
     data object Updates : Panel
     data object Settings : Panel
     data object Passwords : Panel
@@ -59,6 +60,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
+    val metrics = (application as MellowBrowser).metrics
+    var switchStarted = 0L
     val updates = (application as MellowBrowser).updates
     val links = AppLinks(application, { profile.site(it).linkApp }, { url, target ->
         Address.domain(url)?.let { setSite(it, profile.site(url).copy(linkApp = target)) }
@@ -407,6 +410,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             item.kind == "space" -> change(sidebar.switch(id))
             item.isTab && Address.web(item.url) != null -> {
                 dismiss()
+                if (id != pool.active?.id) switchStarted = android.os.SystemClock.elapsedRealtime()
                 change(sidebar.select(id))
             }
             else -> notice("This tab needs desktop Zen")

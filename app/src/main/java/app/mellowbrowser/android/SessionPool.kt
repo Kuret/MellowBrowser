@@ -10,6 +10,7 @@ import org.mozilla.geckoview.*
 
 internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page,
     val persist: Boolean = true) {
+    var loadStarted = 0L
     var document = Any()
     var page by mutableStateOf(initial)
     var progress by mutableIntStateOf(100)
@@ -355,6 +356,7 @@ internal class SessionPool(
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
+            tab.loadStarted = android.os.SystemClock.elapsedRealtime()
             tab.editedForm = false
             tab.document = Any()
             permissions.leave(tab)
@@ -374,6 +376,10 @@ internal class SessionPool(
             if (!live || title.isNullOrBlank()) return
             tab.page = tab.page.copy(title = title.take(1024))
             events.pageChanged(tab.id, tab.page, false)
+        }
+
+        override fun onFirstContentfulPaint(session: GeckoSession) {
+            if (visible && tab.persist) application.metrics.painted(tab.loadStarted)
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {

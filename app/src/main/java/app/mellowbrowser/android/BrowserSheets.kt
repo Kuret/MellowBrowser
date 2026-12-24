@@ -15,6 +15,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     when (panel) {
         Panel.Menu -> BrowserMenu(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
+        Panel.Diagnostics -> Diagnostics(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Sync -> SyncSheet(model, close)
@@ -34,7 +35,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
             }
         }
         Panel.About -> Sheet("Mellow Browser", close) {
-            Note("Version ${BuildConfig.VERSION_NAME} · GeckoView 162.0.2")
+            Note("Version ${BuildConfig.VERSION_NAME} · GeckoView $ENGINE_VERSION")
             Note("An independent browser for Android. Mellow Browser is unaffiliated with Mozilla and Zen.", Muted)
             Option("Privacy policy", Glyph.Shield) { model.open(PRIVACY) }
             Option("Source code", Glyph.Out) { model.open(REPOSITORY) }
@@ -135,6 +136,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("Diagnostics", Glyph.Info) { model.panel = Panel.Diagnostics }
         Option("Recovery mode", Glyph.Shield, "Start with a blank tab and extensions disabled.") {
             model.panel = Panel.Confirm("Pause sync and start recovery mode? Your current session will be saved.", "Start") {
                 model.enterRecovery()

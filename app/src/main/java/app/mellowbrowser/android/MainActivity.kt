@@ -97,6 +97,15 @@ private fun BrowserWindow(model: BrowserModel) {
     val popup = model.addons.popup
     val finder = model.finder
     val full = tab?.fullscreen == true
+    LaunchedEffect(model.ready, tab) {
+        if (model.ready) {
+            val started = model.switchStarted
+            withFrameNanos { }
+            model.metrics.ready()
+            if (tab?.persist == true && started > 0) model.metrics.switched(started)
+            model.switchStarted = 0
+        }
+    }
     BackHandler(enabled = login != null || popup != null || finder != null || model.pageSearch != null || model.drawer || full || tab?.back == true) {
         when {
             login != null -> model.sync.cancelLogin()
