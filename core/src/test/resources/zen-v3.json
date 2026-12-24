@@ -1,0 +1,256 @@
+[
+  {
+    "id": "builtin-2",
+    "kind": "container",
+    "data": {
+      "guid": "builtin-2",
+      "name": "Studio",
+      "icon": "briefcase",
+      "color": "orange"
+    }
+  },
+  {
+    "id": "{00000000-0000-4000-8000-000000000001}",
+    "kind": "space",
+    "data": {
+      "uuid": "{00000000-0000-4000-8000-000000000001}",
+      "name": "Home",
+      "icon": "🏠",
+      "theme": {
+        "gradient": true,
+        "colors": [
+          "#B6A8F0",
+          "#F6D3BE"
+        ]
+      },
+      "containerGuid": null,
+      "children": [
+        "welcome",
+        "guides",
+        "routes",
+        "today"
+      ]
+    }
+  },
+  {
+    "id": "{00000000-0000-4000-8000-000000000002}",
+    "kind": "space",
+    "data": {
+      "uuid": "{00000000-0000-4000-8000-000000000002}",
+      "name": "Studio",
+      "icon": "📷",
+      "theme": null,
+      "containerGuid": "builtin-2",
+      "children": [
+        "music"
+      ]
+    }
+  },
+  {
+    "id": "guides",
+    "kind": "folder",
+    "data": {
+      "folderId": "guides",
+      "name": "Guides",
+      "icon": null,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "parentFolderId": null,
+      "live": null,
+      "children": [
+        "cities"
+      ]
+    }
+  },
+  {
+    "id": "cities",
+    "kind": "folder",
+    "data": {
+      "folderId": "cities",
+      "name": "Cities",
+      "icon": null,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "parentFolderId": "guides",
+      "live": null,
+      "children": [
+        "map"
+      ]
+    }
+  },
+  {
+    "id": "home-mail",
+    "kind": "tab",
+    "data": {
+      "tabId": "home-mail",
+      "url": "https://home-mail.example/",
+      "title": "home-mail",
+      "icon": "",
+      "containerGuid": null,
+      "essential": true,
+      "pinned": true,
+      "workspaceUuid": null,
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "office-calendar",
+    "kind": "tab",
+    "data": {
+      "tabId": "office-calendar",
+      "url": "https://office-calendar.example/",
+      "title": "office-calendar",
+      "icon": "",
+      "containerGuid": "builtin-2",
+      "essential": true,
+      "pinned": true,
+      "workspaceUuid": null,
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "welcome",
+    "kind": "tab",
+    "data": {
+      "tabId": "welcome",
+      "url": "https://welcome.example/",
+      "title": "welcome",
+      "icon": "",
+      "containerGuid": null,
+      "essential": false,
+      "pinned": true,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "map",
+    "kind": "tab",
+    "data": {
+      "tabId": "map",
+      "url": "https://map.example/",
+      "title": "map",
+      "icon": "",
+      "containerGuid": null,
+      "essential": false,
+      "pinned": true,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "folderId": "cities",
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "train",
+    "kind": "tab",
+    "data": {
+      "tabId": "train",
+      "url": "https://train.example/",
+      "title": "train",
+      "icon": "",
+      "containerGuid": null,
+      "essential": false,
+      "pinned": true,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "bus",
+    "kind": "tab",
+    "data": {
+      "tabId": "bus",
+      "url": "https://bus.example/",
+      "title": "bus",
+      "icon": "",
+      "containerGuid": null,
+      "essential": false,
+      "pinned": true,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "today",
+    "kind": "tab",
+    "data": {
+      "tabId": "today",
+      "url": "https://today.example/",
+      "title": "today",
+      "icon": "",
+      "containerGuid": null,
+      "essential": false,
+      "pinned": false,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "music",
+    "kind": "tab",
+    "data": {
+      "tabId": "music",
+      "url": "https://music.example/",
+      "title": "music",
+      "icon": "",
+      "containerGuid": "builtin-2",
+      "essential": false,
+      "pinned": true,
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000002}",
+      "folderId": null,
+      "staticLabel": null,
+      "hasStaticIcon": false,
+      "defaultContainer": false
+    }
+  },
+  {
+    "id": "routes",
+    "kind": "split",
+    "data": {
+      "splitId": "routes",
+      "gridType": "grid",
+      "pinned": true,
+      "tabs": [
+        "train",
+        "bus"
+      ],
+      "workspaceUuid": "{00000000-0000-4000-8000-000000000001}",
+      "folderId": null
+    }
+  },
+  {
+    "id": "layout",
+    "kind": "layout",
+    "data": {
+      "spaces": [
+        "{00000000-0000-4000-8000-000000000001}",
+        "{00000000-0000-4000-8000-000000000002}"
+      ],
+      "essentials": {
+        "default": [
+          "home-mail"
+        ],
+        "builtin-2": [
+          "office-calendar"
+        ]
+      }
+    }
+  }
+]
