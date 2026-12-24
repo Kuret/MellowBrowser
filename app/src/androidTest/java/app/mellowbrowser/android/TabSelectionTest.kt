@@ -33,7 +33,7 @@ class TabSelectionTest {
                 ui.onNode(hasSetTextAction()).performTextReplacement("Projects")
                 ui.onNodeWithText("Move into new folder").performScrollTo().performClick()
                 ui.runOnIdle { assertTrue(model.sidebar.pins().isEmpty()) }
-                ui.onNodeWithText("Move 2 tabs").performScrollTo().performClick()
+                ui.onNode(hasText("Move 2 tabs") and hasClickAction()).performScrollTo().performClick()
                 ui.runOnIdle {
                     assertEquals(ids, model.sidebar.pins().drop(1).map { it.item.id })
                     model.panel = Panel.Bulk()
@@ -42,7 +42,7 @@ class TabSelectionTest {
                 ui.onNodeWithText("Close tabs").performClick()
                 ui.onNodeWithText("This removes 2 pins.").assertExists()
                 ui.runOnIdle { assertEquals(2, model.sidebar.batchCandidates().size) }
-                ui.onNodeWithText("Close 2 tabs").performScrollTo().performClick()
+                ui.onNode(hasText("Close 2 tabs") and hasClickAction()).performScrollTo().performClick()
                 ui.runOnIdle {
                     assertTrue(model.sidebar.batchCandidates().isEmpty())
                     model.undo!!.action()
