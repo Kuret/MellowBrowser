@@ -22,7 +22,7 @@ internal sealed interface Panel {
     data object Bookmarks : Panel
     data object History : Panel
     data object About : Panel
-    data class PickSpace(val url: String) : Panel
+    class PickSpace(val url: String) : Panel
     data class Actions(val id: String) : Panel
     data class Link(val url: String) : Panel
     data class Space(val id: String? = null) : Panel

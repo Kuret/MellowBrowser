@@ -29,7 +29,10 @@ class BrowserModelTest {
                     return model.panel as Panel.PickSpace
                 }
                 val older = receive("old")
+                val sameAddress = receive("latest")
                 val latest = receive("latest")
+                assertNotEquals(sameAddress, latest)
+                model.pickSpace(sameAddress, owner)
                 model.pickSpace(older, owner)
                 assertSame(latest, model.panel)
                 model.pickSpace(latest, owner)

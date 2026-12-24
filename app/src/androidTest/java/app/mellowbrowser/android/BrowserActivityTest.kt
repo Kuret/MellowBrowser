@@ -1,5 +1,7 @@
 package app.mellowbrowser.android
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,6 +77,29 @@ class BrowserActivityTest {
             }
         } finally {
             ui.runOnIdle { model.sync.cancelLogin() }
+        }
+    }
+
+    @Test fun selectingASpaceDismissesRepeatedIdenticalLinkRequests() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        try {
+            ui.runOnIdle { model.change(original.createSpace("Open here", "📂")) }
+            repeat(2) {
+                ui.runOnIdle {
+                    model.receive(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.invalid/repeated")))
+                }
+                ui.onNodeWithText("Open in space").assertIsDisplayed()
+            }
+            ui.onNodeWithText("Open here").performClick()
+            ui.onNodeWithText("Open in space").assertDoesNotExist()
+            ui.runOnIdle {
+                assertNull(model.panel)
+                assertEquals(1, model.sidebar.normal.size)
+            }
+        } finally {
+            ui.runOnIdle { model.dismiss(); model.change(original) }
         }
     }
 
