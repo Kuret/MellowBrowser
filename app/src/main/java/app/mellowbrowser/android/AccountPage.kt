@@ -1,6 +1,6 @@
 package app.mellowbrowser.android
 
-import android.net.Uri
+import androidx.core.net.toUri
 import java.net.URI
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,8 +13,8 @@ internal class AccountPage(
     private val onFailure: () -> Unit,
 ) : WebExtension.MessageDelegate {
     private val context = "mellow-login"
-    private val expectedState = requireNotNull(Uri.parse(url).getQueryParameter("state"))
-    val session = GeckoSession(GeckoSessionSettings.Builder().contextId(context).build())
+    private val expectedState = requireNotNull(url.toUri().getQueryParameter("state"))
+    val session = GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(true).contextId(context).build())
     private var active = true
     private var submitted = false
     var webChannelReady = false
