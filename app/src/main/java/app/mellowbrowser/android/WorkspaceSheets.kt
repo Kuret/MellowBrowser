@@ -170,7 +170,10 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                     if (!item.essential && state.spaces.size > 1) {
                         Option("Move to space", Glyph.RailRight) { model.panel = Panel.Move(id) }
                     }
-                } else Note("Manage this split view in desktop Zen.")
+                } else Option("Manage split", Glyph.Grid) {
+                    model.select(id)
+                    model.panel = Panel.Split
+                }
                 val url = Address.web(state.page(item).url)
                 if (url != null) {
                     Option("Open in new tab", Glyph.Plus) { model.open(url) }

@@ -57,6 +57,32 @@ internal class Panes(private val model: BrowserModel) {
         model.dismiss()
     }
 
+    fun share(view: SplitView) {
+        if (model.privateMode || model.recovering || view != this.view) return
+        val before = model.sidebar
+        val next = before.shareSplit(view.tabs, model.prefs.includeRegular)
+        if (next === before) return
+        model.change(next, false)
+        model.layout(layout.copy(tabs = emptyList(), hidden = layout.hidden - view.tabs.toSet()))
+        model.dismiss()
+    }
+
+    fun separate(split: ZenRecord) {
+        model.panel = Panel.Confirm("Remove this split from Zen? All its tabs will stay open.", "Remove split") {
+            val current = model.sidebar
+            if (model.privateMode || model.recovering || current.items[split.id] != split) {
+                model.notice("The split changed. Try again.")
+            } else {
+                val next = current.dissolveSplit(split.id, model.prefs.includeRegular)
+                if (next !== current) {
+                    model.change(next, false)
+                    if (layout.tabs.any(split.members::contains)) model.layout(layout.copy(tabs = emptyList()))
+                }
+            }
+            model.dismiss()
+        }
+    }
+
     fun remove(id: String) {
         val group = view ?: return
         if (id !in group.tabs) return
@@ -148,8 +174,26 @@ internal fun SplitSheet(model: BrowserModel, close: () -> Unit) {
             Option("Reset dividers", Glyph.Reload, enabled = panes.positions.isNotEmpty()) { panes.resetDividers(); close() }
             Line()
         }
+        if (!model.privateMode && !model.recovering) {
+            val includeRegular = model.prefs.includeRegular
+            val split = state.zenSplit(view.focus)
+            val share = remember(state.items, includeRegular, view) { state.shareSplit(view.tabs, includeRegular) !== state }
+            if (share) {
+                Option("Save split to Zen", Glyph.Sync, "Sync these tabs and their order when two-way sync is on.") {
+                    panes.share(view)
+                }
+            } else if (view.tabs.size > 1 && view.tabs != split?.members) {
+                val hint = if (!includeRegular && view.tabs.any { state.items[it]?.regular == true })
+                    "Regular tabs stay on this device unless you include them in Zen Sync."
+                else "Zen supports two to four pins or regular tabs from the same location. Keep Essentials and other splits separate."
+                Note(hint, Muted)
+            }
+            if (split != null && state.dissolveSplit(split.id, includeRegular) !== state) {
+                Option("Remove split from Zen", Glyph.Out, "Keep all tabs open.") { panes.separate(split) }
+            }
+        }
         if (state.isSplitMember(view.focus)) {
-            Option("Use desktop split", Glyph.Grid, "Restore the split from Zen. Layout changes on this device stay local.") { panes.desktop() }
+            Option("Use desktop split", Glyph.Grid, "Show the saved group and reset local dividers.") { panes.desktop() }
         }
         when {
             !panes.canAdd -> Note("There’s no room for another page at this window size.", Muted)
