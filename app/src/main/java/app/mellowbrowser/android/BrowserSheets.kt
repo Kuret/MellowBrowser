@@ -198,7 +198,7 @@ private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
             model.configure(prefs.copy(protect = it))
         }
         SwitchOption("Remove tracking parameters", prefs.stripParameters,
-            "Let Gecko remove known tracking IDs when you follow a link to another site.") {
+            "Remove known tracking IDs when you follow a link to another site.") {
             model.configure(prefs.copy(stripParameters = it))
         }
         SwitchOption("Reject optional cookies", prefs.rejectCookies,

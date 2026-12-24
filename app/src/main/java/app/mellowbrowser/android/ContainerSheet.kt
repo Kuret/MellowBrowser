@@ -15,7 +15,7 @@ internal fun ContainerSheet(model: BrowserModel, close: () -> Unit) {
     val policy = prefs.containers
     fun update(next: ContainerRules) = model.configure(prefs.copy(containers = next))
     Sheet("Temporary containers", close) {
-        Note("Each temporary tab gets its own cookies and site storage. Pop-ups can share them. Mellow clears the data when you close the last related tab.")
+        Note("Each temporary tab gets its own cookies and site storage. Pop-ups can share them. Mellow clears the data when you close the last tab that uses it.")
         Note("Pages still appear in history and sync if enabled. Use a private tab to keep them out of both.", Muted)
         for (mode in TemporaryMode.entries) ChoiceLine(mode.label, policy.mode == mode) {
             update(policy.copy(mode = mode))
@@ -53,9 +53,9 @@ internal fun ContainerSheet(model: BrowserModel, close: () -> Unit) {
 internal fun ContainerActions(model: BrowserModel, tab: LiveTab, host: String) {
     val policy = model.prefs.containers
     val temporary = tab.temporary != null
-    if (temporary) Note("Temporary container · Site data clears when the last related tab closes.", Peach)
+    if (temporary) Note("Temporary container · Mellow clears site data when you close the last tab that uses this container.", Peach)
     if (temporary) {
-        Option("Use regular storage once", Glyph.Globe, "Open $host in a new tab using this space’s cookies.") {
+        Option("Use this space’s cookies once", Glyph.Globe, "Open $host in a new tab using this space’s cookies.") {
             model.open(tab.page.url, storage = StorageOnce.PERSISTENT)
         }
     } else {
@@ -67,7 +67,7 @@ internal fun ContainerActions(model: BrowserModel, tab: LiveTab, host: String) {
         val listed = host in policy.listed
         SwitchOption("Include in ${policy.mode.label.lowercase()}", listed,
             if (policy.mode == TemporaryMode.ALLOWLIST) "Let $host keep data on future visits."
-            else "Use temporary storage for $host on future visits.") {
+            else "Use a temporary container for $host on future visits.") {
             model.configure(model.prefs.copy(containers = policy.listed(host, it)))
         }
     }

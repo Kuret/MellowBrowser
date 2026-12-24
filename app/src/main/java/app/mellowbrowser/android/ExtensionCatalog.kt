@@ -82,7 +82,7 @@ internal fun CatalogSheet(model: BrowserModel) {
         Entry("Extension name", catalog.query, 180) { catalog.query = it }
         Option("Search Mozilla Add-ons", Glyph.Find, enabled = !catalog.busy) { catalog.search() }
         if (catalog.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (catalog.error) Note("Couldn’t load the catalog. Check your connection and try again.", Danger)
+        if (catalog.error) Note("Couldn’t load extensions. Check your connection and try again.", Danger)
         if (list != null) {
             Line()
             if (list.entries.isEmpty()) Note("No compatible extensions found on this page.")
@@ -124,7 +124,7 @@ internal fun AddonDetails(model: BrowserModel, detail: Panel.AddonDetails) {
             Note(addon.data.joinToString("\n"), Muted)
         }
         if (addon.optional.isNotEmpty()) {
-            Section("Optional access")
+            Section("Optional permissions")
             Note(addon.optional.joinToString("\n"), Muted)
         }
         val present = addons.installed.any { it.id == addon.id }

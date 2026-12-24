@@ -94,7 +94,7 @@ class TemporaryContainerTest {
             loaded("/setTemp empty empty")
             ui.onNodeWithContentDescription("Temporary container").assertExists()
             ui.onNodeWithContentDescription("Site settings").performClick()
-            ui.onNodeWithText("Use regular storage once").performScrollTo().performClick()
+            ui.onNodeWithText("Use this space’s cookies once").performScrollTo().performClick()
             val regular = loaded("/setTemp empty empty")
             assertNull(regular.temporary)
             assertTrue(browser.prefs.containers.temporary(site.origin))

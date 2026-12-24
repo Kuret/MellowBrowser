@@ -135,7 +135,7 @@ internal fun SpacePicker(model: BrowserModel, request: Panel.PickSpace, close: (
         if (!model.privateMode) {
             val default = policy.temporary(request.url)
             val temporary = if (once == StorageOnce.DEFAULT) default else once == StorageOnce.TEMPORARY
-            SwitchOption("Temporary container", temporary, "For this tab only when opening in a space or folder.") {
+            SwitchOption("Temporary container", temporary, "Applies only to this tab in the selected space or folder.") {
                 once = if (it == default) StorageOnce.DEFAULT else if (it) StorageOnce.TEMPORARY else StorageOnce.PERSISTENT
             }
         }

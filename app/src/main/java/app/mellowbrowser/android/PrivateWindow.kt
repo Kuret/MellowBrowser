@@ -58,7 +58,7 @@ internal fun PrivateBar(model: BrowserModel) {
 internal fun PrivateMenu(model: BrowserModel, close: () -> Unit) {
     val tab = model.pool.active
     Sheet("Private browsing", close) {
-        Note("Private tabs share a separate cookie jar. Close them all to clear it. Downloads and links you share can stay on your device.", Muted)
+        Note("Private tabs keep their cookies separate from regular tabs. Close all private tabs to clear those cookies. Downloads and links you share can stay on your device.", Muted)
         Option("New private tab", Glyph.Plus) { model.showFinder() }
         Option("Regular tabs", Glyph.RailRight, "Keep private tabs open") { model.regularTabs() }
         if (!model.drawer && !model.docked) Option("Show sidebar", Glyph.RailRight) {

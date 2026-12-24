@@ -21,7 +21,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
         if (addons.error) Note("Couldn’t complete that change. Check your connection and the extension’s Android compatibility.", Danger)
         val updates = model.addonUpdates
         SwitchOption("Automatic extension updates", updates.automatic,
-            "Check enabled extensions daily while you use Mellow. Updates that need more access ask first.") {
+            "Check enabled extensions daily while you use Mellow. Mellow asks before granting new permissions.") {
             updates.configure(it)
         }
         if (updates.running) Note("Checking for extension updates…", Muted)
