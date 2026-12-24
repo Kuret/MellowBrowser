@@ -1,0 +1,13 @@
+{
+  "manifest_version": 2,
+  "name": "Mellow Browser sign-in",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "account@mellowbrowser.app" } },
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons", "mozillaAddons"],
+  "content_scripts": [{
+    "matches": ["https://accounts.firefox.com/*"],
+    "js": ["channel.js"],
+    "all_frames": false,
+    "run_at": "document_start"
+  }]
+}
