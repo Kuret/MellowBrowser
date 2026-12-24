@@ -1,0 +1,6 @@
+{
+  "launchMs": {"runs": [1145, 1163, 1183], "limit": 3500},
+  "firstPagePaintMs": {"runs": [23, 26, 15], "limit": 800},
+  "tabSwitchMs": {"runs": [50, 34, 44], "limit": 350},
+  "apkBytes": {"runs": [106295095], "limit": 111609850}
+}

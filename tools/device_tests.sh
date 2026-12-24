@@ -25,9 +25,6 @@ for suite in app:Debug tablet:Debug smoke:Smoke; do
     # A runner crash can otherwise look like a successful run of zero tests.
     result="$module/build/outputs/androidTest-results/managedDevice/${variant,,}/$device/TEST-$device.xml"
     python3 - "$result" <<'PY'
-import os
-from pathlib import Path
-import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -36,15 +33,6 @@ run = [case for case in tests if not any(case.find(tag) is not None for tag in (
 print(f"{len(run)} of {len(tests)} tests ran")
 if not run or len(run) != len(tests):
     sys.exit(1)
-metrics = []
-for logfile in Path(sys.argv[1]).parent.glob("logcat-*.txt"):
-    for label, value in re.findall(r"MellowMetrics:\s+(launchMs|firstPagePaintMs|tabSwitchMs)=(\d+)",
-                                   logfile.read_text(errors="replace")):
-        metrics.append(f"- {label} = {value} ms")
-if metrics:
-    print("\n".join(metrics))
-    if os.getenv("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-            print("\n".join(metrics), file=summary)
 PY
 done
+python3 tools/performance.py --device --report app/build/reports/device-performance.json

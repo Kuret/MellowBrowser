@@ -57,6 +57,9 @@ jobs:
         run: |
           ./gradlew --no-daemon --console=plain :core:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 
+      - name: Check ARM64 APK size
+        run: python3 tools/performance.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
+
       - name: Record unsigned APK checksum
         id: apk
         run: |
@@ -111,6 +114,7 @@ jobs:
         with:
           name: android-test-results
           path: |
+            app/build/reports/device-performance.json
             app/build/outputs/androidTest-results/managedDevice/**/TEST-*.xml
             smoke/build/outputs/androidTest-results/managedDevice/**/TEST-*.xml
             upgrade/build/outputs/androidTest-results/managedDevice/**/TEST-*.xml
