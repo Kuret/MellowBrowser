@@ -1,9 +1,9 @@
 package app.mellowbrowser.android
 
 import androidx.compose.runtime.*
-import java.net.URI
+import app.mellowbrowser.core.Addon
+import app.mellowbrowser.core.AddonCatalog
 import kotlinx.coroutines.*
-import org.json.JSONObject
 import org.mozilla.geckoview.*
 
 internal class ExtensionPrompt(val name: String, val permissions: List<String>, val answer: (Boolean) -> Unit)
@@ -23,7 +23,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         private set
     var popup by mutableStateOf<ExtensionPage?>(null)
         private set
-    private var expected: String? = null
+    private var expected: Addon? = null
     val buttons = mutableStateMapOf<String, WebExtension.Action>()
     val anchors = mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
 
@@ -74,19 +74,25 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         }
     }
 
-    fun install(input: String) {
+    fun install(input: String) = install {
+        AddonCatalog(Https, ENGINE_VERSION).lookup(input)
+    }
+
+    fun install(listing: Addon) = install { listing }
+
+    private fun install(resolve: () -> Addon) {
         if (busy) return
         busy = true
         error = false
         scope.launch {
             try {
-                val (guid, download) = withContext(Dispatchers.IO) { resolve(input) }
-                require(installed.none { it.id == guid })
-                expected = guid
-                controller.install(download, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept({
+                val listing = withContext(Dispatchers.IO) { resolve() }
+                require(installed.none { it.id == listing.id })
+                expected = listing
+                controller.install(listing.file, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept({
                     expected = null
                     refresh()
-                }, { if (expected != null) failed() })
+                }, { if (expected === listing) failed() })
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 failed()
@@ -126,7 +132,8 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     override fun onInstallPromptRequest(
         extension: WebExtension, permissions: Array<String>, origins: Array<String>, dataCollectionPermissions: Array<String>,
     ): GeckoResult<WebExtension.PermissionPromptResponse>? {
-        if (extension.id != expected || prompt != null) return null
+        val listing = expected ?: return null
+        if (extension.id != listing.id || extension.metaData.version != listing.version || prompt != null) return null
         val result = GeckoResult<WebExtension.PermissionPromptResponse>()
         prompt = ExtensionPrompt(extension.metaData.name ?: extension.id,
             (permissions + origins + dataCollectionPermissions).distinct()) { accept ->
@@ -195,27 +202,5 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         prompt?.answer?.invoke(false)
         installed.forEach { it.setActionDelegate(null); it.tabDelegate = null }
         controller.promptDelegate = null
-    }
-
-    companion object {
-        private fun resolve(input: String): Pair<String, String> {
-            val value = input.trim().trimEnd('/')
-            val slug = if (value.startsWith("https://addons.mozilla.org/") && "/addon/" in value) {
-                URI(value).path.substringAfter("/addon/").substringBefore('/')
-            } else value
-            require(Regex("[a-zA-Z0-9._-]{1,120}").matches(slug) && slug != "." && slug != "..")
-            val url = URI("https://addons.mozilla.org/api/v5/addons/addon/$slug/")
-            val response = Https.request(url, mapOf("Accept" to "application/json"), null)
-            require(response.status == 200)
-            val item = JSONObject(response.body)
-            val version = item.getJSONObject("current_version")
-            require(item.getString("type") == "extension" && version.getJSONObject("compatibility").has("android"))
-            val download = URI(version.getJSONObject("file").getString("url"))
-            require(download.scheme == "https" && download.host == "addons.mozilla.org" && download.userInfo == null &&
-                download.path.startsWith("/firefox/downloads/file/") && download.path.endsWith(".xpi"))
-            val id = item.getString("guid")
-            if (slug == "ublock-origin") require(id == "uBlock0@raymondhill.net")
-            return id to download.toASCIIString()
-        }
     }
 }

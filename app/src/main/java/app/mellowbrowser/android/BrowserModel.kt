@@ -35,6 +35,8 @@ internal sealed interface Panel {
     data object Site : Panel
     data object DesktopSites : Panel
     data object Extensions : Panel
+    data object Catalog : Panel
+    data class AddonDetails(val item: Addon, val catalog: Boolean) : Panel
     data object Devices : Panel
     data object Bookmarks : Panel
     data object History : Panel
@@ -79,6 +81,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }, ::notice)
     val routing = LinkRouter(this)
     val addons = Addons(runtime, viewModelScope)
+    val catalog = ExtensionCatalog(viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
     var undo by mutableStateOf<Undo?>(null)
@@ -140,6 +143,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (sync.signingIn != null) sync.cancelLogin()
         glances.clear()
         panes.reset()
+        catalog.reset()
         routing.clear()
         dismiss()
         undo = null

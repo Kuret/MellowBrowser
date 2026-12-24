@@ -9,9 +9,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
     val addons = model.addons
+    val catalog = model.catalog
     var slug by remember { mutableStateOf("") }
     Sheet("Extensions", close) {
-        if (addons.busy) LinearProgressIndicator()
+        if (addons.busy || catalog.busy) LinearProgressIndicator()
+        if (catalog.error) Note("Couldn’t find this Android extension on Mozilla Add-ons.", Danger)
+        fun review(input: String) {
+            catalog.lookup(input) { if (model.panel == Panel.Extensions) model.panel = Panel.AddonDetails(it, catalog = false) }
+        }
         if (addons.error) Note("Couldn’t complete that change. Check your connection and the extension’s Android compatibility.", Danger)
         for (item in addons.installed) {
             val meta = item.metaData
@@ -40,15 +45,15 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
         }
         if (addons.installed.none { it.id == "uBlock0@raymondhill.net" }) {
             Option("Install uBlock Origin", Glyph.Shield, "Optional ad and tracker blocking", enabled = !addons.busy) {
-                addons.install("ublock-origin")
+                review("ublock-origin")
             }
             Line()
         }
-        Entry("Mozilla Add-ons link or short name", slug, limit = 512) { slug = it }
-        Primary("Install extension", enabled = !addons.busy && slug.isNotBlank()) { addons.install(slug) }
-        Option("Browse Android extensions", Glyph.Out, "Copy a link from Mozilla Add-ons and paste it here.") {
-            model.open("https://addons.mozilla.org/android/")
+        Option("Browse Android extensions", Glyph.Grid, "Search Mozilla Add-ons and review permissions.") {
+            model.panel = Panel.Catalog
         }
+        Entry("Mozilla Add-ons link or short name", slug, limit = 512) { slug = it }
+        Primary("Review extension", enabled = !addons.busy && !catalog.busy && slug.isNotBlank()) { review(slug) }
     }
 }
 
