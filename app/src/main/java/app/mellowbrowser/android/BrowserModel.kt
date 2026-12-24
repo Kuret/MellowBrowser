@@ -174,7 +174,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun submit(input: String) {
         val url = Address.resolve(input, prefs.search)
         if (url == null) {
-            if (input.isNotBlank()) notice("Check the address.")
+            if (input.isNotBlank()) notice("Couldn’t open that address")
             return
         }
         val current = pool.active
