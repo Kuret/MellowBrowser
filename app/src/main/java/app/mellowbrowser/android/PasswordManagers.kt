@@ -36,7 +36,7 @@ internal fun PasswordManagers(model: BrowserModel, close: () -> Unit) {
         Line()
         Section("Passkeys")
         Note("Android handles passkey requests from websites. Your provider must support Mellow Browser.", Muted)
-        if (android.os.Build.VERSION.SDK_INT >= 34) {
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
             Option("Passkey settings", Glyph.Settings) {
                 try {
                     context.startActivity(Intent(Settings.ACTION_CREDENTIAL_PROVIDER, "package:${context.packageName}".toUri()))
