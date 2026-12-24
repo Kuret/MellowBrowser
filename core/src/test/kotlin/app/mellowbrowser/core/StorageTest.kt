@@ -15,6 +15,7 @@ class StorageTest {
     private var secondStamp = "1.25"
     private var status = 200
     private var posted = 0
+    private var staging: Records? = null
 
     private val server = Transport { uri, headers, body -> handle(uri, headers, body) }
     private fun handle(uri: URI, headers: Map<String, String>, body: String?): Reply {
@@ -32,7 +33,14 @@ class StorageTest {
             assertContains(uri.rawQuery, "batch=")
             assertFalse("example.com" in body)
             if (status != 200) return Reply(status, "")
-            val updated = data.toMutableMap()
+            val updated = if (uri.rawQuery.startsWith("batch=true")) {
+                assertTrue(headers.getValue("X-Weave-Total-Records").toInt() >= 1)
+                assertTrue(headers.getValue("X-Weave-Total-Bytes").toLong() >= 1)
+                data.toMutableMap()
+            } else {
+                assertTrue(uri.rawQuery.startsWith("batch=code%3D1"))
+                checkNotNull(staging).toMutableMap()
+            }
             val ids = Json.parseToJsonElement(body).jsonArray.map {
                 val id = it.jsonObject.required("id")
                 val clear = collection.open(Json.parseToJsonElement(it.jsonObject.required("payload")).jsonObject)
@@ -40,9 +48,12 @@ class StorageTest {
                 if (clear.flag("deleted")) updated.remove(id) else updated[id] = ZenRecord.decode(clear)
                 id
             }
-            data = updated
             posted++
             val last = "commit=true" in uri.rawQuery
+            if (last) {
+                data = updated
+                staging = null
+            } else staging = updated
             return Reply(if (last) 200 else 202, buildJsonObject {
                 put("success", ids.array())
                 putJsonObject("failed") {}
@@ -132,8 +143,81 @@ class StorageTest {
         store.download(null)
         status = 412
         assertEquals(SyncBlocked.Reason.RACE, assertFailsWith<SyncBlocked> { store.upload(Changes(data)) }.reason)
+        store.download(null)
         status = 429
         assertFailsWith<Backoff> { store.upload(Changes(data)) }
+        assertEquals(0, posted)
+    }
+
+    @Test fun interruptedBatchDoesNotPublishHalfASidebar() {
+        val original = data
+        val store = Storage.connect(server, account)
+        val first = Reconcile.plan(Sidebar.fresh(), null, store.download(null), "kid", true)
+        val edits = (1..145).fold(first.sidebar) { s, index -> s.addFolder("Offline $index") }
+        val plan = Reconcile.plan(edits, first.beforeUpload, store.download(first.beforeUpload), "kid", true)
+        val profile = Profile(preferences = Preferences(syncMode = SyncMode.TWO_WAY, includeRegular = true))
+        val recovered = Profile.read(plan.stageUpload(profile).encode())
+        assertFailsWith<java.io.IOException> {
+            store.upload(plan.changes) {
+                if (posted > 0) throw java.io.IOException("Interrupted before commit")
+            }
+        }
+        assertEquals(1, posted)
+        assertEquals(original, data)
+        assertFailsWith<IllegalArgumentException> { store.upload(plan.changes) }
+        val retry = Reconcile.plan(recovered.sidebar, recovered.checkpoint, store.download(recovered.checkpoint), "kid", true)
+        store.upload(retry.changes)
+        assertEquals(edits.items, data)
+        assertEquals(3, posted)
+    }
+
+    @Test fun commitWithLostResponseDoesNotDuplicateChangesOnRetry() {
+        val unreliable = Transport { uri, headers, body ->
+            val response = handle(uri, headers, body)
+            if (body != null) throw java.io.IOException("Response lost")
+            response
+        }
+        val store = Storage.connect(unreliable, account)
+        val original = Reconcile.plan(Sidebar.fresh(), null, store.download(null), "kid", true)
+        val edits = original.sidebar.remove(original.sidebar.normal.single().id).addFolder("Saved")
+        val plan = Reconcile.plan(edits, original.beforeUpload, store.download(null), "kid", true)
+        val staged = plan.stageUpload(Profile(preferences = Preferences(syncMode = SyncMode.TWO_WAY)))
+        assertFailsWith<java.io.IOException> { store.upload(plan.changes) }
+        val recovered = Profile.read(staged.encode())
+        val retry = Storage.connect(server, account)
+        val refreshed = Reconcile.plan(recovered.sidebar, recovered.checkpoint,
+            retry.download(recovered.checkpoint), "kid", true)
+        assertEquals(0, refreshed.changes.size)
+        assertEquals(edits.items, refreshed.sidebar.items)
+        assertTrue(refreshed.sidebar.removed.isEmpty())
+        assertEquals(1, posted)
+    }
+
+    @Test fun aPartialOrMalformedReceiptNeverConfirmsTheBatch() {
+        for (invalid in listOf("""{"success":[],"failed":{}}""",
+            """{"success":[],"failed":{"x":"invalid"}}""", """{"success":["layout"],"failed":false}""")) {
+            val transport = Transport { uri, headers, body ->
+                if (body == null) handle(uri, headers, body) else Reply(200, invalid)
+            }
+            val store = Storage.connect(transport, account)
+            store.download(null)
+            val layout = data.getValue("layout")
+            assertEquals(SyncBlocked.Reason.DAMAGED, assertFailsWith<SyncBlocked> {
+                store.upload(Changes(mapOf(layout.id to layout)))
+            }.reason)
+        }
+    }
+
+    @Test fun missingKeyTimestampAllowsReadingButPreventsWritingWithUncheckedKeys() {
+        val transport = Transport { uri, headers, body ->
+            val reply = handle(uri, headers, body)
+            if (uri.path.endsWith("crypto/keys")) Reply(200, reply.body) else reply
+        }
+        val store = Storage.connect(transport, account)
+        assertEquals(data, store.download(null).records)
+        assertEquals(SyncBlocked.Reason.DAMAGED, assertFailsWith<SyncBlocked> {
+            store.upload(Changes(data))
+        }.reason)
         assertEquals(0, posted)
     }
 

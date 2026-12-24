@@ -47,7 +47,7 @@ class Storage private constructor(
         fun connect(http: Transport, account: SyncCredentials): Storage {
             val base = account.tokenServer.trimEnd('/')
             val url = URI(if (base.endsWith(TOKEN_PATH)) base else base + TOKEN_PATH)
-            require(url.scheme == "https" && url.host != null && url.userInfo == null && url.query == null)
+            require(url.scheme == "https" && url.host != null && url.userInfo == null && url.query == null && url.fragment == null)
             val reply = http.request(url, mapOf(
                 "Authorization" to "Bearer ${account.accessToken}",
                 "X-KeyID" to account.keyId,
@@ -96,6 +96,7 @@ class Storage private constructor(
     }
 
     fun download(previous: Checkpoint?): RemoteSidebar {
+        modified = null
         val generation = metadata()
         if (previous != null && generation != previous.engine) throw SyncBlocked(Reason.RESET)
         val crypto = send("crypto/keys").checked()
@@ -142,50 +143,65 @@ class Storage private constructor(
         return RemoteSidebar(generation, records, deleted, requireNotNull(stamp))
     }
 
-    fun upload(changes: Changes) {
+    fun upload(changes: Changes, beforeWrite: () -> Unit = {}) {
         if (changes.size == 0) return
         val guard = requireNotNull(modified)
+        modified = null // Even a lost response may have committed the batch. A retry must download again.
         require("layout" !in changes.deletions && changes.deletions.intersect(changes.upserts.keys).isEmpty())
         // Don't write under stale encryption keys or a newly reset desktop collection.
         if (metadata() != epoch) throw SyncBlocked(Reason.RESET)
-        cryptoStamp?.let {
-            val check = send("crypto/keys", mapOf("X-If-Modified-Since" to it)).checked(304)
-            if (check.status != 304 && check["X-Last-Modified"] != it) throw SyncBlocked(Reason.RACE)
-        }
+        val stamp = cryptoStamp ?: throw SyncBlocked(Reason.DAMAGED)
+        val check = send("crypto/keys", mapOf("X-If-Modified-Since" to stamp)).checked(304)
+        if (check.status != 304 && check["X-Last-Modified"] != stamp) throw SyncBlocked(Reason.RACE)
 
+        data class Envelope(val id: String, val body: String)
+        var payloadBytes = 0L
         val encoded = (changes.upserts.keys + changes.deletions).map { id ->
             val value = changes.upserts[id]?.wire() ?: buildJsonObject { put("id", id); put("deleted", true) }
             require(value.text("id") == id && id.length in 1..64 && id.all { it.code in 32..126 })
-            buildJsonObject {
+            val payload = keys.seal(value).toString()
+            payloadBytes += payload.length // ASCII envelope containing base64 and hex.
+            val body = buildJsonObject {
                 put("id", id)
-                put("payload", keys.seal(value).toString())
-            }.toString().also { require(it.length < 1_900_000) }
+                put("payload", payload)
+            }.toString()
+            require(body.length + 2 <= 1_900_000)
+            Envelope(id, body)
         }
-        val chunks = mutableListOf<MutableList<String>>()
+        val chunks = mutableListOf<MutableList<Envelope>>()
         var bytes = 0
         for (record in encoded) {
-            if (chunks.isEmpty() || chunks.last().size >= 100 || bytes + record.length > 1_900_000) {
+            if (chunks.isEmpty() || chunks.last().size >= 100 || bytes + record.body.length + 2 > 1_900_000) {
                 chunks.add(mutableListOf())
                 bytes = 0
             }
             chunks.last().add(record)
-            bytes += record.length + 1
+            bytes += record.body.length + 1
         }
         var batch = "true"
         for ((index, chunk) in chunks.withIndex()) {
             val last = index == chunks.lastIndex
             val commit = if (last) "&commit=true" else ""
-            val response = send("spaces?batch=${query(batch)}$commit", mapOf("X-If-Unmodified-Since" to guard),
-                chunk.joinToString(",", "[", "]")).checked(202)
+            val headers = buildMap {
+                put("X-If-Unmodified-Since", guard)
+                if (index == 0) {
+                    put("X-Weave-Total-Records", encoded.size.toString())
+                    put("X-Weave-Total-Bytes", payloadBytes.toString())
+                }
+            }
+            beforeWrite()
+            val response = send("spaces?batch=${query(batch)}$commit", headers,
+                chunk.joinToString(",", "[", "]") { it.body }).checked(202)
             val receipt = response.obj()
-            if ((receipt["failed"] as? JsonObject)?.isNotEmpty() == true) throw SyncBlocked(Reason.DAMAGED)
-            val expected = chunk.map { Json.parseToJsonElement(it).jsonObject.required("id") }
-            require(receipt["success"].strings().containsAll(expected))
+            val accepted = receipt["success"].strings().toSet()
+            val failed = receipt["failed"]
+            if (failed !is JsonObject || failed.isNotEmpty() || chunk.any { it.id !in accepted }) {
+                throw SyncBlocked(Reason.DAMAGED)
+            }
             if (!last) {
                 require(response.status == 202)
-                batch = receipt.required("batch")
+                batch = receipt.required("batch").also { require(it.length <= 1_024) }
             } else require(response.status == 200)
         }
-        modified = null
     }
 }
