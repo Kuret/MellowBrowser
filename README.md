@@ -9,6 +9,13 @@ Mellow Browser is an independent project. Mozilla and Zen do not produce or
 endorse it. This first release is experimental. Keep a backup of your desktop
 Zen profile before trying two-way sync.
 
+<p align="center">
+  <img src="docs/images/sidebar.png" height="420" alt="Mellow Browser sidebar with Essentials, folders and tabs">
+  <img src="docs/images/finder.png" height="420" alt="Finder showing matching tabs, bookmarks and history">
+</p>
+
+The sidebar and Finder above use sample data.
+
 ## Install
 
 Download the ARM64 APK from Releases on a device running Android 8 or newer.
@@ -30,7 +37,8 @@ and settings.
   Tap a space name to create a folder. Press and hold a folder to nest another.
 - Use the icons at the bottom of the sidebar to switch spaces. Set a space’s
   container to keep its cookies separate. Tabs keep their original container
-  when you move them.
+  when you move them. To show every container’s Essentials in all spaces,
+  turn off **Separate Essentials by container** in **Settings**.
 - Gecko’s strict tracking protection and a small ad filter start enabled.
   For broader coverage, open **Menu → Extensions → Install uBlock Origin**.
   You can also paste a link to an Android extension from Mozilla Add-ons.
