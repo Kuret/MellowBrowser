@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 
 /** Runs in a separate APK. No test hooks or keep rules in the optimized browser. */
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class ReleaseTest {
     private val runner = InstrumentationRegistry.getInstrumentation()
     private val phone = UiDevice.getInstance(runner)

@@ -24,8 +24,8 @@ internal class Metrics {
         if (startup < 0) startup = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
     }
 
-    fun painted(started: Long) {
-        if (firstPaint < 0 && started > 0) firstPaint = SystemClock.elapsedRealtime() - started
+    fun painted(duration: Long) {
+        firstPaint = duration
     }
 
     fun switched(started: Long) {

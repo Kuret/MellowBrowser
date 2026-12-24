@@ -14,6 +14,7 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     val durable get() = persist && temporary == null
     var storageChanges = emptyList<Long>()
     var loadStarted = 0L
+    var firstPaintMs = -1L
     var document by mutableStateOf(Any())
     var readerPosition = 0 to 0
     var page by mutableStateOf(initial)
@@ -644,6 +645,7 @@ internal class SessionPool(
             application.video.release(tab)
             stopMedia()
             tab.loadStarted = android.os.SystemClock.elapsedRealtime()
+            tab.firstPaintMs = -1L
             tab.keepForm = false
             tab.document = Any()
             tab.readerPosition = 0 to 0
@@ -667,7 +669,10 @@ internal class SessionPool(
         }
 
         override fun onFirstContentfulPaint(session: GeckoSession) {
-            if (visible && tab.persist) application.metrics.painted(tab.loadStarted)
+            if (visible && tab.persist && tab.loadStarted > 0 && tab.firstPaintMs < 0) {
+                tab.firstPaintMs = android.os.SystemClock.elapsedRealtime() - tab.loadStarted
+                application.metrics.painted(tab.firstPaintMs)
+            }
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
