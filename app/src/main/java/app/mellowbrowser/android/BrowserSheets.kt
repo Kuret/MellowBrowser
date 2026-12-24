@@ -102,6 +102,14 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             if (model.panes.capacity > 1 || (model.panes.view?.tabs?.size ?: 0) > 1) {
                 Option("Split view", Glyph.Grid) { model.panel = Panel.Split }
             }
+            val video = model.getApplication<MellowBrowser>().video
+            if (video.supported && !tab.session.settings.usePrivateMode) {
+                Option(if (tab.inPicture) "Close picture-in-picture" else "Picture-in-picture", Glyph.Out,
+                    enabled = !tab.failed) {
+                    close()
+                    if (tab.inPicture) video.close() else video.request(tab)
+                }
+            }
             Option("Reader mode", Glyph.Bookmark, enabled = !tab.failed) { model.panel = Panel.Reader(tab) }
             Option("Find in page", Glyph.Find, enabled = !tab.failed) { model.findInPage() }
             SwitchOption("Desktop site", tab.desktop, "Remember this choice for this site.") { model.desktopSite(tab, it); close() }

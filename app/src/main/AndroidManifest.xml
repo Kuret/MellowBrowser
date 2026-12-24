@@ -39,6 +39,10 @@
         <receiver android:name=".CancelDownload" android:exported="false" />
         <receiver android:name=".UpdateStatus" android:exported="false" />
         <receiver android:name=".AlertDismissed" android:exported="false" />
+        <activity android:name=".VideoActivity" android:exported="false"
+            android:taskAffinity="${applicationId}.video" android:excludeFromRecents="true"
+            android:supportsPictureInPicture="true" android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
         <activity android:name=".RecoveryActivity" android:exported="true" android:label="@string/recovery" />
         <activity
             android:name=".MainActivity"

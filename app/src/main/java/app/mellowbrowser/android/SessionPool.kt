@@ -26,6 +26,8 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var blocked by mutableIntStateOf(0)
     var fullscreen by mutableStateOf(false)
     var playing by mutableStateOf(false)
+    var inPicture by mutableStateOf(false)
+    var onScreen = false
     var editedForm = false
     var unloading = false
     var crashed by mutableStateOf(false)
@@ -164,6 +166,7 @@ internal class SessionPool(
         visibleTabs.values.forEach { activate(it, false) }
         active = null
         visibleTabs = emptyMap()
+        application.video.close()
         application.playback.owner?.tab?.let(application.playback::detach)
         // Stop capture, playback and any fullscreen documents before switching windows.
         sessions.values.filter { it.grants.isNotEmpty() || it.playing || it.fullscreen }.forEach(::release)
@@ -193,7 +196,8 @@ internal class SessionPool(
             permissions.cancel(tab)
             tab.session.containsFormData().accept({ tab.editedForm = it == true }, {})
         }
-        tab.session.setActive(value)
+        tab.onScreen = value
+        tab.session.setActive(value || tab.inPicture)
         runtime.webExtensionController.setTabActive(tab.session, value && tab === active && tab.persist)
     }
 
@@ -275,7 +279,7 @@ internal class SessionPool(
             memory.isLowRamDevice, info.lowMemory)
     }
 
-    private fun canUnload(tab: LiveTab) = tab.id !in visibleTabs && tab !== active && !tab.playing && !tab.fullscreen && tab.grants.isEmpty()
+    private fun canUnload(tab: LiveTab) = tab.id !in visibleTabs && tab !== active && !tab.playing && !tab.inPicture && !tab.fullscreen && tab.grants.isEmpty()
 
     fun trim(target: Int = 1) {
         limit = target
@@ -307,6 +311,7 @@ internal class SessionPool(
     }
 
     private fun release(tab: LiveTab) {
+        application.video.release(tab)
         application.playback.detach(tab)
         if (regular[tab.id] === tab) regular.remove(tab.id)
         if (privateTabs[tab.id] === tab) privateTabs.remove(tab.id)
@@ -565,6 +570,8 @@ internal class SessionPool(
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
+            application.video.release(tab)
+            stopMedia()
             tab.loadStarted = android.os.SystemClock.elapsedRealtime()
             tab.editedForm = false
             tab.document = Any()
@@ -616,6 +623,7 @@ internal class SessionPool(
         }
 
         override fun onCrash(session: GeckoSession) {
+            application.video.release(tab)
             stopMedia()
             tab.crashed = true
             tab.failed = true
