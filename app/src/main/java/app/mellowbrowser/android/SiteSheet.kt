@@ -48,6 +48,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
         if (site.linkApp != null) Option("Forget app choice", Glyph.Reload) {
             model.setSite(host, site.copy(linkApp = null))
         }
+        SiteRouting(model, tab, host)
         Section("Permissions")
         val blocked = permissions.blocked(tab)
         val granted = tab.grants
@@ -59,7 +60,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
                     ActionIcon(Glyph.Close, "Reset $label") { permissions.revoke(tab, access) }
                 }) { permissions.revoke(tab, access) }
         }
-        Option("Forget site settings", Glyph.Reload, "Keep cookies and site data.") {
+        Option("Forget site settings", Glyph.Reload, "Keep link rules, cookies and site data.") {
             permissions.revoke(tab)
             tab.desktopOverride = null
             model.setSite(host, SiteSettings())

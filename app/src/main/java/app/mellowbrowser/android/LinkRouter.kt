@@ -86,7 +86,16 @@ internal class LinkRouter(private val model: BrowserModel) {
 internal fun Destination.label(state: Sidebar, apps: List<AppTarget> = emptyList()): String = when (kind) {
     DestinationKind.SPACE -> state.items[id]?.label ?: "Missing space"
     DestinationKind.FOLDER -> state.items[id]?.let { folder ->
-        listOfNotNull(state.items[folder.space]?.label, folder.label).joinToString(" › ")
+        val labels = mutableListOf(folder.label)
+        val seen = mutableSetOf(folder.id)
+        var parent = folder.folder
+        while (parent != null && seen.add(parent) && labels.size < 12) {
+            val ancestor = state.items[parent] ?: break
+            labels.add(ancestor.label)
+            parent = ancestor.folder
+        }
+        state.items[folder.space]?.let { labels.add(it.label) }
+        labels.asReversed().joinToString(" › ")
     } ?: "Missing folder"
     DestinationKind.GLANCE -> "Glance"
     DestinationKind.PICKER -> "Ask every time"

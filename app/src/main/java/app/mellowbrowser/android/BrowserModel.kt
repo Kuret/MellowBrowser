@@ -21,6 +21,8 @@ internal sealed interface Panel {
     data object Diagnostics : Panel
     data object Updates : Panel
     data object Settings : Panel
+    data object Rules : Panel
+    data class RouteEditor(val domain: String = "", val old: String? = null, val url: String? = null) : Panel
     data object Search : Panel
     class Scan : Panel
     class Scanned(val url: String?) : Panel

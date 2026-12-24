@@ -14,6 +14,56 @@ import org.junit.runner.RunWith
 class LinkRoutingTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @Test fun rememberATargetCheckItAndForgetIt() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>${it.drop(1)}</title>" }.use { site ->
+            try {
+                ui.runOnIdle {
+                    model.change(original.createSpace("Clients", null))
+                    model.incoming(site.origin + "/one")
+                }
+                ui.onNodeWithText("Remember for this site").performClick()
+                ui.onNodeWithText("Clients").performClick()
+                ui.runOnIdle {
+                    assertNull(model.panel)
+                    assertEquals("Clients", model.sidebar.space.label)
+                    model.select(original.current)
+                    model.incoming(site.origin + "/two")
+                    assertNull(model.panel)
+                    assertEquals(2, model.sidebar.normal.size)
+                    assertEquals("Clients", model.sidebar.space.label)
+                    model.panel = Panel.Site
+                }
+                ui.onNodeWithText("Opened by 127.0.0.1 → Clients").performScrollTo().assertIsDisplayed()
+                ui.onNodeWithText("Open somewhere else").performScrollTo().performClick()
+                ui.onNodeWithText("Home").performClick()
+                ui.runOnIdle {
+                    assertEquals("Home", model.sidebar.space.label)
+                    model.panel = Panel.Rules
+                }
+                ui.onNode(hasSetTextAction() and hasText("Test a link")).performTextInput(site.origin)
+                ui.onNodeWithText("Check destination").performClick()
+                ui.onNodeWithText("127.0.0.1 → Clients").performScrollTo().assertIsDisplayed()
+                ui.onNodeWithText("127.0.0.1").performScrollTo().performClick()
+                ui.onNodeWithText("Open in Glance").performScrollTo().performClick()
+                ui.onNodeWithText("Save rule").performScrollTo().performClick()
+                ui.runOnIdle { model.incoming(site.origin + "/preview") }
+                ui.waitUntil(10_000) { model.pool.preview != null }
+                ui.runOnIdle { model.glances.clear(); model.panel = Panel.Rules }
+                ui.onNodeWithText("127.0.0.1").performScrollTo().performClick()
+                ui.onNodeWithText("Forget rule").performScrollTo().performClick()
+                ui.runOnIdle { assertNull(model.profile.rule(site.origin)) }
+            } finally {
+                ui.runOnIdle {
+                    model.glances.clear(); model.dismiss(); model.forgetRule("127.0.0.1")
+                    model.change(original); model.forget()
+                }
+            }
+        }
+    }
+
     @Test fun viewShareScanAndWebTapsFollowTheSameFolderRule() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

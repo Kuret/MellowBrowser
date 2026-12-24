@@ -14,6 +14,8 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
         Panel.Menu -> BrowserMenu(model, close)
+        Panel.Rules -> LinkRules(model, close)
+        is Panel.RouteEditor -> RouteEditor(model, panel)
         Panel.Split -> SplitSheet(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
         Panel.Diagnostics -> Diagnostics(model, close)
@@ -135,6 +137,13 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
             model.configure(prefs.copy(separateEssentials = it))
         }
+        val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 15, trackRange = 220f..380f)
+        Section("Width · ${width.value.roundToInt()} dp")
+        Slider(width, onValueChange = { width.value = it }, modifier = Modifier.padding(horizontal = 12.dp),
+            onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
+        WideSidebarChoices(model)
+        Section("Incoming links")
+        Option("Link rules", Glyph.Grid, "Match a domain to a space, folder, Glance or an app.") { model.panel = Panel.Rules }
         SwitchOption("Preview links in Glance", prefs.glanceFirst,
             "Preview links from other apps before choosing a space. Closing a preview discards its cookies.") {
             model.configure(prefs.copy(glanceFirst = it))
@@ -143,11 +152,6 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             enabled = !prefs.glanceFirst) {
             model.configure(prefs.copy(askForSpace = it))
         }
-        val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 15, trackRange = 220f..380f)
-        Section("Width · ${width.value.roundToInt()} dp")
-        Slider(width, onValueChange = { width.value = it }, modifier = Modifier.padding(horizontal = 12.dp),
-            onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
-        WideSidebarChoices(model)
         Line()
         Option("Search", Glyph.Find, prefs.defaultEngine.label) { model.panel = Panel.Search }
         Line()

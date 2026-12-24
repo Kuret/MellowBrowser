@@ -71,16 +71,6 @@ internal fun LabelEditor(model: BrowserModel, edit: Panel.Label, close: () -> Un
 }
 
 @Composable
-internal fun SpacePicker(model: BrowserModel, request: Panel.PickSpace, close: () -> Unit) {
-    Sheet("Open in space", close) {
-        Note(Address.host(request.url))
-        for (space in model.sidebar.spaces) {
-            Option(space.label, leading = { SpaceMark(space) }) { model.pickSpace(request, space.id) }
-        }
-    }
-}
-
-@Composable
 internal fun MoveSheet(model: BrowserModel, request: Panel.Move, close: () -> Unit) {
     val item = model.sidebar.items[request.id]
     val state = model.sidebar
@@ -234,9 +224,7 @@ internal fun LinkSheet(model: BrowserModel, url: String, close: () -> Unit) {
             close()
             model.links.manual(url, model.pool.active?.persist == true)
         }
-        if (model.sidebar.spaces.size > 1) {
-            Option("Open in space", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
-        }
+        Option("Open in space", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
         LinkActions(url, close)
     }
 }
