@@ -170,6 +170,22 @@ collection resets stop the write. Conditional requests protect paginated
 reads and uploads from racing edits. These checks reduce risk. A sync service
 cannot serve as a backup of a previous good state.
 
+Before posting a batch, Mellow saves the merged sidebar and the IDs of
+unconfirmed removals. The process shares a single profile writer. A
+failed save stops the upload. A missing response leaves the collection
+timestamp unset, so the next attempt downloads the entire collection.
+Only a complete receipt advances the checkpoint. Reopening a tab while
+its removal is unconfirmed creates a new ID. Edits made while the server
+was processing the batch stay pending.
+
+Importing a different sidebar moves the previous pre-import backup into
+one of five rotating slots. Restoring a readable profile’s sidebar leaves
+its settings intact. If the profile itself is unreadable, a separate
+recovery screen checks space locks before allowing a replacement. It
+tries the original again and verifies the replacement before starting
+the browser. See the [security and privacy review](security-review.md)
+for the scope of these checks.
+
 ## Blocking and extensions
 
 Gecko’s strict protection uses its tracking classifiers and isolates
@@ -221,8 +237,11 @@ The [desktop compatibility test](../tools/zen_roundtrip.mjs) uses Zen’s own
 Spaces model and applier. It supplies in-memory substitutes for the Firefox
 window, preferences and file storage. The Spaces model projects 15 synthetic
 records. The Kotlin tests import them and edit a space’s name, icon and
-position, then move a pin between nested folders. Zen then applies the changes. The test checks every resulting record, including
-the hidden regular tab and the original theme.
+position, then move a pin between nested folders. Zen applies the changes.
+A second pass edits the theme and groups two pins into a saved split.
+The test compares all 16 resulting records, including the hidden regular
+tab. A separate [upgrade fixture](../core/src/test/kotlin/app/mellowbrowser/core/ProfileUpgradeTest.kt)
+checks the first sync of a two-way profile saved by 0.5.0.
 
 To repeat this check, use a trusted checkout of
 [desktop Zen at the tested revision](https://github.com/zen-browser/desktop/tree/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe).
