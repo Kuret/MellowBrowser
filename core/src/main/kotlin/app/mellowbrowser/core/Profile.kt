@@ -11,6 +11,7 @@ data class Preferences(
     val toolbar: List<BarAction> = emptyList(),
     val railWidth: Int = 260,
     val wideSidebar: WideSidebar = WideSidebar.OPEN,
+    val extensionShortcuts: List<String>? = null,
     val search: SearchEngine = SearchEngine.DUCK,
     val engineKey: String? = null,
     val customEngines: List<Engine> = emptyList(),
