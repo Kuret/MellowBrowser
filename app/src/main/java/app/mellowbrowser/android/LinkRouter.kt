@@ -26,7 +26,7 @@ internal class LinkRouter(private val model: BrowserModel) {
             Address.domain(tab.page.url) == Address.domain(url)) return null
         val choice = decision(url, inPage = true)
         if (choice == null) {
-            if (model.prefs.glance.crossSite && model.profile.site(url).linkApp == null) {
+            if (model.tabSettings(tab.id).glance.crossSite && model.profile.site(url).linkApp == null) {
                 model.glances.show(url)
                 return GeckoResult.deny()
             }

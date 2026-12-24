@@ -34,6 +34,7 @@ internal sealed interface Panel {
     data object Toolbar : Panel
     data object Split : Panel
     data class Appearance(val space: String) : Panel
+    data class Defaults(val space: String) : Panel
     data object Passwords : Panel
     data object Protection : Panel
     data object Site : Panel
@@ -90,6 +91,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     val sidebar get() = profile.sidebar
     val prefs get() = profile.preferences
+    val spacePrefs get() = prefs.forSpace(sidebar.current)
     override fun tabSettings(id: String) = profile.tabPreferences(id)
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
@@ -349,7 +351,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun desktopSite(tab: LiveTab, value: Boolean) {
         val host = Address.domain(tab.page.url) ?: return
         tab.desktopOverride = null
-        setSite(host, profile.site(tab.page.url).copy(desktop = value.takeIf { it }))
+        setSite(host, profile.site(tab.page.url).copy(desktop = value.takeIf { it || tabSettings(tab.id).desktop }))
         pool.desktopOnce(tab, null)
     }
 
@@ -551,7 +553,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         finder = Finder(initial ?: item?.let { sidebar.page(it).url }.orEmpty(), item?.id)
     }
 
-    fun submit(input: String) = submit(prefs.input(input))
+    fun submit(input: String) = submit(spacePrefs.input(input))
 
     fun submit(input: SearchInput) {
         val url = input.resolve()

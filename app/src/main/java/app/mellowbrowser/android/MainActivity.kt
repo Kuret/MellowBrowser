@@ -178,7 +178,7 @@ private fun BrowserWindow(model: BrowserModel) {
                                 device.tabs.map { app.mellowbrowser.core.RemotePage(device.device, it) }
                             } else emptyList()
                         }
-                        SafeOverlay { FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit,
+                        SafeOverlay { FloatingFinder(finder.value, model.combinedLibrary.copy(preferences = model.spacePrefs), { model.finder = null }, model::submit,
                             pick = { match ->
                                 when {
                                     match.tabId != null -> model.select(requireNotNull(match.tabId))

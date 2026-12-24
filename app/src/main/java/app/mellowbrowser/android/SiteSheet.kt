@@ -35,7 +35,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             if (site.protection == null) "Using your default setting." else "Saved for $host.") {
             model.setSite(host, site.copy(protection = it))
         }
-        if (model.prefs.rejectCookies) {
+        if (model.tabSettings(tab.id).rejectCookies) {
             SwitchOption("Reject optional cookies", !site.keepBanners, "On supported banners for $host.") {
                 model.setSite(host, site.copy(keepBanners = !it))
             }
@@ -107,12 +107,15 @@ internal fun DesktopSites(model: BrowserModel, close: () -> Unit) {
         text = ""
     }
     Sheet("Desktop sites", close) {
-        Note("Turning on Desktop site in the menu adds the current domain here. Each subdomain has its own setting.")
+        SwitchOption("Request desktop sites by default", model.prefs.desktop) {
+            model.configure(model.prefs.copy(desktop = it))
+        }
+        Note("Site choices override the space setting. Each subdomain has its own setting.")
         Entry("Domain", text, 255, done = ::add) { text = it }
         Primary("Add domain", key != null, onClick = ::add)
         for ((host, site) in model.profile.sites.toSortedMap()) {
-            if (site.desktop == true) {
-                Option(host, Glyph.Terminal, trailing = {
+            if (site.desktop != null) {
+                Option(host, Glyph.Terminal, if (site.desktop == true) "Desktop" else "Mobile", trailing = {
                     ActionIcon(Glyph.Close, "Forget $host") { model.setSite(host, site.copy(desktop = null)) }
                 }) { model.setSite(host, site.copy(desktop = null)) }
             }

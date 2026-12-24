@@ -31,6 +31,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         is Panel.Scanned -> ScannedLink(model, panel, close)
         is Panel.EngineEditor -> EngineEditor(model, panel.engine)
         Panel.Toolbar -> ToolbarEditor(model, close)
+        is Panel.Defaults -> SpaceDefaults(model, panel.space, close)
         is Panel.Appearance -> AppearanceSheet(model, panel.space, close)
         Panel.Sync -> SyncSheet(model, close)
         Panel.SyncPreview -> SyncPreview(model)
@@ -181,6 +182,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         Line()
         Option("Bottom toolbar", Glyph.Settings) { model.panel = Panel.Toolbar }
         Section("Sidebar")
+        Option("Space preferences", Glyph.Settings, model.sidebar.space.label) { model.panel = Panel.Defaults(model.sidebar.current) }
         Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }
         SwitchOption("Reduce motion", prefs.reduceMotion) { model.configure(prefs.copy(reduceMotion = it)) }
         SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
