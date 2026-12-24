@@ -41,6 +41,8 @@ data class Preferences(
     val syncHistory: Boolean = false,
     val syncTabs: Boolean = false,
     val protect: Boolean = true,
+    val desktop: Boolean = false,
+    val spaces: Map<String, SpacePreferences> = emptyMap(),
     val stripParameters: Boolean = true,
     val rejectCookies: Boolean = false,
     val containers: ContainerRules = ContainerRules(),

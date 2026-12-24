@@ -61,6 +61,7 @@ fun Preferences.saveEngine(engine: Engine, editing: String? = null): Preferences
     if (engines.any { it.shortcut == engine.shortcut && it.shortcut != editing }) return null
     if (editing == null && customEngines.size >= 24) return null
     return copy(
+        spaces = renameSpaceEngine(editing, engine.shortcut),
         customEngines = if (editing == null) customEngines + engine else
             customEngines.map { if (it.shortcut == editing) engine else it },
         engineKey = if (editing != null && engineKey == editing) engine.shortcut else engineKey,
@@ -70,6 +71,7 @@ fun Preferences.saveEngine(engine: Engine, editing: String? = null): Preferences
 }
 
 fun Preferences.forgetEngine(shortcut: String): Preferences = copy(
+    spaces = renameSpaceEngine(shortcut, null),
     customEngines = customEngines.filterNot { it.shortcut == shortcut },
     engineKey = engineKey?.takeUnless { it == shortcut },
     suggestKey = suggestKey?.takeUnless { it == shortcut },
