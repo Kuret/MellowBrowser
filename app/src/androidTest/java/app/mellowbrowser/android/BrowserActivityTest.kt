@@ -1,0 +1,72 @@
+package app.mellowbrowser.android
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BrowserActivityTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun browsePinSwitchSpacesAndReturn() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("network") == "true")
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        try {
+            ui.onNodeWithContentDescription("New Tab").performClick()
+            val address = ui.onNodeWithContentDescription("Search or enter address")
+            address.assertIsFocused()
+            address.performTextInput("example.com")
+            address.performImeAction()
+            ui.waitUntil(30_000) { model.pool.active?.let { it.failed || (it.progress == 100 && it.page.title == "Example Domain") } == true }
+            ui.runOnIdle {
+                assertFalse("Failed to load example.com", model.pool.active!!.failed)
+                assertEquals("Example Domain", model.pool.active!!.page.title)
+            }
+            ui.onNodeWithContentDescription("Menu").performClick()
+            ui.onNodeWithText("Pin to space").performClick()
+            ui.onNodeWithContentDescription("Show sidebar").performClick()
+            ui.onNodeWithText("Example Domain").assertIsSelected()
+            ui.onNodeWithContentDescription("New space").performClick()
+            ui.onNode(hasSetTextAction() and hasText("Space name")).performTextInput("Travel")
+            ui.onNodeWithText("Create space").performClick()
+            ui.onNodeWithContentDescription("Travel").assertIsSelected()
+            ui.onNodeWithContentDescription("Home").performClick()
+            ui.onNodeWithText("Example Domain").performClick()
+            ui.onNodeWithContentDescription("Show sidebar").assertIsDisplayed()
+            ui.runOnIdle {
+                assertEquals("Home", model.sidebar.space.label)
+                assertTrue(model.sidebar.active!!.pinned)
+                assertTrue(model.pool.active!!.session.isOpen)
+            }
+            ui.activityRule.scenario.recreate()
+            ui.runOnIdle { assertTrue(model.pool.active!!.session.isOpen) }
+            ui.onNodeWithContentDescription("Address").performClick()
+            ui.onNodeWithContentDescription("Search or enter address").assertIsFocused()
+        } finally {
+            ui.runOnIdle {
+                model.dismiss()
+                model.change(original)
+                model.forget()
+            }
+        }
+    }
+
+    @Test fun menuAllowsReachingSyncAndAddonsWithoutSignIn() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        ui.onNodeWithContentDescription("Menu").performClick()
+        ui.onNodeWithText("Zen Sync").performClick()
+        ui.onNodeWithText("Sign in with Mozilla").performScrollTo().assertHasClickAction()
+        ui.onNodeWithContentDescription("Dismiss").performClick()
+        ui.onNodeWithContentDescription("Menu").performClick()
+        ui.onNodeWithText("Extensions").performClick()
+        ui.onNodeWithText("Install uBlock Origin").assertHasClickAction()
+    }
+}
