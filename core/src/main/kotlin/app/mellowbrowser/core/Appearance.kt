@@ -17,7 +17,7 @@ data class SpaceColors(val rgb: List<Int> = emptyList(), val opacity: Float = .5
         private val hex = Regex("#([0-9a-f]{6}|[0-9a-f]{3})", RegexOption.IGNORE_CASE)
         private val rgbFunction = Regex("""rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(?:0?\.\d+|1(?:\.0*)?))?\)""", RegexOption.IGNORE_CASE)
 
-        private fun parse(c: JsonElement?): Int? {
+        internal fun parse(c: JsonElement?): Int? {
             val channels = when (c) {
                 is JsonArray -> c.takeIf { it.size == 3 }?.strings()
                 is JsonPrimitive -> {
