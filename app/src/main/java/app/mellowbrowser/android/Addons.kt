@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import app.mellowbrowser.core.Addon
 import app.mellowbrowser.core.AddonCatalog
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.mozilla.geckoview.*
 
 internal class ExtensionPrompt(
@@ -87,7 +88,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         disabled = true
         closePopup()
         prompt?.answer?.invoke(false)
-        while (busy) delay(50)
+        snapshotFlow { busy }.first { !it }
         busy = true
         error = false
         return try {

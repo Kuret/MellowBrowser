@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.*
 import androidx.core.content.edit
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 /** Recheck on foreground use, without a background service or a wakeup alarm. */
 internal class AddonUpdates(
@@ -11,7 +12,7 @@ internal class AddonUpdates(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val saved = context.getSharedPreferences("extension-updates", Context.MODE_PRIVATE)
-    private var allowed = false
+    private var allowed by mutableStateOf(false)
     private var task: Job? = null
     var automatic by mutableStateOf(saved.getBoolean("automatic", true))
         private set
@@ -34,7 +35,7 @@ internal class AddonUpdates(
         val now = clock()
         if (checked > 0 && now - checked in 0 until 86_400_000L) return
         task = scope.launch {
-            while (addons.busy && allowed && automatic) delay(150)
+            snapshotFlow { !addons.busy || !allowed || !automatic }.first { it }
             if (!automatic || !allowed || addons.installed.isEmpty()) return@launch
             running = true
             try {

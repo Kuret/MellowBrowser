@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.mellowbrowser.core.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.StorageController
@@ -329,7 +330,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         file = null
         pool.unloadAll()
         viewModelScope.launch {
-            while (sync.busy) delay(50)
+            snapshotFlow { sync.busy }.first { !it }
             if (preserved == null) preserved = profile
             pool.recovery = true
             profile = Profile(preferences = Preferences(rememberHistory = false, syncMode = SyncMode.PAUSED))
