@@ -71,7 +71,16 @@ internal fun LiveFolderSheet(model: BrowserModel, id: String, close: () -> Unit,
             null -> Note("Open this Live Folder in desktop Zen. Mellow can’t refresh its source.", Muted)
             is LiveSource.GitHub -> {
                 Note("GitHub shows this folder’s results using the account signed in to this space.", Muted)
-                Option("View on GitHub", Glyph.Globe, "Open the saved filters in Glance.") { model.glances.show(source.url) }
+                Option("View on GitHub", Glyph.Globe, "Open the saved filters in this space.") {
+                    val previous = model.sidebar.normal.firstOrNull {
+                        it.url == source.url && it.id !in model.profile.temporaryTabs
+                    }
+                    if (previous == null) model.open(source.url)
+                    else {
+                        model.select(previous.id)
+                        model.pool.active?.takeIf { it.id == previous.id && it.session.isOpen }?.session?.reload()
+                    }
+                }
             }
             is LiveSource.Feed -> key(id, source) {
                 val items = feeds.entries(id, source)
