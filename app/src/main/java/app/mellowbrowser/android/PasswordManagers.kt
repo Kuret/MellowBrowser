@@ -1,7 +1,7 @@
 package app.mellowbrowser.android
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.view.autofill.AutofillManager
 import androidx.compose.runtime.*
@@ -28,7 +28,7 @@ internal fun PasswordManagers(model: BrowserModel, close: () -> Unit) {
         }
         Note(if (available) "Android Autofill is available." else "Choose an Autofill service in Android settings.", Muted)
         Option("Android Autofill settings", Glyph.Settings, enabled = manager != null) {
-            val intent = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))
+            val intent = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, "package:${context.packageName}".toUri())
             runCatching { context.startActivity(intent) }.onFailure {
                 runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
             }

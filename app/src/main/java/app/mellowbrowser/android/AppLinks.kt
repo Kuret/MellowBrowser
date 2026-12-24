@@ -2,7 +2,7 @@ package app.mellowbrowser.android
 
 import android.content.*
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.*
@@ -29,7 +29,7 @@ internal class AppLinks(
         private set
     private var sent: Pair<String, Long>? = null
 
-    private fun intent(url: String) = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    private fun intent(url: String) = Intent(Intent.ACTION_VIEW, url.toUri())
         .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Consider only explicit domain handlers. A catch-all browser would create a handoff loop. */
