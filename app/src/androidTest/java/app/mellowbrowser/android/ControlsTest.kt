@@ -42,7 +42,7 @@ class ControlsTest {
                 assertEquals(other, model.sidebar.current)
                 model.panel = Panel.Controls
             }
-            ui.onNodeWithText("Restore default controls").performScrollTo().performClick()
+            ui.onNodeWithText("Restore default gestures and shortcuts").performScrollTo().performClick()
             ui.runOnIdle { assertEquals(Controls(), model.prefs.controls) }
         } finally {
             ui.runOnIdle {

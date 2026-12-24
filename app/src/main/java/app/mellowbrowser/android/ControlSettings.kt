@@ -58,7 +58,7 @@ internal fun BrowserModel.shortcut(command: Shortcut) {
 
 internal val Shortcut.title get() = when (this) {
     Shortcut.PRIVATE_TAB -> "New private tab"
-    Shortcut.NEW_TAB -> "New tab"
+    Shortcut.NEW_TAB -> "New Tab"
     Shortcut.REOPEN -> "Reopen closed tab"
     Shortcut.FIND -> "Find in page"
     Shortcut.ADDRESS -> "Edit address"
@@ -144,6 +144,6 @@ internal fun ControlSettings(model: BrowserModel, close: () -> Unit) {
             Option(item.title, hint = if (key.isEmpty()) "Unassigned" else "Ctrl+$key") { editing = item }
         }
         Line()
-        Option("Restore default controls", enabled = controls != Controls()) { save(Controls()) }
+        Option("Restore default gestures and shortcuts", enabled = controls != Controls()) { save(Controls()) }
     }
 }

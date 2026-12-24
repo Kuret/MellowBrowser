@@ -60,7 +60,7 @@ internal fun TabSelection(model: BrowserModel, request: Panel.Bulk, close: () ->
                 for (destination in state.spaces) Option(destination.label, Glyph.RailRight) { target = destination.id }
             } else {
                 val owner = space.id
-                Option("Keep current pin status", Glyph.Terminal, "Move to the top level of this space.") {
+                Option("Keep pins and tabs as they are", Glyph.Terminal, "Move to the top level of this space.") {
                     review = profile.reviewTabs(ids, TabTarget(owner))
                 }
                 Option("Pin to space", Glyph.Pin) { review = profile.reviewTabs(ids, TabTarget(owner, pin = true)) }
@@ -80,7 +80,7 @@ internal fun TabSelection(model: BrowserModel, request: Panel.Bulk, close: () ->
         val all = tabs.take(BATCH_LIMIT).map { it.id }.toSet()
         Row {
             Box(Modifier.weight(1f)) {
-                Option(if (ids.isNotEmpty()) "Clear selection" else if (tabs.size > BATCH_LIMIT) "First $BATCH_LIMIT" else "Select all") {
+                Option(if (ids.isNotEmpty()) "Clear selection" else if (tabs.size > BATCH_LIMIT) "Select first $BATCH_LIMIT" else "Select all") {
                     selected = if (ids.isEmpty()) all else emptySet()
                 }
             }

@@ -17,7 +17,7 @@ internal fun SettingsTransfer(model: BrowserModel, file: SettingsFile?, close: (
     if (file == null) {
         Sheet("Transfer settings", close) {
             Note("Copy the layout, Reader settings, gestures, shortcuts, Glance controls and built-in search engine to another device.")
-            Note("The file leaves out browsing data, passwords, accounts, site rules, space locks, privacy settings and custom search engines.", Muted)
+            Note("The file leaves out browsing data, passwords, accounts, link rules, site settings, space preferences, space locks, Protection and custom search engines.", Muted)
             JsonFiles(model, "settings", "mellow-settings.json", SettingsFile.LIMIT,
                 { SettingsFile.from(model.prefs).encode() })
         }
@@ -55,7 +55,12 @@ private fun describeChanges(old: Preferences, new: Preferences): List<Pair<Strin
     fun value(any: Any) = when (any) {
         is Boolean -> if (any) "On" else "Off"
         is SwipeAction -> any.title
-        is Enum<*> -> any.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+        WideSidebar.OPEN -> "Keep sidebar open"
+        WideSidebar.RAIL -> "Collapse to icons"
+        WideSidebar.HIDDEN -> "Swipe in from the edge"
+        GlanceAction.TAB -> "Open a new tab"
+        GlanceAction.PIN -> "Pin to this space"
+        GlanceAction.BACKGROUND -> "Open in the background"
         else -> any.toString()
     }
     fun change(title: String, get: (Preferences) -> Any) {
@@ -67,7 +72,7 @@ private fun describeChanges(old: Preferences, new: Preferences): List<Pair<Strin
     change("Sidebar on right") { it.rightSide }
     change("Sidebar width") { "${it.railWidth} dp" }
     change("Wide screens") { it.wideSidebar }
-    change("Separate Essentials") { it.separateEssentials }
+    change("Separate Essentials by container") { it.separateEssentials }
     change("Toolbar") { space ->
         if (space.toolbar.isEmpty()) "Default" else space.toolbar.joinToString { it.label }
     }
