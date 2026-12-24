@@ -30,6 +30,19 @@ class FinderTest {
         assertEquals(hit, index.search("giude").single())
     }
 
+    @Test fun aPinKeepsItsNameAndHomeAddressWhileVisitingAnotherSite() {
+        val id = second.active!!.id
+        val visit = pinned.navigate(id, "https://reading.example.org/", "Other site")
+        val index = FinderIndex(local.copy(sidebar = visit))
+        val hit = index.search("cafe guide").single()
+        assertEquals(id, hit.tabId)
+        assertEquals("Café guide", hit.page.title)
+        assertEquals(hit, index.search("reading").single())
+        assertEquals(hit, index.search("other site").single())
+        assertEquals("https://reading.example.org/", hit.page.url)
+        assertEquals(2, index.search("github.com").size)
+    }
+
     @Test fun fuzzyMatchingToleratesCommonEditsButExactHitsWin() {
         val index = FinderIndex(local.copy(bookmarks = listOf(Page("https://githbu.org", "Githbu"))))
         assertTrue(index.search("githbu").first().bookmark)

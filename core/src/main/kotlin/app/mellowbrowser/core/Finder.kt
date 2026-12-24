@@ -38,12 +38,13 @@ private fun String.near(other: String): Boolean {
         shorter.regionMatches(i + 2, longer, i + 2, shorter.length - i - 2)
 }
 
-private data class Entry(val suggestion: Suggestion, val order: Int) {
+private class Entry(val suggestion: Suggestion, val order: Int, alias: String) {
     val title = suggestion.page.label.take(1024).folded()
     val host = Address.host(suggestion.page.url).removePrefix("www.").folded()
     val url = suggestion.page.url.folded()
     val trail = suggestion.context.folded()
-    val words = (host + " " + title).split(wordBreak).take(48)
+    val home = alias.folded()
+    val words = (host + " " + title + " " + home).split(wordBreak).take(64)
 
     fun score(query: String, parts: List<String>): Int {
         val rating = when {
@@ -53,9 +54,10 @@ private data class Entry(val suggestion: Suggestion, val order: Int) {
             title.startsWith(query) -> 135
             host.contains(query) -> 120
             title.contains(query) -> 110
+            home.contains(query) -> 95
             url.contains(query) -> 84
             trail.contains(query) -> 72
-            parts.size > 1 && parts.all { it in title || it in host || it in trail || it in url } -> 68
+            parts.size > 1 && parts.all { it in title || it in host || it in trail || it in url || it in home } -> 68
             query.length in 4..36 && words.any(query::near) -> 42
             else -> return 0
         }
@@ -76,10 +78,12 @@ class FinderIndex(profile: Profile, remote: List<RemotePage> = emptyList()) {
     private val entries = buildList {
         val s = profile.sidebar
         val seen = hashSetOf<String>()
-        fun addEntry(match: Suggestion) {
+        fun key(url: String) = if (url.endsWith('/') && url.dropLast(1) == Address.origin(url)) url.dropLast(1) else url
+        fun addEntry(match: Suggestion, pin: ZenRecord? = null) {
             val url = Address.web(match.page.url) ?: return
-            val key = if (url.endsWith('/') && url.dropLast(1) == Address.origin(url)) url.dropLast(1) else url
-            if (seen.add(key) || match.tabId != null) add(Entry(match, size))
+            if (seen.add(key(url)) || match.tabId != null) add(Entry(match, size,
+                pin?.let { "${it.label} ${it.url} ${s.page(it).label}" }.orEmpty()))
+            if (pin != null) seen.add(key(pin.url))
         }
         for (tab in s.items.values) if (tab.isTab) {
             val space = s.items[tab.space]
@@ -94,8 +98,11 @@ class FinderIndex(profile: Profile, remote: List<RemotePage> = emptyList()) {
             val container = tab.container?.let { s.items[it]?.label ?: it }
             val trail = listOfNotNull(if (tab.essential) "Essentials" else space?.label) + parents.asReversed() +
                 listOfNotNull(container)
-            addEntry(Suggestion(s.page(tab), tabId = tab.id, spaceId = space?.id,
-                context = trail.joinToString(" › ")))
+            val pin = tab.takeIf { it.pinned && it.id in s.visitedPins }
+            val page = s.page(tab)
+            val label = pin?.data?.text("staticLabel")?.takeIf(String::isNotBlank)
+            addEntry(Suggestion(if (label == null) page else page.copy(title = label),
+                tabId = tab.id, spaceId = space?.id, context = trail.joinToString(" › ")), pin)
         }
         if (profile.preferences.syncTabs) for ((device, page) in remote) {
             addEntry(Suggestion(page, remoteDevice = device, context = device))
