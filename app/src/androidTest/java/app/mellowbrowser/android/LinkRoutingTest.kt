@@ -72,11 +72,17 @@ class LinkRoutingTest {
             TestSite {
                 """
                 <meta name="viewport" content="width=device-width">
-                <a href="${target.origin}/clicked" style="position:fixed;inset:0">Go</a>
+                <a id="open" href="${target.origin}/clicked" style="position:fixed;inset:0">Go</a>
                 <script>
-                function ready() {
-                  if (!document.hasFocus() || document.hidden) requestAnimationFrame(ready);
-                  else requestAnimationFrame(() => { document.title = 'Tap'; });
+                // The first layout may precede the surface swap and the scanner dialog's dismissal.
+                let visibleSince = null;
+                function ready(now) {
+                  const link = document.getElementById("open");
+                  const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+                  if (!document.hasFocus() || document.hidden || hit !== link) visibleSince = null;
+                  else if (visibleSince === null) visibleSince = now;
+                  else if (now - visibleSince >= 350) { document.title = "Tap"; return; }
+                  requestAnimationFrame(ready);
                 }
                 requestAnimationFrame(ready);
                 </script>
@@ -105,11 +111,7 @@ class LinkRoutingTest {
                         model.open(start.origin.replace("127.0.0.1", "localhost") + "/start")
                     }
                     ui.waitUntil(15_000) { model.pool.active?.let { it.progress == 100 && it.page.title == "Tap" } == true }
-                    ui.onRoot().performTouchInput {
-                        down(center)
-                        advanceEventTime(80)
-                        up()
-                    }
+                    tapWebPage()
                     ui.waitUntil(15_000) { model.pool.active?.page?.title == "clicked" }
                     ui.runOnIdle {
                         assertEquals(folder, model.sidebar.active!!.folder)
