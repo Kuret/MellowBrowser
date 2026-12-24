@@ -3,7 +3,11 @@ package app.mellowbrowser.android
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
@@ -48,10 +52,74 @@ class FloatingFinderTest {
         assertEquals(profile.sidebar.active!!.id, picked?.tabId)
     }
 
+    @Test fun selectingAnEngineDoesNotChangeTheDefault() {
+        val profile = Profile()
+        var result: SearchInput? = null
+        ui.setContent { MellowTheme { FloatingFinder("", profile, {}, { result = it }, {}) } }
+        ui.onNodeWithContentDescription("Search with DuckDuckGo").performClick()
+        ui.onNodeWithText("Kagi").performClick()
+        ui.onNodeWithContentDescription("Search or enter address").apply {
+            performTextInput("coffee beans")
+            performImeAction()
+        }
+        assertEquals("https://kagi.com/search?q=coffee+beans", result?.resolve())
+        assertEquals("DuckDuckGo", profile.preferences.defaultEngine.label)
+    }
+
+    @Test fun suggestionsRespectProviderChoiceCancellationAndDisabling() {
+        val enabled = Profile(preferences = Preferences(suggestKey = "g"))
+        val profile = mutableStateOf(enabled)
+        val privateMode = mutableStateOf(false)
+        val calls = mutableListOf<SuggestRequest>()
+        val first = CompletableDeferred<List<String>>()
+        var result: SearchInput? = null
+        ui.setContent {
+            MellowTheme {
+                FloatingFinder("", profile.value, {}, { result = it }, {}, privateMode = privateMode.value,
+                    suggest = { request ->
+                        calls.add(request)
+                        if (request.query == "first") withContext(NonCancellable) { first.await() }
+                        else listOf("second search")
+                    })
+            }
+        }
+        val field = ui.onNodeWithContentDescription("Search or enter address")
+        field.performTextInput("first")
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(600)
+        ui.waitForIdle()
+        assertEquals("Google", calls.single().label)
+        field.performTextReplacement("second")
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(600)
+        ui.waitForIdle()
+        ui.onNodeWithText("second search").assertIsDisplayed()
+        first.complete(listOf("late reply"))
+        ui.onNodeWithText("late reply").assertDoesNotExist()
+        ui.onNodeWithText("second search").performClick()
+        assertEquals("https://duckduckgo.com/?q=second+search", result?.resolve())
+        field.performTextReplacement("https://example.com/secret")
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(600)
+        ui.waitForIdle()
+        privateMode.value = true
+        field.performTextReplacement("private")
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(600)
+        ui.waitForIdle()
+        profile.value = Profile()
+        privateMode.value = false
+        field.performTextReplacement("disabled")
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(600)
+        ui.waitForIdle()
+        assertEquals(listOf("first", "second"), calls.map { it.query })
+    }
+
     @Test fun addressSelectionIsReplacedByTheFirstKeystroke() {
         var value = ""
         ui.setContent {
-            MellowTheme { FloatingFinder("https://current.example", Profile(), {}, { value = it }, {}) }
+            MellowTheme { FloatingFinder("https://current.example", Profile(), {}, { value = it.query }, {}) }
         }
         ui.onNodeWithContentDescription("Search or enter address").apply { performTextInput("next.example"); performImeAction() }
         assertEquals("next.example", value)

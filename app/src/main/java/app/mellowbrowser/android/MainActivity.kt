@@ -149,9 +149,23 @@ private fun BrowserWindow(model: BrowserModel) {
                             }, containerColor = Paper, contentColor = Bright) { Text(undo.label) }
                     }
                     if (finder != null) key(finder) {
-                        FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit) {
-                            if (it.tabId != null) model.select(requireNotNull(it.tabId)) else model.submit(it.page.url)
+                        val devices = model.library.snapshot.devices
+                        val remote = remember(devices, model.prefs.syncTabs, model.sync.connected) {
+                            if (model.prefs.syncTabs && model.sync.connected) devices.flatMap { device ->
+                                device.tabs.map { app.mellowbrowser.core.RemotePage(device.device, it) }
+                            } else emptyList()
                         }
+                        FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit,
+                            pick = { match ->
+                                when {
+                                    match.tabId != null -> model.select(requireNotNull(match.tabId))
+                                    match.remoteDevice != null -> {
+                                        model.dismiss()
+                                        model.panel = Panel.PickSpace(match.page.url)
+                                    }
+                                    else -> model.submit(match.page.url)
+                                }
+                            }, remote = remote)
                     }
                     model.glances.current?.let { preview -> key(preview) { GlanceCard(model, preview) } }
                 }
