@@ -26,6 +26,7 @@ data class Profile(
     val preferences: Preferences = Preferences(),
     val history: List<Page> = emptyList(),
     val bookmarks: List<Page> = emptyList(),
+    val closed: List<ClosedTab> = emptyList(),
     val icons: Map<String, String> = emptyMap(),
     val checkpoint: Checkpoint? = null,
     val syncedAt: Long = 0,
