@@ -14,6 +14,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
         Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
+        is Panel.Transfer -> SettingsTransfer(model, panel.file, close)
         Panel.Controls -> ControlSettings(model, close)
         Panel.GlanceSettings -> GlanceSettings(model, close)
         Panel.Rules -> LinkRules(model, close)
@@ -217,6 +218,9 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        if (!model.privateMode && !model.recovering) {
+            Option("Transfer settings", Glyph.OpenFolder) { model.panel = Panel.Transfer() }
+        }
         Option("Diagnostics", Glyph.Info) { model.panel = Panel.Diagnostics }
         Option("Recovery mode", Glyph.Shield, "Start with a blank tab and extensions disabled.") {
             model.panel = Panel.Confirm("Pause sync and start recovery mode? Your current session will be saved.", "Start") {

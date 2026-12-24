@@ -27,6 +27,7 @@ internal sealed interface Panel {
     data object Rules : Panel
     data object GlanceSettings : Panel
     data object Controls : Panel
+    data class Transfer(val file: SettingsFile? = null) : Panel
     data class RouteEditor(val domain: String = "", val old: String? = null, val url: String? = null) : Panel
     data object Search : Panel
     class Scan : Panel

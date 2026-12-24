@@ -56,7 +56,7 @@ internal fun BrowserModel.shortcut(command: Shortcut) {
     }
 }
 
-private val Shortcut.title get() = when (this) {
+internal val Shortcut.title get() = when (this) {
     Shortcut.PRIVATE_TAB -> "New private tab"
     Shortcut.NEW_TAB -> "New tab"
     Shortcut.REOPEN -> "Reopen closed tab"
@@ -72,7 +72,7 @@ private val Shortcut.title get() = when (this) {
     Shortcut.PREVIOUS_SPACE -> "Previous space"
 }
 
-private val SwipeAction.title get() = when (this) {
+internal val SwipeAction.title get() = when (this) {
     SwipeAction.SPACES -> "Switch spaces"
     SwipeAction.TABS -> "Switch tabs"
     SwipeAction.HISTORY -> "Go back or forward"
