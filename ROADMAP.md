@@ -4,53 +4,54 @@ Start from [0.1.0](CHANGELOG.md). The six phases below follow the order
 we plan to build and test them. Maintenance runs throughout. Check off
 an item after testing its behavior and, where applicable, recovery.
 
-**First milestone** — import a Zen sidebar, inspect pending changes and
-restore the previous sidebar without sending any edits to the desktop.
-Then verify two-way sync with a disposable profile.
+**0.2.0** implements the first phase. Tests cover imports, pending
+changes and two-way sync against a simulated storage service with synthetic
+records. Live account testing, 1Password matching and an Android upgrade
+from a previous signed release still need separate verification.
 
 See [research and design decisions](docs/roadmap-notes.md) for Zen themes,
 Mods, desktop tabs, 1Password and updates.
 
 ## Phase 1 — Everyday browsing and recovery
 
-- [ ] **Sync safety.** Add a download-only mode for Zen Sync, a preview
+- [x] **Sync safety.** Add a download-only mode for Zen Sync, a preview
   of pending changes and rotating encrypted sidebar snapshots. Pause
   batches above the proportional limit or 25 removals, whichever is lower.
   Show affected items and allow a fresh import. Keep Firefox Sync choices
   separate and explain which collections can still upload.
-- [ ] **Session persistence.** Restore back and forward history and scroll
+- [x] **Session persistence.** Restore back and forward history and scroll
   position after a tab unloads or Android stops the process. Store supported
   session state locally under encryption. Fall back to the saved URL when
   state is missing or incompatible. Preserve the original pinned address.
-- [ ] **Recently closed tabs.** Offer Undo, a bounded local list and
+- [x] **Recently closed tabs.** Offer Undo, a bounded local list and
   Ctrl+Shift+T. Restore the original space, folder and container where
   possible. Ask for a destination if one disappeared. Respect history
   clearing and keep private sessions out of the list.
-- [ ] **Site permissions.** Handle camera, microphone, location and
+- [x] **Site permissions.** Handle camera, microphone, location and
   notification requests with the requesting origin visible. Coordinate
   Android and site permissions. Allow one-time access, denial and revocation.
 - [ ] **Password managers.** Prioritize [1Password](docs/roadmap-notes.md#1password)
   with Android Autofill. Test filling and saving on unrelated sites with
   the signed app. Verify that suggestions follow the website after a tab
   switch. Keep password storage in the chosen manager.
-- [ ] **Find in page.** Add Ctrl+F and a menu action, match highlighting,
+- [x] **Find in page.** Add Ctrl+F and a menu action, match highlighting,
   a match count and previous and next controls. Clear highlights on close.
-- [ ] **App links.** Support opening eligible links in installed apps,
+- [x] **App links.** Support opening eligible links in installed apps,
   staying in Mellow and remembering a site choice. Handle missing apps,
   redirects and links that bounce back to the browser.
-- [ ] **Per-site protections.** Add site exceptions to tracking protection
+- [x] **Per-site protections.** Add site exceptions to tracking protection
   and the built-in ad filter. Show what is disabled and let the user
   restore defaults or clear site data with the affected scope visible.
 - [ ] **Automatic updates.** Check GitHub Releases, offer automatic downloads
   and verify the signed APK before invoking Android’s installer. Handle
   confirmation, cancellation, interrupted downloads and failed verification.
   Keep existing profiles intact when upgrading.
-- [ ] **Site settings.** Open [one panel](docs/roadmap-notes.md#site-settings-and-recovery)
+- [x] **Site settings.** Open [one panel](docs/roadmap-notes.md#site-settings-and-recovery)
   from the address field. Show the space, container, permissions,
-  protection, routing and desktop mode for this site. Allow a one-time
-  override. Keep forgetting choices separate from clearing cookies.
-- [ ] **Recovery launch.** Start on a blank page with sync paused,
-  the default appearance and user extensions disabled. Preserve the
+  protection, routing and **Desktop site** choice. Allow a one-time
+  override. Let people forget site settings without clearing cookies.
+- [x] **Recovery launch.** Start on a blank tab with sync paused,
+  the default appearance and user-installed extensions disabled. Preserve the
   session. Let people reopen tabs individually, disable a troublesome
   customization or return to their previous session.
 
@@ -175,7 +176,7 @@ that a link opens once and the picker closes after selection.
   and site storage. Clear them when the last related tab closes and clean
   up orphaned contexts after an interrupted shutdown. Support both rule
   modes below and an explicit one-time override.
-- [ ] **Per-site desktop mode.** Automatically remember the **Desktop
+- [x] **Per-site desktop mode.** Automatically remember the **Desktop
   site** toggle for the current domain. In Settings, let people add
   domains or forget remembered choices. Keep private overrides temporary.
 - [ ] **Tracking parameters and cookie banners.** Expose a switch for
@@ -195,7 +196,7 @@ desktop-mode exception that is later removed.
 
 ## Maintenance throughout
 
-- [ ] **GeckoView updates.** Check stable releases automatically. Allow a
+- [x] **GeckoView updates.** Check stable releases automatically. Allow a
   [dedicated engine maintenance release](docs/roadmap-notes.md#engine-and-application-updates)
   between feature releases. Test the Mozilla dependencies together and
   keep the source notices current.
@@ -203,16 +204,16 @@ desktop-mode exception that is later removed.
   wide-screen tests, including checks on an optimized build, before
   publishing. Keep signing secrets in the separate release job. Run
   external-service checks separately.
-- [ ] **Desktop compatibility.** Run the [Zen round trip](tools/zen_roundtrip.mjs)
+- [x] **Desktop compatibility.** Run the [Zen round trip](tools/zen_roundtrip.mjs)
   against the pinned revision and check newer Zen releases automatically.
   Isolate upstream code from credentials. Flag changes to the protocol,
   ordering, themes, containers or split records.
-- [ ] **Adaptive memory use.** Replace the fixed six-session limit with
+- [x] **Adaptive memory use.** Replace the fixed six-session limit with
   a budget based on available RAM and memory pressure. Give visible panes,
   active playback and unfinished work priority. Save state before unloading.
 - [ ] **Size and speed.** Track signed APK size, cold startup, time to
   first usable page and tab-switch latency on consistent devices. Record a
   baseline before setting regression thresholds.
-- [ ] **Local diagnostics.** Show app and engine versions, sync status,
+- [x] **Local diagnostics.** Show app and engine versions, sync status,
   reasons for paused uploads and extension errors. Exclude URLs, titles, credentials
   and account identifiers. Let the user inspect any report before sharing.
