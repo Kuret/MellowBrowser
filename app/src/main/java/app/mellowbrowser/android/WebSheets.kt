@@ -1,7 +1,6 @@
 package app.mellowbrowser.android
 
 import android.net.Uri
-import android.webkit.URLUtil
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
@@ -16,18 +15,19 @@ import org.mozilla.geckoview.GeckoSession.PromptDelegate.*
 @Composable
 internal fun DownloadSheet(model: BrowserModel) {
     val file = model.file ?: return
-    val mime = file.headers["Content-Type"]?.substringBefore(';')?.takeIf { "/" in it } ?: "application/octet-stream"
-    val name = remember(file) {
-        URLUtil.guessFileName(file.uri, file.headers["Content-Disposition"], mime)
-            .substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).take(200).ifBlank { "download" }
-    }
-    val picker = rememberLauncherForActivityResult(CreateDocument(mime)) { uri ->
+    val name = remember(file) { file.filename }
+    val picker = rememberLauncherForActivityResult(CreateDocument(file.mime)) { uri ->
         if (model.file === file) model.saveDownload(uri?.takeIf { it.scheme == "content" })
     }
     Sheet("Download file", { model.saveDownload(null) }) {
         Note(name)
         Note(Address.host(file.uri), Muted)
-        Primary("Save as…") { picker.launch(name) }
+        Primary("Save as…") {
+            try { picker.launch(name) } catch (_: android.content.ActivityNotFoundException) {
+                model.saveDownload(null)
+                model.notice("No file picker available")
+            }
+        }
     }
 }
 

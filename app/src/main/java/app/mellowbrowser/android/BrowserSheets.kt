@@ -19,6 +19,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Split -> SplitSheet(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
         Panel.Diagnostics -> Diagnostics(model, close)
+        Panel.Downloads -> DownloadsSheet(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Search -> SearchSettings(model, close)
@@ -118,6 +119,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             model.drawer = true
         }
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
+        Option("Downloads", Glyph.Down) { model.panel = Panel.Downloads }
         Option("History", Glyph.Clock) { model.panel = Panel.History }
         Option("Recently closed", Glyph.Reload, enabled = model.profile.closed.isNotEmpty()) { model.panel = Panel.Closed }
         if (model.sync.connected && model.prefs.syncTabs) {

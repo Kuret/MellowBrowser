@@ -19,6 +19,7 @@ internal sealed interface Panel {
     data object Sync : Panel
     data object SyncPreview : Panel
     data object Diagnostics : Panel
+    data object Downloads : Panel
     data object Updates : Panel
     data object Settings : Panel
     data object Rules : Panel
@@ -87,6 +88,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val panes = Panes(this)
     val metrics = (application as MellowBrowser).metrics
     var switchStarted = 0L
+    val downloads = (application as MellowBrowser).downloads
     val updates = (application as MellowBrowser).updates
     val links = AppLinks(application, { profile.site(it).linkApp }, { url, target ->
         Address.domain(url)?.let { setSite(it, profile.site(url).copy(linkApp = target)) }
@@ -179,6 +181,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun closePrivate() {
         if (privateMode) switchWindow(false)
         pool.discardPrivate()
+        downloads.forgetPrivate()
         ephemeral = null
         privatePositions = SidebarPositions()
         dismiss()
@@ -498,6 +501,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             if (pendingIntents.size < 24) pendingIntents.addLast(intent)
             return
         }
+        if (intent.action == OPEN_DOWNLOADS) {
+            if (sync.signingIn == null) panel = Panel.Downloads
+            return
+        }
         val text = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString
             Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -639,24 +646,22 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     override fun linkMenu(url: String) { panel = Panel.Link(url) }
 
     override fun download(response: WebResponse) {
-        if (file != null) response.body?.close() else file = response
+        if (response.body == null) return notice("Download unavailable")
+        if (file != null) {
+            response.body?.close()
+            notice("Finish choosing where to save the previous file first.")
+        } else file = response
     }
 
     fun saveDownload(uri: Uri?) {
-        val body = file?.body
+        val response = file ?: return
         file = null
-        if (body == null) return
-        val resolver = getApplication<Application>().contentResolver
-        viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    body.use { stream ->
-                        if (uri != null) checkNotNull(resolver.openOutputStream(uri)).use { stream.copyTo(it) }
-                    }
-                }.isSuccess
-            }
-            if (uri != null) notice(if (saved) "Download saved" else "Download failed")
+        if (uri == null) {
+            response.body?.close()
+            return
         }
+        if (downloads.begin(response, uri, privateMode) == null) notice("Couldn’t start download")
+        else panel = Panel.Downloads
     }
 
     override fun onCleared() {
@@ -664,6 +669,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         sync.close()
         addons.close()
         pool.close()
+        downloads.forgetPrivate()
         file?.body?.close()
         store.finish()
     }
