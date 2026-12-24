@@ -82,6 +82,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.window:window:1.5.1")
+    implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
