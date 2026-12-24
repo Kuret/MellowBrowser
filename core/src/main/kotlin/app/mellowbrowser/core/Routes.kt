@@ -39,38 +39,86 @@ data class Destination(val kind: DestinationKind, val id: String = "") {
 }
 
 @Serializable
-data class LinkRule(val domain: String, val subdomains: Boolean, val destination: Destination) {
+data class LinkRule(
+    val domain: String,
+    val subdomains: Boolean,
+    val destination: Destination,
+    val path: String = "",
+    val httpsOnly: Boolean = false,
+) {
+    // Unqualified domains keep their original keys, including in old profiles.
+    val key get() = (if (httpsOnly) "https://" else "") + domain + path
+
     companion object {
-        fun create(host: String, includeSubs: Boolean, destination: Destination): LinkRule? {
+        fun create(host: String, includeSubs: Boolean, destination: Destination,
+                   pattern: String = "", httpsOnly: Boolean = false): LinkRule? {
             val domain = Address.siteKey(host) ?: return null
             if (includeSubs && !supportsSubdomains(domain)) return null
-            return LinkRule(domain, includeSubs, destination)
+            val path = normalizePattern(pattern) ?: return null
+            return LinkRule(domain, includeSubs, destination, path, httpsOnly)
         }
 
         fun supportsSubdomains(host: String) =
             '.' in host && !host.startsWith('[') && host.any { it in 'a'..'z' }
+
+        fun normalizePattern(input: String): String? {
+            val value = input.trim()
+            if (value.isEmpty()) return ""
+            if (!value.startsWith('/') || value.startsWith("//") || '#' in value ||
+                value.length > 512 || value.count { it == '*' } > 12 || "**" in value) return null
+            val prefix = "https://example.org"
+            val path = Address.web(prefix + value)?.removePrefix(prefix) ?: return null
+            return path.takeIf { it.length <= 512 && it.substringBefore('?').split('/').none { part ->
+                part == "." || part == ".."
+            } }
+        }
     }
 
     fun matches(host: String): Boolean = domain == host ||
         (subdomains && supportsSubdomains(domain) && host.endsWith(".$domain"))
+
+    internal fun accepts(host: String, uri: java.net.URI): Boolean {
+        if (!matches(host) || httpsOnly && !uri.scheme.equals("https", true)) return false
+        if (path.isEmpty()) return true
+        val request = uri.rawPath.orEmpty().ifEmpty { "/" }
+        if ('?' !in path) return glob(path, request)
+        val query = uri.rawQuery ?: return false
+        return glob(path.substringBefore('?'), request) && glob(path.substringAfter('?'), query)
+    }
+}
+
+// '*' matches text inside a single URL component. All other characters are literal.
+private fun glob(pattern: String, value: String): Boolean {
+    if ('*' !in pattern) return pattern == value
+    val pieces = pattern.split('*')
+    if (!value.startsWith(pieces.first()) || !value.endsWith(pieces.last())) return false
+    var offset = pieces.first().length
+    for (i in 1 until pieces.lastIndex) {
+        val at = value.indexOf(pieces[i], offset)
+        if (at < 0) return false
+        offset = at + pieces[i].length
+    }
+    return offset <= value.length - pieces.last().length
 }
 
 fun Profile.saveRule(rule: LinkRule, previous: String? = null): Profile {
-    val safe = LinkRule.create(rule.domain, rule.subdomains, rule.destination) ?: return this
-    if (previous != null && previous != safe.domain && safe.domain in routes) return this
-    return copy(routes = routes.minus(previous.orEmpty()) + (safe.domain to safe))
+    val safe = LinkRule.create(rule.domain, rule.subdomains, rule.destination, rule.path, rule.httpsOnly) ?: return this
+    if (previous != null && previous != safe.key && safe.key in routes) return this
+    return copy(routes = routes.minus(previous.orEmpty()) + (safe.key to safe))
 }
 
+private val specificity = compareBy<LinkRule>(
+    { it.domain.length }, { it.path.isNotEmpty() }, { '*' !in it.path.substringBefore('?') },
+    { it.path.count { c -> c != '*' } }, { -it.path.count { c -> c == '*' } }, { it.httpsOnly },
+).thenByDescending { it.key }
+
 fun Profile.rule(url: String): LinkRule? {
-    val domain = Address.domain(url) ?: return null
-    routes[domain]?.takeIf { it.domain == domain }?.let { return it }
-    var parent = domain
-    while ('.' in parent) {
-        parent = parent.substringAfter('.')
-        val match = routes[parent] ?: continue
-        if (match.domain == parent && match.matches(domain)) return match
-    }
-    return null
+    if (routes.isEmpty()) return null
+    val safe = Address.web(url) ?: return null
+    val uri = java.net.URI(safe)
+    val host = uri.host.lowercase().trimEnd('.')
+    return routes.asSequence().filter { (key, rule) -> key == rule.key && rule.accepts(host, uri) }
+        .map { it.value }.maxWithOrNull(specificity)
 }
 
 enum class LinkReason { ONCE, RULE, DEFAULT, MISSING, BOUNCED }
