@@ -60,13 +60,18 @@ internal fun checkPopup(ui: ComposeTestRule, model: BrowserModel, wide: Boolean,
         } finally {
             ui.runOnIdle {
                 addons.closePopup()
-                addons.installed.find { it.id == id }?.let { addons.remove(it) }
+                addons.prompt?.answer?.invoke(false)
                 model.dismiss()
                 model.configure(prefs)
                 model.change(original)
                 model.forget()
             }
+            // Recreating the activity can start a foreground update. Gecko must
+            // finish it before removal, or uBlock will affect later navigation tests.
+            ui.waitUntil(30_000) { !model.addonUpdates.running && !addons.busy }
+            ui.runOnIdle { addons.installed.find { it.id == id }?.let { addons.remove(it) } }
             ui.waitUntil(30_000) { !addons.busy }
+            ui.runOnIdle { assertTrue(addons.installed.none { it.id == id }) }
         }
     }
 }
