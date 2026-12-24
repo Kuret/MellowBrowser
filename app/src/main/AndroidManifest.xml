@@ -3,7 +3,8 @@
     <application
         android:name=".MellowBrowser"
         android:allowBackup="false"
-        android:enableOnBackInvokedCallback="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:label="Mellow Browser"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/MellowTheme"
