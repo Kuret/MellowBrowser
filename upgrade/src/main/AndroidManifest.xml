@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <package android:name="app.mellowbrowser.android.smoke" />
+        <package android:name="app.mellowbrowser.android" />
     </queries>
     <application android:allowBackup="false" android:label="Mellow Browser upgrade test" />
 </manifest>

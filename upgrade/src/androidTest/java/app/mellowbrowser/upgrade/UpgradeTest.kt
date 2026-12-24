@@ -1,14 +1,19 @@
 package app.mellowbrowser.upgrade
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.accessibility.AccessibilityNodeInfo
 import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -17,8 +22,9 @@ import org.junit.runner.RunWith
 class UpgradeTest {
     private val runner = InstrumentationRegistry.getInstrumentation()
     private val phone = UiDevice.getInstance(runner)
-    private val app = "app.mellowbrowser.android.smoke"
-    private val network = InstrumentationRegistry.getArguments().getString("network") == "true"
+    private val published = InstrumentationRegistry.getArguments().getString("published") == "true"
+    private val app = if (published) "app.mellowbrowser.android" else "app.mellowbrowser.android.smoke"
+    private val network = !published && InstrumentationRegistry.getArguments().getString("network") == "true"
 
     private fun version(): Long? = try {
         runner.targetContext.packageManager.getPackageInfo(app, PackageManager.PackageInfoFlags.of(0))
@@ -41,14 +47,72 @@ class UpgradeTest {
         return checkNotNull(version())
     }
 
-    private fun find(selector: BySelector): UiObject2 =
-        checkNotNull(phone.wait(Until.findObject(selector), 25_000)) { "Missing $selector" }
+    private fun find(selector: BySelector, timeout: Long = 25_000): UiObject2 =
+        checkNotNull(phone.wait(Until.findObject(selector), timeout)) { "Missing $selector" }
 
     private fun openSidebar() {
         runner.targetContext.startActivity(Intent(Intent.ACTION_MAIN)
             .setClassName(app, "app.mellowbrowser.android.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         find(By.desc("Show sidebar")).click()
+    }
+
+    private fun choose(label: String) {
+        val item = By.text(label)
+        repeat(5) {
+            phone.wait(Until.findObject(item), 1_500)?.let { it.click(); return }
+            find(By.scrollable(true)).scroll(Direction.DOWN, .7f)
+        }
+        find(item).click()
+    }
+
+    /** Exercise the published ARM64 app, including the Android confirmation and retry. */
+    private fun updateFromBrowser(oldCode: Long) {
+        find(By.desc("Hide sidebar")).click()
+        find(By.desc("Menu")).click()
+        choose("Settings")
+        choose("Browser updates")
+        find(By.text("Download update")).click()
+        find(By.text("Pause download")).click()
+        find(By.text("Download update"))
+        choose("Download automatically")
+        choose("Check for updates")
+        val install = find(By.text("Install update"), 150_000)
+        val target = find(By.textStartsWith("Available · ")).text.split("·")[1].trim()
+        install.click()
+
+        // Only the disposable API 35 image gets this permission.
+        find(By.text("Mellow Browser"))
+        find(By.text("Allow from this source"))
+        val source = find(By.pkg("com.android.settings").checkable(true))
+        if (!source.isChecked) source.click()
+        phone.waitForIdle()
+        phone.pressBack()
+        find(By.text("Update"))
+        find(By.text("Cancel")).click()
+        find(By.text("Installation cancelled."))
+        check(version() == oldCode)
+        choose("Install update")
+        // PackageManager can report the new version before it is ready to launch.
+        val context = runner.targetContext
+        val installed = CountDownLatch(1)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.data?.schemeSpecificPart == app) installed.countDown()
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_PACKAGE_REPLACED).apply { addDataScheme("package") }
+        context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        try {
+            find(By.text("Update")).click()
+            check(installed.await(60, TimeUnit.SECONDS))
+        } finally {
+            context.unregisterReceiver(receiver)
+        }
+        val pkg = context.packageManager.getPackageInfo(app, PackageManager.PackageInfoFlags.of(0))
+        check(pkg.versionName == target && pkg.longVersionCode > oldCode)
+        phone.pressHome()
+        phone.waitForIdle()
     }
 
     private fun startLogin() {
@@ -77,6 +141,7 @@ class UpgradeTest {
 
     @Test fun preservesEncryptedSpacesAcrossAnOptimizedApkUpgrade() {
         check(Build.HARDWARE in setOf("ranchu", "goldfish") && version() == null)
+        if (published) check("arm64-v8a" in Build.SUPPORTED_ABIS)
         val oldCode = install("previous.apk")
         openSidebar()
         find(By.desc("New space")).click()
@@ -87,9 +152,13 @@ class UpgradeTest {
             startLogin() // Cache the old built-in extension before the update.
             find(By.desc("Close")).click()
         }
-        phone.pressHome()
-        phone.waitForIdle()
-        check(install("current.apk") > oldCode)
+        if (published) {
+            updateFromBrowser(oldCode)
+        } else {
+            phone.pressHome()
+            phone.waitForIdle()
+            check(install("current.apk") > oldCode)
+        }
         openSidebar()
         find(By.desc("Upgrade example"))
         find(By.text("Upgrade example"))

@@ -1,27 +1,46 @@
 #!/usr/bin/env bash
-# Build the previous tag in a temporary directory, using the same machine-local
-# test certificate as the current tree. Only Gradle-managed devices are involved.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+published=false
+if [[ ${1:-} == --published ]]; then
+    published=true
+    shift
+    : "${1:?Specify an earlier published release tag}"
+fi
 previous="${1:-$(git tag -l 'v*' --sort=-version:refname | head -1)}"
 [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-commit=$(git rev-parse --verify "refs/tags/$previous^{commit}")
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-mkdir "$stage/previous" "$stage/apks"
-git archive "$commit" | tar -xf - -C "$stage/previous"
-(cd "$stage/previous" && ./gradlew --console=plain :app:assembleSmoke)
-./gradlew --console=plain :app:assembleSmoke
-cp "$stage/previous/app/build/outputs/apk/smoke/app-smoke.apk" "$stage/apks/previous.apk"
-cp app/build/outputs/apk/smoke/app-smoke.apk "$stage/apks/current.apk"
-for apk in "$stage"/apks/*.apk; do
-    "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" > "$stage/info"
-    grep -Fq "package: name='app.mellowbrowser.android.smoke'" "$stage/info"
-    grep -Fxq "native-code: 'x86_64'" "$stage/info"
-done
+mkdir "$stage/apks"
+if [[ $published == true ]]; then
+    # This optional test runs the real updater in a fresh emulator with ARM translation.
+    apk="$stage/apks/previous.apk"
+    tools="$ANDROID_HOME/build-tools/37.0.0"
+    curl --fail --show-error --silent --location --proto '=https' --retry 2 -o "$apk" \
+        "https://github.com/Kuret/MellowBrowser/releases/download/$previous/MellowBrowser-${previous#v}-arm64-v8a.apk"
+    "$tools/apksigner" verify --print-certs "$apk" > "$stage/identity"
+    signer=$(sed -n 's/^.* certificate SHA-256 digest: //p' "$stage/identity")
+    test "$signer" = 92c25b7291659b10cc3e6beef1cadce118a034783a073efa4844b56013c67fad
+    "$tools/aapt" dump badging "$apk" > "$stage/info"
+    grep -Fq "package: name='app.mellowbrowser.android'" "$stage/info"
+    grep -Fq "versionName='${previous#v}'" "$stage/info"
+else
+    mkdir "$stage/previous"
+    commit=$(git rev-parse --verify "refs/tags/$previous^{commit}")
+    git archive "$commit" | tar -xf - -C "$stage/previous"
+    (cd "$stage/previous" && ./gradlew --console=plain :app:assembleSmoke)
+    ./gradlew --console=plain :app:assembleSmoke
+    cp "$stage/previous/app/build/outputs/apk/smoke/app-smoke.apk" "$stage/apks/previous.apk"
+    cp app/build/outputs/apk/smoke/app-smoke.apk "$stage/apks/current.apk"
+    for apk in "$stage"/apks/*.apk; do
+        "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" > "$stage/info"
+        grep -Fq "package: name='app.mellowbrowser.android.smoke'" "$stage/info"
+        grep -Fxq "native-code: 'x86_64'" "$stage/info"
+    done
+fi
 ./gradlew --console=plain :upgrade:phoneDebugAndroidTest --rerun \
-    "-PupgradeApks=$stage/apks" \
+    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" \
     "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}" \
     -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 

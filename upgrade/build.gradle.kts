@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
 }
 
+val published = providers.gradleProperty("publishedUpgrade").orNull == "true"
+
 android {
     namespace = "app.mellowbrowser.upgrade"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -9,13 +11,14 @@ android {
         minSdk = 35
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["published"] = published.toString()
     }
     androidResources.noCompress += "apk"
     sourceSets["androidTest"].assets.srcDir(providers.gradleProperty("upgradeApks").get())
     testOptions.managedDevices.localDevices.create("phone") {
         device = "Pixel 6"
         apiLevel = 35
-        systemImageSource = "aosp-atd"
+        systemImageSource = if (published) "google" else "aosp-atd"
         testedAbi = "x86_64"
     }
     compileOptions {
