@@ -18,6 +18,8 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Diagnostics -> Diagnostics(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
+        Panel.Search -> SearchSettings(model, close)
+        is Panel.EngineEditor -> EngineEditor(model, panel.engine)
         Panel.Toolbar -> ToolbarEditor(model, close)
         is Panel.Appearance -> AppearanceSheet(model, panel.space, close)
         Panel.Sync -> SyncSheet(model, close)
@@ -141,10 +143,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         Slider(width, onValueChange = { width.value = it }, modifier = Modifier.padding(horizontal = 12.dp),
             onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
         Line()
-        Section("Search engine")
-        for (engine in SearchEngine.entries) {
-            ChoiceLine(engine.label, engine == prefs.search) { model.configure(prefs.copy(search = engine)) }
-        }
+        Option("Search", Glyph.Find, prefs.defaultEngine.label) { model.panel = Panel.Search }
         Line()
         Option("Password managers", Glyph.Locked) { model.panel = Panel.Passwords }
         Option("Desktop sites", Glyph.Terminal) { model.panel = Panel.DesktopSites }

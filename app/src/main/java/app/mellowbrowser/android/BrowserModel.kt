@@ -21,6 +21,8 @@ internal sealed interface Panel {
     data object Diagnostics : Panel
     data object Updates : Panel
     data object Settings : Panel
+    data object Search : Panel
+    data class EngineEditor(val engine: Engine? = null) : Panel
     data object Toolbar : Panel
     data class Appearance(val space: String) : Panel
     data object Passwords : Panel
@@ -338,10 +340,12 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         finder = Finder(initial ?: item?.let { sidebar.page(it).url }.orEmpty(), item?.id)
     }
 
-    fun submit(input: String) {
-        val url = Address.resolve(input, prefs.search)
+    fun submit(input: String) = submit(prefs.input(input))
+
+    fun submit(input: SearchInput) {
+        val url = input.resolve()
         if (url == null) {
-            if (input.isNotBlank()) notice("Couldn’t open that address")
+            if (input.query.isNotBlank()) notice("Couldn’t open that address")
             return
         }
         val current = pool.active
