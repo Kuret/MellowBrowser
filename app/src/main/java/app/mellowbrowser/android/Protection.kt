@@ -1,0 +1,86 @@
+package app.mellowbrowser.android
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.runtime.*
+import app.mellowbrowser.core.Address
+import org.json.JSONObject
+import org.mozilla.geckoview.*
+
+internal class Protection(
+    private val runtime: GeckoRuntime,
+    private val onReady: () -> Unit,
+) : WebExtension.MessageDelegate {
+    var available by mutableStateOf<Boolean?>(null)
+        private set
+    private var extension: WebExtension? = null
+    private var port: WebExtension.Port? = null
+    var enabled = true
+        set(value) {
+            field = value
+            notifyBackground()
+        }
+
+    fun start() {
+        runtime.webExtensionController.ensureBuiltIn("resource://android/assets/extensions/guard/", ID)
+            .accept({ addon ->
+                extension = addon
+                addon?.setMessageDelegate(this, "mellowGuard")
+                available = addon != null
+                onReady()
+            }, { available = false; onReady() })
+    }
+
+    override fun onConnect(port: WebExtension.Port) {
+        if (port.sender.webExtension.id != ID || port.sender.session != null) return
+        this.port = port
+        port.setDelegate(object : WebExtension.PortDelegate {
+            override fun onDisconnect(port: WebExtension.Port) {
+                if (port === this@Protection.port) this@Protection.port = null
+            }
+        })
+        notifyBackground()
+    }
+
+    private fun notifyBackground() {
+        port?.postMessage(JSONObject().put("enabled", enabled))
+    }
+
+    fun attach(session: GeckoSession, onIcon: (String, Bitmap) -> Unit) {
+        session.settings.useTrackingProtection = enabled
+        val addon = extension ?: return
+        session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
+            override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
+                if (sender.session !== session || !sender.isTopLevel || sender.webExtension.id != ID) return null
+                val url = Address.web(sender.url) ?: return null
+                val image = (message as? JSONObject)?.optString("png") ?: return null
+                decodeIcon(image)?.let { onIcon(url, it) }
+                return null
+            }
+        }, "mellowIcon")
+    }
+
+    fun release() {
+        extension?.setMessageDelegate(null, "mellowGuard")
+        port = null
+    }
+
+    companion object {
+        const val ID = "guard@mellowbrowser.app"
+    }
+}
+
+internal fun decodeIcon(data: String): Bitmap? {
+    if (data.length !in 24..160_000 || !data.startsWith("data:image/")) return null
+    if (!data.substringBefore(',').endsWith(";base64")) return null
+    return runCatching {
+        val source = Base64.decode(data.substringAfter(','), Base64.DEFAULT)
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(source, 0, source.size, options)
+        if (options.outWidth !in 1..2048 || options.outHeight !in 1..2048) return null
+        options.inJustDecodeBounds = false
+        options.inSampleSize = (maxOf(options.outWidth, options.outHeight) / 64).coerceAtLeast(1)
+        BitmapFactory.decodeByteArray(source, 0, source.size, options)
+    }.getOrNull()
+}

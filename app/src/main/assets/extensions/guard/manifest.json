@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "Mellow Browser protection",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "guard@mellowbrowser.app" } },
+  "background": { "scripts": ["guard.js"] },
+  "permissions": ["<all_urls>", "webRequest", "webRequestBlocking", "geckoViewAddons", "nativeMessaging", "nativeMessagingFromContent"],
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "exclude_matches": ["https://accounts.firefox.com/*"],
+    "run_at": "document_idle",
+    "all_frames": false,
+    "js": ["icon.js"]
+  }]
+}
