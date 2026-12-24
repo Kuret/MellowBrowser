@@ -1,6 +1,9 @@
 package app.mellowbrowser.android
 
 import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.accessibilityservice.AccessibilityService
+import androidx.test.platform.app.InstrumentationRegistry
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.provider.MediaStore
@@ -74,6 +77,31 @@ class DocumentsTest {
         }
     }
 
+    @Test fun dismissSystemPrintPreviewWithoutPrinting() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val available = ui.activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        TestSite { "<title>Print preview</title><article><h1>Testing</h1></article>" }.use { site ->
+            try {
+                ui.runOnIdle { model.open(site.origin + "/print") }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "Print preview" && model.pool.active?.progress == 100 }
+                ui.onNodeWithContentDescription("Menu").performClick()
+                ui.onNodeWithText("Print").performScrollTo().performClick()
+                if (available) {
+                    ui.waitUntil(15_000) { automation.rootInActiveWindow?.packageName?.contains("printspooler") == true }
+                    assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                    ui.waitUntil(8_000) { automation.rootInActiveWindow?.packageName == ui.activity.packageName }
+                    android.util.Log.i("MellowPrint", "Returned from system print preview")
+                } else ui.waitUntil(5_000) { model.panel == null }
+                assertEquals("Print preview", model.pool.active?.page?.title)
+            } finally {
+                ui.runOnUiThread { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
     @Test @SdkSuppress(minSdkVersion = 29)
     fun localFileIsReadInAPrivateSessionWithNoSidebarEntry() {
         val model = ui.activity.model
@@ -86,7 +114,8 @@ class DocumentsTest {
             put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
         }))
         resolver.openOutputStream(uri)!!.use { it.write(pdf()) }
-        val preview = ui.runOnIdle { LocalPdf(uri).apply { open(app.runtime) } }
+        val preview = ui.runOnIdle { LocalPdf(uri) }
+        runBlocking { withContext(Dispatchers.Main) { preview.openFile(app) } }
         try {
             ui.waitUntil(15_000) { preview.loaded || preview.failed }
             assertTrue(preview.loaded)
@@ -107,6 +136,9 @@ class DocumentsTest {
             ui.onNodeWithContentDescription("Close PDF").assertIsDisplayed()
             ui.waitUntil(15_000) { ui.onAllNodes(hasText("Print") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithContentDescription("Close PDF").performClick()
+            resolver.openOutputStream(uri, "wt")!!.use { it.write("<html>wrong type</html>".toByteArray()) }
+            ui.runOnIdle { model.panel = Panel.Document(uri) }
+            ui.waitUntil(5000) { ui.onAllNodesWithText("Couldn’t open this PDF.").fetchSemanticsNodes().isNotEmpty() }
         } finally {
             ui.runOnIdle { preview.session.close(); model.dismiss() }
             resolver.delete(uri, null, null)

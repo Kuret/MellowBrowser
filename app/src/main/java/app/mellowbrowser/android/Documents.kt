@@ -1,6 +1,7 @@
 package app.mellowbrowser.android
 
 import android.content.ActivityNotFoundException
+import android.content.ContentResolver
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,6 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import org.mozilla.geckoview.*
+import java.io.DataInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** A user-selected file lives in a separate session, never in the sidebar, journal or Sync. */
@@ -25,7 +29,25 @@ internal class LocalPdf(private val uri: Uri) : GeckoSession.NavigationDelegate,
     var loaded by mutableStateOf(false)
     var failed by mutableStateOf(false)
 
-    fun open(runtime: GeckoRuntime) {
+    suspend fun openFile(app: MellowBrowser) {
+        val valid = withContext(Dispatchers.IO) {
+            runCatching {
+                if (uri.scheme != ContentResolver.SCHEME_CONTENT) return@runCatching false
+                val resolver = app.contentResolver
+                when (resolver.getType(uri)?.substringBefore(';')?.lowercase()) {
+                    "application/pdf", "application/octet-stream", null -> Unit
+                    else -> return@runCatching false
+                }
+                val header = ByteArray(5)
+                DataInputStream(resolver.openInputStream(uri) ?: return@runCatching false).use { it.readFully(header) }
+                header.contentEquals("%PDF-".toByteArray())
+            }.getOrDefault(false)
+        }
+        if (!valid) { failed = true; return }
+        runCatching { open(app.runtime) }.onFailure { failed = true }
+    }
+
+    private fun open(runtime: GeckoRuntime) {
         require(uri.scheme == "content")
         session.navigationDelegate = this
         session.contentDelegate = this
@@ -84,8 +106,8 @@ internal fun OpenDocumentOption(model: BrowserModel) {
 internal fun PdfWindow(model: BrowserModel, target: Panel.Document, close: () -> Unit) {
     val app = LocalContext.current.applicationContext as MellowBrowser
     val pdf = remember(target) { LocalPdf(target.uri) }
+    LaunchedEffect(pdf) { pdf.openFile(app) }
     DisposableEffect(pdf) {
-        runCatching { pdf.open(app.runtime) }.onFailure { pdf.failed = true }
         onDispose { if (pdf.session.isOpen) pdf.session.close() }
     }
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
