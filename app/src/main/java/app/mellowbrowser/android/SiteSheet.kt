@@ -38,7 +38,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
         }
         Line()
         Option("Open in app", Glyph.Out, when (site.linkApp) {
-            null -> "Ask when an app can open a link from another site."
+            null -> "Ask when a link to another site can open in an app."
             "" -> "Always stay in Mellow Browser"
             else -> site.linkApp
         }) {

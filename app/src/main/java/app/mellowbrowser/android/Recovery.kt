@@ -105,7 +105,7 @@ internal fun RecoveryPane(model: BrowserModel) {
                 }
                 Line()
                 Primary("Return to previous session") { model.exitRecovery(keepOff, reset, blank = false) }
-                Option("Start normally with a blank tab", Glyph.Plus, "Keep all tabs in the sidebar.") {
+                Option("Leave recovery with a blank tab", Glyph.Plus, "Keep all tabs in the sidebar.") {
                     model.exitRecovery(keepOff, reset, blank = true)
                 }
             }

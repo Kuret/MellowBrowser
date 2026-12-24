@@ -60,7 +60,7 @@ internal fun UpdatesSheet(model: BrowserModel, close: () -> Unit) {
             "Check GitHub Releases once a day when you use Mellow Browser.") {
             update.configure(checks = it)
         }
-        SwitchOption("Download automatically", update.downloads, "Use unmetered connections only.", update.automatic) {
+        SwitchOption("Download automatically", update.downloads, "Use unmetered connections only, such as Wi-Fi.", update.automatic) {
             update.configure(download = it)
         }
         SwitchOption("Install automatically", update.automaticInstall,
