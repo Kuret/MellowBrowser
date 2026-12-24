@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import app.mellowbrowser.core.*
 import java.io.IOException
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import mozilla.appservices.fxaclient.FxaException
 import org.mozilla.geckoview.GeckoRuntime
 
@@ -44,7 +45,8 @@ internal class SyncCoordinator(
 
     fun suspendSync(value: Boolean) {
         suspended = value
-        if (value) { queued?.cancel(); delivery.reset() }
+        if (value) { queued?.cancel(); timer?.cancel(); delivery.reset() }
+        else if (foreground) schedule(resumed = true)
     }
 
     fun setMode(mode: SyncMode) {
@@ -59,7 +61,7 @@ internal class SyncCoordinator(
         pending = null
         reviewed = null
         save(state.copy(preferences = state.preferences.copy(syncMode = mode)))
-        if (!paused) sync()
+        if (!paused) sync() else timer?.cancel()
     }
 
     fun restore(entry: Snapshot) {
@@ -86,6 +88,7 @@ internal class SyncCoordinator(
             } finally {
                 snapshots = archive.list()
                 busy = false
+                schedule()
             }
         }
     }
@@ -98,6 +101,7 @@ internal class SyncCoordinator(
             finally {
                 snapshots = archive.list()
                 busy = false
+                schedule()
             }
         }
     }
@@ -147,18 +151,19 @@ internal class SyncCoordinator(
 
     fun setForeground(value: Boolean) {
         foreground = value
+        if (!value) queued?.cancel()
+        schedule(resumed = value)
+    }
+
+    private fun schedule(resumed: Boolean = false) {
         timer?.cancel()
-        if (!value) {
-            queued?.cancel()
-            return
-        }
+        timer = null
+        val wait = read().nextSyncDelay(System.currentTimeMillis(), connected && !disconnecting,
+            foreground, suspended, resumed) ?: return
         timer = scope.launch {
-            while (isActive) {
-                if (connected && read().checkpoint != null && System.currentTimeMillis() - read().syncedAt > 60_000) {
-                    sync()
-                }
-                delay(5 * 60_000L)
-            }
+            delay(wait)
+            snapshotFlow { busy }.first { !it }
+            if (foreground && connected && !paused && read().checkpoint != null) sync()
         }
     }
 
@@ -169,8 +174,8 @@ internal class SyncCoordinator(
         queued?.cancel()
         queued = scope.launch {
             delay(10_000)
-            while (busy) delay(1000)
-            sync()
+            snapshotFlow { busy }.first { !it }
+            if (foreground && connected && !paused && read().checkpoint != null) sync()
         }
     }
 
@@ -188,8 +193,10 @@ internal class SyncCoordinator(
         blocked = null
         if (read().retryAfter > System.currentTimeMillis()) {
             problem = SyncBlocked.Reason.BACKOFF
+            schedule()
             return
         }
+        timer?.cancel()
         busy = true
         problem = null
         scope.launch {
@@ -226,6 +233,7 @@ internal class SyncCoordinator(
             } finally {
                 snapshots = archive.list()
                 busy = false
+                schedule()
             }
         }
     }
@@ -280,6 +288,7 @@ internal class SyncCoordinator(
         if (busy) return
         busy = true
         disconnecting = true
+        timer?.cancel()
         delivery.reset()
         queued?.cancel()
         scope.launch {
@@ -303,6 +312,7 @@ internal class SyncCoordinator(
             } finally {
                 busy = false
                 disconnecting = false
+                schedule()
             }
         }
     }
@@ -316,6 +326,7 @@ internal class SyncCoordinator(
     }
 
     fun close() {
+        foreground = false
         cancelLogin()
         timer?.cancel()
         queued?.cancel()
