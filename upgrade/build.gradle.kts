@@ -14,6 +14,7 @@ android {
         testInstrumentationRunnerArguments["published"] = published.toString()
     }
     androidResources.noCompress += "apk"
+    sourceSets["androidTest"].kotlin.srcDir(rootProject.file("test-fixtures"))
     sourceSets["androidTest"].assets.srcDir(providers.gradleProperty("upgradeApks").get())
     testOptions.managedDevices.localDevices.create("phone") {
         device = "Pixel 6"

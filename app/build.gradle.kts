@@ -52,6 +52,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets["androidTest"].kotlin.srcDir(rootProject.file("test-fixtures"))
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {

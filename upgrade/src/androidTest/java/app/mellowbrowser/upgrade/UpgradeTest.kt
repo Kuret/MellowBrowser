@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,36 +18,8 @@ import org.junit.runner.RunWith
 
 /** A third APK survives process replacement. Run on a fresh managed emulator only. */
 @RunWith(AndroidJUnit4::class)
-class UpgradeTest {
-    private val runner = InstrumentationRegistry.getInstrumentation()
-    private val phone = UiDevice.getInstance(runner)
-    private val published = InstrumentationRegistry.getArguments().getString("published") == "true"
-    private val app = if (published) "app.mellowbrowser.android" else "app.mellowbrowser.android.smoke"
+class UpgradeTest : BrowserApkTest() {
     private val network = !published && InstrumentationRegistry.getArguments().getString("network") == "true"
-
-    private fun version(): Long? = try {
-        runner.targetContext.packageManager.getPackageInfo(app, PackageManager.PackageInfoFlags.of(0))
-            .longVersionCode
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
-    }
-
-    private fun install(asset: String): Long {
-        val assets = runner.context.assets
-        val length = assets.openFd(asset).use { it.length }
-        val (output, input) = runner.uiAutomation.executeShellCommandRw("pm install -r -t -S $length")
-        val response = ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { result ->
-            ParcelFileDescriptor.AutoCloseOutputStream(input).use { stream ->
-                assets.open(asset).use { it.copyTo(stream, 128 * 1024) }
-            }
-            result.readText()
-        }
-        check("Success" in response) { response }
-        return checkNotNull(version())
-    }
-
-    private fun find(selector: BySelector, timeout: Long = 25_000): UiObject2 =
-        checkNotNull(phone.wait(Until.findObject(selector), timeout)) { "Missing $selector" }
 
     private fun openSidebar() {
         runner.targetContext.startActivity(Intent(Intent.ACTION_MAIN)
