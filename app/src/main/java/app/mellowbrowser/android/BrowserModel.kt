@@ -9,6 +9,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.mellowbrowser.core.*
 import kotlinx.coroutines.*
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebResponse
 
@@ -56,6 +58,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
+    val links = AppLinks(application, { profile.site(it).linkApp }, { url, target ->
+        Address.domain(url)?.let { setSite(it, profile.site(url).copy(linkApp = target)) }
+    }, ::notice)
     val addons = Addons(runtime, viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
@@ -296,6 +301,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun dismiss() {
+        links.cancel()
         panel = null
         drawer = false
         pageSearch = null
@@ -373,6 +379,13 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         else if (sidebar.active?.id == id) change(sidebar.copy(selected = sidebar.selected - sidebar.current))
     }
 
+    override fun linkRequest(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>? {
+        if (panel != null || finder != null || !tab.persist || Address.domain(tab.page.url) == Address.domain(url)) return null
+        return links.request(url, canRemember = true)
+    }
+
+    override fun cancelLink() = links.cancel()
+
     override fun linkMenu(url: String) { panel = Panel.Link(url) }
 
     override fun download(response: WebResponse) {
@@ -397,6 +410,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     override fun onCleared() {
+        links.cancel()
         sync.close()
         addons.close()
         pool.close()

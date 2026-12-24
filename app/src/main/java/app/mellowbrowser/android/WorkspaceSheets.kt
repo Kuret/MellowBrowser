@@ -208,6 +208,10 @@ internal fun LinkSheet(model: BrowserModel, url: String, close: () -> Unit) {
     Sheet(Address.host(url), close) {
         Option("Open in new tab", Glyph.Plus) { model.open(url) }
         Option("Open in background", Glyph.Terminal) { model.open(url, background = true) }
+        Option("Open in app", Glyph.Out) {
+            close()
+            model.links.manual(url, model.pool.active?.persist == true)
+        }
         if (model.sidebar.spaces.size > 1) {
             Option("Open in space", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
         }

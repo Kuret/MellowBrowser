@@ -5,7 +5,7 @@ import kotlin.test.*
 class SiteSettingsTest {
     @Test fun siteChoicesAreLocalAndExact() {
         val profile = Profile()
-        val rules = profile.withSite("MÜNCHEN.example.", SiteSettings(false, true))
+        val rules = profile.withSite("MÜNCHEN.example.", SiteSettings(protection = false, desktop = true))
         assertEquals(profile.sidebar, rules.sidebar)
         assertEquals(rules, Profile.read(rules.encode()))
         assertEquals(false, rules.site("https://xn--mnchen-3ya.example:8080/a").protection)

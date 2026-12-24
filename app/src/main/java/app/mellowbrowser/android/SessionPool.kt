@@ -50,6 +50,8 @@ internal interface BrowserEvents {
     fun iconArrived(host: String, data: String)
     fun openWindow(opener: String, url: String, container: String?): String?
     fun pageClosed(id: String)
+    fun linkRequest(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>?
+    fun cancelLink()
     fun linkMenu(url: String)
     fun download(response: WebResponse)
 }
@@ -132,6 +134,7 @@ internal class SessionPool(
         val old = active
         if (old != null && old.id == record?.id && sessions[old.id] === old) return
         if (old != null) {
+            events.cancelLink()
             prompts.dismiss()
             activate(old, false)
         }
@@ -181,6 +184,7 @@ internal class SessionPool(
         sessions.remove(tab.id)
         permissions.leave(tab)
         if (active === tab) {
+            events.cancelLink()
             prompts.dismiss()
             prompts.owner = null
             active = null
@@ -257,7 +261,15 @@ internal class SessionPool(
             val uri = request.uri
             if (uri == "about:blank" || uri.startsWith("blob:")) return null
             val url = Address.web(uri) ?: return GeckoResult.deny()
-            if (live && request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) applySite(tab, url)
+            val sameWindow = request.target != GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW
+            if (visible && foreground && request.hasUserGesture && !request.isRedirect && !request.isDirectNavigation) {
+                val handoff = events.linkRequest(tab, url)
+                if (handoff != null) return handoff.map { decision ->
+                    if (decision == AllowOrDeny.ALLOW && live && sameWindow) applySite(tab, url)
+                    decision
+                }
+            }
+            if (live && sameWindow) applySite(tab, url)
             return null
         }
 

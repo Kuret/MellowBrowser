@@ -146,6 +146,7 @@ private fun BrowserWindow(model: BrowserModel) {
                 when {
                     permission != null -> key(permission) { PermissionSheet(permission) }
                     panel != null -> key(panel) { BrowserSheets(model, panel) }
+                    model.links.pending != null -> AppLinkSheet(model.links, model.links.pending!!)
                     model.file != null -> key(model.file) { DownloadSheet(model) }
                     prompt != null && finder == null -> key(prompt) { PromptSheet(model, prompt) }
                     finder == null -> SitePermissionDialog(model.pool.permissions)

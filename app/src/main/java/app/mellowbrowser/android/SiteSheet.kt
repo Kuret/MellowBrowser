@@ -37,6 +37,17 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             close()
         }
         Line()
+        Option("Open in app", Glyph.Out, when (site.linkApp) {
+            null -> "Ask when an app can open a link from another site."
+            "" -> "Always stay in Mellow Browser"
+            else -> site.linkApp
+        }) {
+            close()
+            model.links.manual(tab.page.url, tab.persist)
+        }
+        if (site.linkApp != null) Option("Forget app choice", Glyph.Reload) {
+            model.setSite(host, site.copy(linkApp = null))
+        }
         Section("Permissions")
         val blocked = permissions.blocked(tab)
         val granted = tab.grants

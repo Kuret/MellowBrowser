@@ -67,7 +67,7 @@ class SiteTest {
                     assertTrue(model.pool.active!!.desktop)
                     assertFalse(model.pool.active!!.session.settings.useTrackingProtection)
                     assertEquals(false, model.pool.protection.overrides[host])
-                    assertEquals(SiteSettings(false, true), model.profile.sites[host])
+                    assertEquals(SiteSettings(protection = false, desktop = true), model.profile.sites[host])
                 }
                 ui.onNodeWithText("Forget site settings").performScrollTo().performClick()
                 ui.runOnIdle {

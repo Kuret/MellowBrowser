@@ -23,6 +23,8 @@ data class Preferences(
 
 @Serializable
 data class SiteSettings(
+    // null asks, the empty string stays in Mellow, otherwise an explicit package.
+    val linkApp: String? = null,
     val protection: Boolean? = null,
     val desktop: Boolean? = null,
 )
