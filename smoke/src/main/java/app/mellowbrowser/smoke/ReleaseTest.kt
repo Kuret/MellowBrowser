@@ -7,6 +7,9 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.*
+import app.mellowbrowser.android.TestSite
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.*
 import org.junit.runner.RunWith
 
@@ -71,6 +74,23 @@ class ReleaseTest {
         val wideAccess = setOf("MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
             "QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_BACKGROUND_LOCATION")
         Assert.assertTrue(info.requestedPermissions.orEmpty().none { it.substringAfterLast('.') in wideAccess })
+    }
+
+    // The host checks logcat for these synthetic markers. Neither is in the launch intent.
+    @Test fun navigationPrivacy() {
+        val loaded = CountDownLatch(1)
+        TestSite { path ->
+            when (path) {
+                "/start" -> """<!doctype html><script>location.replace('/destination?sample=mellowNavigationMarker')</script>"""
+                "/destination?sample=mellowNavigationMarker" ->
+                    """<!doctype html><script>console.warn("mellowConsoleMarker"); fetch("/loaded")</script>"""
+                "/loaded" -> "OK".also { loaded.countDown() }
+                else -> ""
+            }
+        }.use { site ->
+            start(site.origin + "/start")
+            Assert.assertTrue(loaded.await(30, TimeUnit.SECONDS))
+        }
     }
 
     @androidx.test.filters.LargeTest

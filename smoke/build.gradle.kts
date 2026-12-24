@@ -6,6 +6,7 @@ android {
     namespace = "app.mellowbrowser.smoke"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     targetProjectPath = ":app"
+    sourceSets["main"].kotlin.srcDir(rootProject.file("test-fixtures"))
     experimentalProperties["android.experimental.self-instrumenting"] = true
     defaultConfig {
         minSdk = 26

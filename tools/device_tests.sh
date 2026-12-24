@@ -27,12 +27,21 @@ for suite in app:Debug tablet:Debug smoke:Smoke; do
     python3 - "$result" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 tests = list(ET.parse(sys.argv[1]).iter("testcase"))
 run = [case for case in tests if not any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
 print(f"{len(run)} of {len(tests)} tests ran")
 if not run or len(run) != len(tests):
     sys.exit(1)
+result = Path(sys.argv[1])
+if "smoke" in result.parts:
+    path = result.with_name("logcat-app.mellowbrowser.smoke.ReleaseTest-navigationPrivacy.txt")
+    log = path.read_text(errors="replace")
+    if "TestRunner: started: navigationPrivacy" not in log:
+        sys.exit("Navigation privacy test did not start")
+    if any(value in log for value in ("mellowNavigationMarker", "mellowConsoleMarker")):
+        sys.exit("The optimized browser logged the test URL or page console message")
 PY
 done
 python3 tools/performance.py --device --report app/build/reports/device-performance.json
