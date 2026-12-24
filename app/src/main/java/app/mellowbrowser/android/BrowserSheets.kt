@@ -44,6 +44,12 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Devices -> DevicesSheet(model, close)
         Panel.Bookmarks, Panel.History -> LibrarySheet(model, panel == Panel.Bookmarks, close)
         is Panel.TabHistory -> TabHistory(model, panel.tab, close)
+        Panel.Archive -> TabArchiveSheet(model, close)
+        is Panel.RestoreArchive -> Sheet("Restore in space", close) {
+            for (space in model.sidebar.spaces) {
+                Option(space.label, leading = { SpaceMark(space) }) { model.restoreArchived(panel.item, space.id) }
+            }
+        }
         Panel.Closed -> ClosedTabsSheet(model, close)
         is Panel.Reopen -> Sheet("Reopen in space", close) {
             Note("The original space or folder is gone. Choose where to reopen this tab.")
@@ -133,6 +139,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
         Option("Downloads", Glyph.Down) { model.panel = Panel.Downloads }
         Option("History", Glyph.Clock) { model.panel = Panel.History }
+        if (!model.recovering) Option("Archived tabs", Glyph.Folder) { model.panel = Panel.Archive }
         Option("Recently closed", Glyph.Reload, enabled = model.profile.closed.isNotEmpty()) { model.panel = Panel.Closed }
         if (model.sync.connected && model.prefs.syncTabs) {
             Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }

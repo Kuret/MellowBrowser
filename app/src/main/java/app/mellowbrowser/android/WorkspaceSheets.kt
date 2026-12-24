@@ -154,6 +154,9 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                     }
                 }
                 if (!split) {
+                    if (!model.privateMode && !model.recovering && model.profile.canArchive(id)) {
+                        Option("Archive tab", Glyph.Folder) { model.archiveTab(id) }
+                    }
                     if (!item.pinned || item.essential) {
                         Option("Pin to space", Glyph.Pin) { model.move(id, Shelf.PINNED) }
                     }

@@ -63,7 +63,8 @@ internal class SessionJournal(context: Context, name: String = "navigation") {
     fun retain(profile: Profile) {
         enabled = profile.preferences.rememberHistory
         val keep = if (!enabled) emptyMap() else entries.filterKeys { id ->
-            profile.sidebar.items[id]?.isTab == true || profile.closed.any { it.tab.id == id }
+            profile.sidebar.items[id]?.isTab == true || profile.closed.any { it.tab.id == id } ||
+                profile.archived.any { it.entry.tab.id == id }
         }
         if (keep.size != entries.size) update(keep)
     }

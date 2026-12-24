@@ -61,6 +61,7 @@ internal interface BrowserEvents {
     fun iconArrived(host: String, data: String)
     fun openWindow(opener: String, url: String, container: String?): String?
     fun pageClosed(id: String)
+    fun archiveIdle(id: String, clean: Boolean)
     fun linkRequest(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>?
     fun cancelLink()
     fun linkMenu(url: String)
@@ -182,6 +183,22 @@ internal class SessionPool(
         privateContext = null
     }
 
+    val residentIds get() = regular.keys.toSet()
+
+    suspend fun readyToArchive(id: String): Boolean {
+        if (privateMode) return false
+        val tab = regular[id] ?: return true
+        val source = tab.document
+        fun settled() = tab.durable && tab.progress == 100 && !tab.playing && !tab.inPicture &&
+            !tab.fullscreen && tab.grants.isEmpty() && tab.session.isOpen && !tab.crashed &&
+            regular[id] === tab && tab.document === source
+        if (!settled()) return false
+        val clean = kotlinx.coroutines.withTimeoutOrNull(2500) {
+            runCatching { tab.session.containsFormData().value() }.getOrNull() == false
+        }
+        return clean == true && settled()
+    }
+
     fun foreground(value: Boolean) {
         foreground = value
         val glance = preview
@@ -191,10 +208,18 @@ internal class SessionPool(
 
     private fun activate(tab: LiveTab, value: Boolean) {
         if (!tab.session.isOpen) return
-        if (value) tab.unloading = false
-        else {
+        if (value) {
+            tab.unloading = false
+            if (tab.durable) events.archiveIdle(tab.id, false)
+        } else {
             permissions.cancel(tab)
-            tab.session.containsFormData().accept({ tab.editedForm = it == true }, {})
+            val source = tab.document
+            tab.session.containsFormData().accept({
+                if (tab.document !== source || !owns(tab)) return@accept
+                tab.editedForm = it == true
+                if (!tab.onScreen && tab.durable && tab.progress == 100 && !tab.playing &&
+                    !tab.inPicture && !tab.fullscreen && tab.grants.isEmpty()) events.archiveIdle(tab.id, it == false)
+            }, {})
         }
         tab.onScreen = value
         tab.session.setActive(value || tab.inPicture)

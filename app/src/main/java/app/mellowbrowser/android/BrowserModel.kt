@@ -47,6 +47,8 @@ internal sealed interface Panel {
     data class TabHistory(val tab: LiveTab) : Panel
     data object History : Panel
     data object Closed : Panel
+    data object Archive : Panel
+    data class RestoreArchive(val item: ArchivedTab) : Panel
     data class Reopen(val entry: ClosedTab) : Panel
     data object About : Panel
     class PickSpace(val url: String, val external: Boolean = false, val decision: LinkDecision? = null) : Panel
@@ -149,6 +151,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             pool.configure(prefs, profile.sites)
             pool.reconcile(sidebar)
             ready = true
+            tidyArchive()
             while (pendingIntents.isNotEmpty()) receive(pendingIntents.removeFirst())
             sync.setForeground(foreground)
             if (foreground) updates.foreground()
@@ -298,7 +301,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             if (pageSearch?.tab !== pool.active) pageSearch = null
             return
         }
-        if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed ||
+        if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed || profile.archived !== next.archived ||
             profile.preferences.rememberHistory != next.preferences.rememberHistory) journal.retain(next)
         profile = next
         pool.containers.configure(next)
@@ -322,7 +325,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             value.syncMode != SyncMode.PAUSED || value.syncTabs || value.syncHistory || value.syncBookmarks)) return
         if (sync.connected && (value.includeRegular != prefs.includeRegular ||
             value.firefoxEngines() != prefs.firefoxEngines())) return
-        save(profile.copy(preferences = value), false)
+        save(profile.copy(preferences = value, idleTabs = if (value.archiveLocalTabs) profile.idleTabs else emptyMap()), false)
         pool.configure(value, profile.sites)
     }
 
@@ -414,6 +417,68 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         save(profile.copy(closed = emptyList()), false)
     }
 
+    override fun archiveIdle(id: String, clean: Boolean) {
+        if (!ready || privateMode || recovering || (id !in profile.idleTabs && !prefs.archiveLocalTabs)) return
+        val at = if (clean && id !in sidebar.selected.values) System.currentTimeMillis() else null
+        save(profile.withIdleTab(id, at), false)
+    }
+
+    private fun tidyArchive() {
+        if (!ready || privateMode || recovering || profile.idleTabs.isEmpty()) return
+        val next = profile.archiveIdle(System.currentTimeMillis(), pool.residentIds)
+        if (next != profile) save(next)
+    }
+
+    fun archiveTab(id: String) {
+        val tab = sidebar.items[id] ?: return
+        if (privateMode || recovering || !profile.canArchive(id)) return
+        fun apply() {
+            val origin = panel
+            viewModelScope.launch {
+                val safe = pool.readyToArchive(id)
+                if (panel !== origin || privateMode || recovering || sidebar.items[id] != tab) return@launch
+                if (!safe) {
+                    notice("Finish editing or playing media before archiving this tab.")
+                    return@launch
+                }
+                val next = profile.archiveTab(id, System.currentTimeMillis())
+                if (next === profile) return@launch
+                dismiss()
+                save(next)
+                sync.edited()
+                val saved = next.archived.first()
+                undo = Undo("Tab archived") { restoreArchived(saved) }
+            }
+        }
+        if (sync.connected && (prefs.includeRegular || prefs.syncTabs)) {
+            panel = Panel.Confirm("Archive this tab on this device? Sync will close the shared tab.", "Archive", ::apply)
+        } else apply()
+    }
+
+    fun restoreArchived(item: ArchivedTab, owner: String? = null) {
+        if (privateMode || recovering || item !in profile.archived) return
+        val next = profile.restoreArchived(item, owner, sync.busy && profile.checkpoint != null)
+        if (next == null) {
+            panel = Panel.RestoreArchive(item)
+            return
+        }
+        undo = null
+        dismiss()
+        save(next)
+        sync.edited()
+    }
+
+    fun forgetArchived(item: ArchivedTab) {
+        if (privateMode || recovering || item !in profile.archived) return
+        panel = Panel.Confirm("Remove this tab from the archive?", "Remove") {
+            if (!privateMode && !recovering) {
+                undo = null
+                save(profile.copy(archived = profile.archived - item), false)
+                panel = Panel.Archive
+            }
+        }
+    }
+
     private fun closeTab(id: String) {
         val next = profile.closeTab(id)
         if (next == profile) return
@@ -461,6 +526,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         foreground = value
         pool.foreground(value)
         if (privateMode) return
+        if (value) tidyArchive()
         if (ready && !recovering) sync.setForeground(value)
         addonUpdates.foreground(ready && !recovering && value)
         if (ready && value && !recovering) updates.foreground()
@@ -638,6 +704,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     override fun pageChanged(id: String, page: Page, finished: Boolean) {
         if (sidebar.items[id]?.isTab != true) return
+        if (id in profile.idleTabs && page.url != sidebar.items[id]?.url) archiveIdle(id, false)
         change(sidebar.navigate(id, page.url, page.title), reconcile = false)
         if (finished && prefs.rememberHistory) {
             if (prefs.syncHistory && profile.checkpoint != null) editLibrary(true) { it.visit(page) }
