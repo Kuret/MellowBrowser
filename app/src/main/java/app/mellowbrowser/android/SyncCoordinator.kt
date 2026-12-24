@@ -69,7 +69,7 @@ internal class SyncCoordinator(
     }
 
     fun restore(entry: Snapshot) {
-        if (busy) return
+        if (busy || suspended) return
         busy = true
         queued?.cancel()
         scope.launch {
@@ -81,11 +81,13 @@ internal class SyncCoordinator(
                     previous
                 }
                 if (state.sidebar != read().sidebar) throw SyncBlocked(SyncBlocked.Reason.RACE)
-                val live = read()
-                save(live.copy(sidebar = saved, checkpoint = null, syncedAt = 0,
-                    preferences = live.preferences.copy(syncMode = if (connected) SyncMode.PAUSED else SyncMode.DOWNLOAD)))
+                if (suspended) throw CancellationException()
+                delivery.reset()
                 pending = null
+                reviewed = null
                 blocked = null
+                save(read().restoreSidebar(saved, connected))
+                awaitSaved()
                 problem = null
             } catch (e: Exception) {
                 problem = failure(e)

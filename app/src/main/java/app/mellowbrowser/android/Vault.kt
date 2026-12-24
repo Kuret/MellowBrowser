@@ -70,6 +70,13 @@ internal class Vault(context: Context, private val name: String) {
     }
 
     @Synchronized
+    fun saveAfter(value: String, previous: Long) {
+        save(value)
+        // The backup picker uses modification times to reject a recycled slot.
+        if (modified <= previous) check(file.baseFile.setLastModified(previous + 1))
+    }
+
+    @Synchronized
     fun clear() = file.delete()
 }
 

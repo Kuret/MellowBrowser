@@ -9,6 +9,62 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SidebarArchiveTest {
+    @Test fun repeatedImportsRetainTheOriginalAndRejectRecycledSlots() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = SidebarArchive(context, "repeated-import-")
+        archive.clear()
+        val local = Sidebar.fresh().addFolder("Before sign-in")
+        val desktop = Sidebar.fresh().open("https://example.org/")
+        try {
+            archive.remember(local, beforeImport = true)
+            val old = archive.list().single()
+            archive.remember(desktop, beforeImport = true)
+            val saved = archive.list()
+            repeat(10) { archive.remember(desktop, beforeImport = true) }
+            assertEquals(saved, archive.list())
+            assertEquals(2, saved.size)
+            assertEquals(desktop, archive.read(saved.single { it.slot == 0 }))
+            assertEquals(local, archive.read(saved.single { it.slot != 0 }))
+            assertThrows(IllegalStateException::class.java) { archive.read(old) }
+            val recycled = saved.single { it.slot != 0 }
+            repeat(5) { archive.remember(desktop.addFolder("Example $it")) }
+            assertThrows(IllegalStateException::class.java) { archive.read(recycled) }
+        } finally { archive.clear() }
+    }
+
+    @Test fun aRestoredSidebarStaysLocalAfterRestartUntilAFreshImport() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = SidebarArchive(context, "paused-import-")
+        val vault = Vault(context, "paused-profile")
+        val state = Profile(
+            preferences = Preferences(syncMode = SyncMode.TWO_WAY, syncTabs = true),
+            checkpoint = Checkpoint("v3", "account", emptyMap(), false, "1"),
+            syncedAt = 1234, history = listOf(Page("https://example.org/", "Example")),
+        )
+        val original = Sidebar.fresh().addFolder("Local copy").copy(removed = setOf("old"))
+        try {
+            archive.clear()
+            archive.remember(original)
+            val restored = state.restoreSidebar(archive.read(archive.list().single()), connected = true)
+            vault.save(restored.encode())
+            val opened = Profile.read(checkNotNull(vault.load()))
+            assertEquals(original.items, opened.sidebar.items)
+            assertTrue(opened.sidebar.removed.isEmpty())
+            assertEquals(state.history, opened.history)
+            assertNull(opened.checkpoint)
+            assertEquals(0L, opened.syncedAt)
+            assertEquals(SyncMode.PAUSED, opened.preferences.syncMode)
+            assertNull(opened.nextSyncDelay(9_000, connected = true, foreground = true, suspended = false, resumed = true))
+            val next = Reconcile.plan(opened.sidebar, opened.checkpoint,
+                RemoteSidebar("v3", state.sidebar.items, emptySet(), "2"), "account", false)
+            assertEquals(0, next.outgoing(opened.preferences.syncMode).size)
+            assertEquals(SyncMode.DOWNLOAD, state.restoreSidebar(original, connected = false).preferences.syncMode)
+        } finally {
+            vault.clear()
+            archive.clear()
+        }
+    }
+
     @Test fun rotatedCopiesAreEncryptedAndIndependentOfTheOriginalImport() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val archive = SidebarArchive(context, "test-")

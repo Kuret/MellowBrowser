@@ -3,6 +3,7 @@ package app.mellowbrowser.android
 import android.content.Context
 import app.mellowbrowser.core.Profile
 import app.mellowbrowser.core.Sidebar
+import app.mellowbrowser.core.SyncMode
 
 internal data class Snapshot(val slot: Int, val at: Long)
 
@@ -15,6 +16,7 @@ internal class SidebarArchive(context: Context, prefix: String = "") {
         if (vault.exists()) Snapshot(slot, vault.modified) else null
     }.sortedByDescending { it.at }
 
+    @Synchronized
     fun read(entry: Snapshot): Sidebar {
         val vault = slots[entry.slot]
         check(vault.modified == entry.at)
@@ -22,13 +24,31 @@ internal class SidebarArchive(context: Context, prefix: String = "") {
         return Profile.read(checkNotNull(vault.load())).sidebar.copy(removed = emptySet())
     }
 
+    @Synchronized
     fun remember(sidebar: Sidebar, beforeImport: Boolean = false) {
-        val existing = list().filter { it.slot != 0 }
+        val existing = list()
         val clean = sidebar.copy(removed = emptySet())
-        if (!beforeImport && existing.firstOrNull()?.let { runCatching { read(it) }.getOrNull() } == clean) return
+        if (beforeImport) {
+            existing.firstOrNull { it.slot == 0 }?.let {
+                val previous = read(it)
+                if (previous == clean) return
+                remember(previous)
+            }
+        } else if (existing.firstOrNull { it.slot != 0 }?.let { runCatching { read(it) }.getOrNull() } == clean) return
         val slot = if (beforeImport) 0 else (1..5).minBy { slots[it].modified }
-        slots[slot].save(Profile(sidebar = clean).encode())
+        try {
+            slots[slot].saveAfter(Profile(sidebar = clean).encode(), slots.maxOf { it.modified })
+        } catch (_: Exception) {
+            throw ProfileWriteFailure()
+        }
     }
 
+    @Synchronized
     fun clear() = slots.forEach { it.clear() }
 }
+
+internal fun Profile.restoreSidebar(saved: Sidebar, connected: Boolean) = copy(
+    sidebar = saved.copy(removed = emptySet()),
+    checkpoint = null, syncedAt = 0,
+    preferences = preferences.copy(syncMode = if (connected) SyncMode.PAUSED else SyncMode.DOWNLOAD),
+)
