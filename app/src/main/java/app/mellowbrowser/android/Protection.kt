@@ -14,6 +14,9 @@ internal class Protection(
 ) : WebExtension.MessageDelegate {
     var available by mutableStateOf<Boolean?>(null)
         private set
+    var applied by mutableStateOf<Boolean?>(null)
+        private set
+    private var released = false
     private var extension: WebExtension? = null
     private var port: WebExtension.Port? = null
     var enabled = true
@@ -25,6 +28,7 @@ internal class Protection(
     fun start() {
         runtime.webExtensionController.ensureBuiltIn("resource://android/assets/extensions/guard/", ID)
             .accept({ addon ->
+                if (released) return@accept
                 extension = addon
                 addon?.setMessageDelegate(this, "mellowGuard")
                 available = addon != null
@@ -36,8 +40,15 @@ internal class Protection(
         if (port.sender.webExtension.id != ID || port.sender.session != null) return
         this.port = port
         port.setDelegate(object : WebExtension.PortDelegate {
+            override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                if (port === this@Protection.port && message is JSONObject) applied = message.optBoolean("enabled")
+            }
+
             override fun onDisconnect(port: WebExtension.Port) {
-                if (port === this@Protection.port) this@Protection.port = null
+                if (port === this@Protection.port) {
+                    applied = null
+                    this@Protection.port = null
+                }
             }
         })
         notifyBackground()
@@ -62,6 +73,8 @@ internal class Protection(
     }
 
     fun release() {
+        released = true
+        port?.disconnect()
         extension?.setMessageDelegate(null, "mellowGuard")
         port = null
     }

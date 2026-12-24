@@ -11,8 +11,20 @@ const hosts = [
 ];
 
 let enabled = true;
-const config = browser.runtime.connectNative("mellowGuard");
-config.onMessage.addListener(value => { enabled = value.enabled === true; });
+let retry = 200;
+function connect() {
+  const config = browser.runtime.connectNative("mellowGuard");
+  config.onMessage.addListener(value => {
+    enabled = value.enabled === true;
+    retry = 200;
+    config.postMessage({enabled});
+  });
+  config.onDisconnect.addListener(() => {
+    setTimeout(connect, retry);
+    retry = Math.min(5000, retry * 2);
+  });
+}
+connect();
 browser.webRequest.onBeforeRequest.addListener(
   request => ({cancel: enabled && request.type !== "main_frame"}),
   {urls: hosts.map(host => "*://*." + host + "/*")},
