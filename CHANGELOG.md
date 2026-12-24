@@ -1,5 +1,18 @@
 # Releases
 
+## 0.3.0
+
+- Hold and drag to organize the sidebar. Swipe to switch spaces and use
+  the reset arrow to return a pin to its original address.
+- Preview a link in Glance before deciding which space or folder to keep it in.
+- Use your Zen space colors, try a Mellow Mod or rearrange the bottom toolbar.
+- Find a tab by name, address or folder, even with a typo. When you sync other
+  devices’ tabs, Finder also shows tabs from those devices that aren’t
+  already in the sidebar.
+- Switch search engines for one search or add your own. Suggestions are
+  optional and can come from a different provider.
+- Paste and go, copy the current address or scan a QR code in Finder.
+
 ## 0.2.1
 
 - Fixed a problem that left Mozilla’s sign-in page stuck after you

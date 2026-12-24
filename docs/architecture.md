@@ -46,9 +46,13 @@ folders. Regular tabs sit below the divider and New Tab button.
 
 [Zen’s address bar styles](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/common/styles/zen-omnibox.css)
 and [design tokens](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/tokens/components/urlbar.tokens.json)
-inform Finder’s floating surface, fine outline, 62 dp input row and 244 dp
+inform Finder’s floating surface, fine outline, 60 dp input row and 332 dp
 results limit. The layout uses the space remaining above the Android keyboard.
-A blank field shows no history. Matching open tabs come first.
+A blank field shows no history. The search index keeps separate tab IDs
+across spaces. It ranks local matches by title, address, context and edit
+distance. Remote tabs, bookmarks and history only add URLs missing from the index.
+The optional suggestions request runs after a pause in typing and is
+cancelled when the query changes.
 
 Only visited tabs need a [GeckoSession](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.html).
 The session pool considers available memory, visible tabs, media playback
@@ -129,6 +133,8 @@ limits, conditional writes and local-only tab handling with synthetic data.
 Android tests cover real Gecko sessions, popup containers, site icons, Keystore,
 native Places storage, Finder, repeated external links and the extension bridge.
 A separate test APK exercises the optimized browser without test hooks.
+An upgrade test installs the prior and current optimized APKs on the same
+emulator and checks that the new build can read an encrypted space.
 Network tests also check Mozilla’s public sign-in handshake and installation,
 launch and removal of uBlock Origin in an isolated emulator.
 
@@ -136,7 +142,7 @@ The [desktop compatibility test](../tools/zen_roundtrip.mjs) uses Zen’s own
 Spaces model and applier. It supplies in-memory substitutes for the Firefox
 window, preferences and file storage. The Spaces model projects 15 synthetic
 records. The Kotlin tests import them and edit a space’s name, icon and
-position. Zen then applies the changes. The test checks every resulting record, including
+position, then move a pin between nested folders. Zen then applies the changes. The test checks every resulting record, including
 the hidden regular tab and the original theme.
 
 To repeat this check, use a trusted checkout of

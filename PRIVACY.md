@@ -40,11 +40,27 @@ loads icons from the page or its own origin. Gecko may contact Mozilla and
 its service providers for browser functions such as security checks, certificate
 information, remote settings and tracking protection lists.
 
-Finder matches tabs, bookmarks and history on your device. It sends a search
-only when you submit it. The default provider is [DuckDuckGo](https://duckduckgo.com/privacy).
+Finder matches tabs, bookmarks and history on your device. If you have enabled
+sync for tabs on other devices, Finder also searches the local copy of those tabs.
+The default search provider is [DuckDuckGo](https://duckduckgo.com/privacy).
 Settings also offer [Google](https://policies.google.com/privacy),
 [Brave](https://brave.com/privacy/browser/) and [Kagi](https://kagi.com/privacy).
-The selected provider receives your query and standard connection information.
+You can also add your own provider. The search provider receives the query
+you submit and standard connection information.
+
+Search suggestions are off by default. If you turn them on under **Settings →
+Search**, the suggestions provider receives partial search terms as you type,
+even if you never submit a search. You can use a separate provider. Partial text
+can also be sent while you type an address, until Finder recognizes it as a URL.
+
+Finder reads the clipboard when you choose **Paste and go**. QR scanning
+uses your camera with permission or an image you choose. Mellow decodes
+the image on the device and shows the address for confirmation.
+
+Glance loads a site in an isolated session. The site still receives web
+requests. Mellow discards the preview’s cookies when you close it and leaves
+the preview out of history, sync and recently closed tabs. Keeping the page
+in a space or folder opens it again under that container’s normal settings.
 
 ## Mozilla accounts and sync
 

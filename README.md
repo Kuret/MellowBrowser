@@ -33,12 +33,28 @@ and settings.
 ## Browse
 
 - Tap **New Tab** or press **Ctrl+T** to open Finder over the current page.
-  Type an address or search, or choose a matching open tab, bookmark or recent
-  page. **Ctrl+L** edits the current address.
+  Type an address or search across spaces, folders and containers, including
+  tabs on other devices if you sync them. **Ctrl+L** edits the current address. You can also paste
+  a link, copy the address or scan a QR code from your camera or an image.
+- Tap the engine in Finder to switch for one search, or type a shortcut such as
+  `!g weather`. Under **Settings → Search**, add engines with an HTTPS
+  template such as `https://example.org/search?q={searchTerms}`. Suggestions
+  start off. You can choose a separate suggestions provider.
 - On a phone, open the sidebar with the sidebar button or swipe in from the edge.
   On a wide screen, use the button to hide or show it. Change its width and side in **Settings**.
 - Press and hold a tab to pin it, add it to Essentials, rename it or move it.
-  Tap a space name to create a folder. Press and hold a folder to nest another.
+  Hold and drag to rearrange tabs, folders, Essentials and spaces. Drop a tab
+  on a folder or space icon to move it there. Tap a space name to create a
+  folder. Press and hold a folder to nest another. Tap a pin’s reset arrow
+  to return to its original address.
+- Swipe across the sidebar to switch spaces. In **Settings → Appearance**,
+  use each space’s Zen colors or choose a local theme. Preview a Mellow Mod
+  to adjust tile height, text size and the position of Glance controls.
+  Customize the **Bottom toolbar** in Settings.
+- Enable **Preview links in Glance** in Settings to open links from other
+  apps in a temporary window. Close it to return to the other app or choose
+  a space or folder to keep the link. Mellow reopens the address in the
+  destination container, so you may have to sign in again.
 - Use the icons at the bottom of the sidebar to switch spaces. Set a space’s
   container to keep its cookies separate. Tabs keep their original container
   when you move them. To show every container’s Essentials in all spaces,
@@ -121,6 +137,8 @@ an unsigned ARM64 APK. On a Linux host with KVM, the Android emulator and
 the API 35 `aosp_atd` x86_64 image, run `tools/device_tests.sh`. Set
 `NETWORK=true` to also load a public test page, start Mozilla sign-in and
 exercise a signed extension on isolated virtual devices. No credentials are needed.
+To test an upgrade from an earlier release, run `tools/upgrade.sh v0.2.1`.
+It builds both optimized x86_64 APKs with the same local test key.
 
 ## Release
 
