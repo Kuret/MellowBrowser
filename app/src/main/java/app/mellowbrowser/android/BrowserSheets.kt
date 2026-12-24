@@ -53,7 +53,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ActionIcon(Glyph.Back, "Back", tab.back) { tab.session.goBack(); close() }
                 ActionIcon(Glyph.Forward, "Forward", tab.forward) { tab.session.goForward(); close() }
-                ActionIcon(if (tab.progress < 100) Glyph.Close else Glyph.Reload, "Stop or reload") {
+                ActionIcon(if (tab.progress < 100) Glyph.Close else Glyph.Reload, if (tab.progress < 100) "Stop" else "Reload") {
                     tab.refresh(model.pool)
                     close()
                 }
@@ -126,16 +126,16 @@ private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
                 if (tab.secure) "Secure connection" else "No verified secure connection") {
                 model.showFinder(edit = true)
             }
-            Note("Gecko blocked ${tab.blocked} requests on this page.", Muted)
+            Note("Tracking protection blocked ${tab.blocked} ${if (tab.blocked == 1) "request" else "requests"} on this page.", Muted)
             Line()
         }
         SwitchOption("Block ads and trackers", prefs.protect, "Apply to all sites and reload this tab.") {
             model.configure(prefs.copy(protect = it))
         }
         if (prefs.protect && model.pool.protection.available == false) {
-            Note("The extra ad filter couldn’t start. Gecko tracking protection is still on.", Danger)
+            Note("The extra ad filter couldn’t start. Tracking protection is still on.", Danger)
         }
-        Option("Extensions", Glyph.Addon, "Manage uBlock Origin and other add-ons.") { model.panel = Panel.Extensions }
+        Option("Extensions", Glyph.Addon, "Manage uBlock Origin and other extensions.") { model.panel = Panel.Extensions }
         Line()
         Option("Clear cookies and site data", Glyph.Trash, color = Danger) {
             model.panel = Panel.Confirm("Clear cookies, site data and cache for every container? This signs you out of websites.", "Clear") {

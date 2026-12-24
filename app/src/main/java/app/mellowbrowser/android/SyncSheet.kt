@@ -17,7 +17,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
     Sheet("Zen Sync", close) {
         if (sync.busy) LinearProgressIndicator()
         if (!sync.connected || profile.checkpoint == null) {
-            Note("First, sync your spaces in desktop Zen. Mellow Browser will import your sidebar and save a local copy of the one it replaces.")
+            Note("First, sync your spaces in desktop Zen. Mellow Browser will import your sidebar and save a local copy of the sidebar it replaces.")
             Note("After that, edits and removals sync both ways through your Mozilla account.")
         } else {
             val last = profile.syncedAt
@@ -45,7 +45,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
             model.configure(prefs.copy(syncTabs = it))
         }
         if (sync.library.problem) {
-            Note("Some Firefox data couldn’t sync. Check which collections are enabled in Firefox or Zen.", Danger)
+            Note("Some Firefox data couldn’t sync. Check which items are set to sync in Firefox or Zen.", Danger)
         }
         if (sync.connected && prefs.syncTabs) {
             Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
@@ -55,8 +55,8 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
             Note(when (it) {
                 Reason.SETUP -> "No synced Zen sidebar found. Turn on Spaces in desktop Zen, sync there, then try again."
                 Reason.VERSION -> "This version of Zen Sync is unsupported. Check for an update to Mellow Browser."
-                Reason.RESET -> "The sync account or collection changed. Disconnect and sign in again to import a fresh copy."
-                Reason.DELETIONS -> "Sync paused because many items would be removed. Check your desktop sidebar before reconnecting."
+                Reason.RESET -> "The Mozilla account or synced sidebar changed. Disconnect and sign in again to import a fresh copy."
+                Reason.DELETIONS -> "Sync paused because many items would be removed. Check your desktop sidebar before syncing again."
                 Reason.PARENT -> "A space or folder was removed elsewhere. Move new tabs to another space before syncing."
                 Reason.DAMAGED -> "Mellow Browser couldn’t read or verify the sync data. Try syncing from desktop Zen first."
                 Reason.RACE -> "The sidebar changed during sync. Try again."

@@ -44,7 +44,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
             }
             Line()
         }
-        Entry("Mozilla Add-ons link or slug", slug, limit = 512) { slug = it }
+        Entry("Mozilla Add-ons link or short name", slug, limit = 512) { slug = it }
         Primary("Install extension", enabled = !addons.busy && slug.isNotBlank()) { addons.install(slug) }
         Option("Browse Android extensions", Glyph.Out, "Copy a link from Mozilla Add-ons and paste it here.") {
             model.open("https://addons.mozilla.org/android/")
