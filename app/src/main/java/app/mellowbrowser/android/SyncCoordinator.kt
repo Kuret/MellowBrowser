@@ -39,15 +39,18 @@ internal class SyncCoordinator(
     var suspended by mutableStateOf(false)
         private set
     private val paused get() = suspended || read().preferences.syncMode == SyncMode.PAUSED
+    val canDeliver get() = connected && !disconnecting && !paused && read().retryAfter <= System.currentTimeMillis()
+    val delivery = TabDelivery(account, scope) { canDeliver }
 
     fun suspendSync(value: Boolean) {
         suspended = value
-        if (value) queued?.cancel()
+        if (value) { queued?.cancel(); delivery.reset() }
     }
 
     fun setMode(mode: SyncMode) {
         if (busy || suspended || !connected) return
         val state = read()
+        if (mode == SyncMode.PAUSED) delivery.reset()
         if (mode == SyncMode.TWO_WAY && (pending == null || state.sidebar != reviewed || state.checkpoint == null)) {
             problem = SyncBlocked.Reason.RACE
             return
@@ -200,6 +203,7 @@ internal class SyncCoordinator(
                             val device = withContext(Dispatchers.IO) { account.deviceId() }
                             if (!paused) library.synchronize(credentials, device, read())
                         }
+                        if (!review && !fresh && foreground && canDeliver) delivery.refresh(automatic = true)
                         break
                     } catch (e: SyncBlocked) {
                         when {
@@ -276,6 +280,7 @@ internal class SyncCoordinator(
         if (busy) return
         busy = true
         disconnecting = true
+        delivery.reset()
         queued?.cancel()
         scope.launch {
             try {

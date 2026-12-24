@@ -3,6 +3,11 @@ package app.mellowbrowser.android
 import android.content.Context
 import app.mellowbrowser.core.SyncBlocked
 import app.mellowbrowser.core.SyncCredentials
+import app.mellowbrowser.core.Address
+import app.mellowbrowser.core.Inbox
+import app.mellowbrowser.core.Page
+import app.mellowbrowser.core.ReceivedTab
+import app.mellowbrowser.core.safeName
 import mozilla.appservices.RustComponentsInitializer
 import mozilla.appservices.fxaclient.*
 import mozilla.appservices.sync15.DeviceType
@@ -12,9 +17,11 @@ import mozilla.appservices.viaduct.RustHttpConfig
  * Runs on a worker thread. Use Mozilla's OAuth and scoped-key implementation.
  * The application never asks for a password or a general account session token.
  */
-internal class MozillaAccount(context: Context) {
+internal class MozillaAccount(context: Context) : TabTransport {
+    private val messages = Vault(context, "received-tabs")
+    private var registered = false
     private val vault = Vault(context, "mozilla-account")
-    private val device = DeviceConfig("Mellow Browser", DeviceType.MOBILE, emptyList())
+    private val device = DeviceConfig("Mellow Browser", DeviceType.MOBILE, listOf(DeviceCapability.SEND_TAB))
     private var client: FxaClient? = null
 
     fun connected() = vault.exists()
@@ -54,6 +61,52 @@ internal class MozillaAccount(context: Context) {
     @Synchronized
     fun deviceId(): String = restore().getCurrentDeviceId()
 
+    private fun register(): FxaClient {
+        val account = restore()
+        if (!registered) {
+            account.ensureCapabilities(setOf(DeviceCapability.SEND_TAB))
+            vault.save(account.toJSONString())
+            registered = true
+        }
+        return account
+    }
+
+    @Synchronized
+    override fun recipients(): List<Recipient> = recipients(register().getDevices(true).toList())
+
+    @Synchronized
+    override fun inbox(): Inbox = Inbox.read(deviceId(), messages.load())
+
+    @Synchronized
+    override fun poll(): Inbox {
+        val account = register()
+        val previous = inbox()
+        try {
+            val result = previous.add(receivedTabs(account.pollDeviceCommands().toList()))
+            // Save the inbox before committing the command cursor. Replaying a batch is safe.
+            if (result != previous) messages.save(result.encode())
+            vault.save(account.toJSONString())
+            return result
+        } catch (e: Exception) {
+            close()
+            throw e
+        }
+    }
+
+    @Synchronized
+    override fun remove(item: ReceivedTab): Inbox {
+        val current = inbox()
+        return current.copy(tabs = current.tabs - item).also { messages.save(it.encode()) }
+    }
+
+    @Synchronized
+    override fun send(target: Recipient, page: Page) {
+        val account = register()
+        require(target.id != account.getCurrentDeviceId())
+        account.sendSingleTab(target.id, page.title.safeName(240), requireNotNull(Address.web(page.url)), false)
+        vault.save(account.toJSONString())
+    }
+
     private fun restore(): FxaClient {
         client?.let { return it }
         initServices()
@@ -72,6 +125,7 @@ internal class MozillaAccount(context: Context) {
         try {
             if (connected()) runCatching { restore().disconnect() }
         } finally {
+            messages.clear()
             vault.clear()
             close()
         }
@@ -79,6 +133,7 @@ internal class MozillaAccount(context: Context) {
 
     @Synchronized
     fun close() {
+        registered = false
         client?.close()
         client = null
     }
