@@ -13,6 +13,30 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrowserModelTest {
+    @Test fun staleNotificationsCannotSwitchOutOfAPrivateWindowOrOpenDownloads() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MellowBrowser
+        runBlocking(Dispatchers.Main) {
+            val store = ViewModelStore()
+            try {
+                val model = ViewModelProvider.create(store,
+                    ViewModelProvider.AndroidViewModelFactory(app))[BrowserModel::class]
+                model.receive(Intent(OPEN_DOWNLOADS).putExtra("key", "stale"))
+                withTimeout(15_000) { while (!model.ready) delay(50) }
+                assertNull(model.panel)
+                model.privateTabs()
+                model.dismiss()
+                model.receive(Intent(WebAlerts.OPEN).putExtra("key", "expired"))
+                model.receive(Intent(OPEN_PLAYER).putExtra("owner", "old"))
+                model.receive(Intent(OPEN_DOWNLOADS))
+                assertTrue(model.privateMode)
+                assertNull(model.panel)
+                model.receive(Intent(OPEN_DOWNLOADS).putExtra("key", app.downloads.notificationKey))
+                assertEquals(Panel.Downloads, model.panel)
+                model.closePrivate()
+            } finally { store.clear() }
+        }
+    }
+
     @Test fun anOldSpacePickerCannotReopenOrConsumeANewerLink() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MellowBrowser
         runBlocking(Dispatchers.Main) {

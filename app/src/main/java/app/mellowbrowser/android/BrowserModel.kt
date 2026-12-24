@@ -80,7 +80,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val runtime = (application as MellowBrowser).runtime
     private val store = (application as MellowBrowser).store
     private var foreground = false
-    private val pendingIntents = ArrayDeque<Intent>()
+    private val pendingIntents = ArrayDeque<BrowserRequest>()
     var ready by mutableStateOf(false)
         private set
     private var readError by mutableStateOf(false)
@@ -698,48 +698,41 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun receive(intent: Intent) {
-        if (intent.action == RECOVER && getApplication<MellowBrowser>().recoveryRequested) {
-            if (ready && !recovering) enterRecovery()
+        BrowserRequest.parse(intent)?.let { receive(it) }
+    }
+
+    private fun receive(request: BrowserRequest) {
+        val app = getApplication<MellowBrowser>()
+        if (request is BrowserRequest.Recovery) {
+            if (ready && !recovering && app.recoveryRequested) enterRecovery()
             return
         }
         if (recovering) return
-        if (ready && !privateMode && shielded) {
-            locks.request { receive(intent) }
-            return
-        }
-        if (intent.action == WebAlerts.OPEN) {
-            if (locks.restricted) return locks.request { receive(intent) }
-            if (privateMode) regularTabs()
-            getApplication<MellowBrowser>().alerts.consume(intent, clicked = true)
-            return
-        }
         if (!ready) {
-            if (pendingIntents.size < 24) pendingIntents.addLast(intent)
+            if (pendingIntents.size < 24) pendingIntents.addLast(request)
             return
         }
-        if (intent.action == OPEN_PLAYER) {
-            val owner = getApplication<MellowBrowser>().playback.owner
-            if (owner != null && !privateMode && sync.signingIn == null && owner.token == intent.getStringExtra("owner")) {
-                select(owner.tab.id)
+        when (request) {
+            is BrowserRequest.Alert -> if (!app.alerts.pending(request.key)) return
+            is BrowserRequest.Player -> if (privateMode || app.playback.owner?.token != request.owner) return
+            is BrowserRequest.Transfers -> if (downloads.notificationKey != request.key) return
+            else -> Unit
+        }
+        if (shielded || (request is BrowserRequest.Alert && locks.restricted)) {
+            locks.request { receive(request) }
+            return
+        }
+        when (request) {
+            is BrowserRequest.Alert -> {
+                if (privateMode) regularTabs()
+                app.alerts.consume(request.key, clicked = true)
             }
-            return
+            is BrowserRequest.Player -> if (sync.signingIn == null) app.playback.owner?.let { select(it.tab.id) }
+            is BrowserRequest.Transfers -> if (sync.signingIn == null) panel = Panel.Downloads
+            is BrowserRequest.Open -> incoming(request.url)
+            is BrowserRequest.Find -> showFinder(initial = request.text)
+            BrowserRequest.Recovery -> Unit
         }
-        if (intent.action == OPEN_DOWNLOADS) {
-            if (sync.signingIn == null) panel = Panel.Downloads
-            return
-        }
-        val text = when (intent.action) {
-            Intent.ACTION_VIEW -> intent.dataString
-            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-            Intent.ACTION_WEB_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
-            else -> null
-        }?.take(16_384)?.trim()?.takeIf(String::isNotBlank) ?: return
-        val url = Address.web(text)
-        if (url == null) {
-            if (intent.action != Intent.ACTION_VIEW) showFinder(initial = text)
-            return
-        }
-        incoming(url)
     }
 
     fun incoming(url: String, external: Boolean = true) = routing.incoming(url, external)

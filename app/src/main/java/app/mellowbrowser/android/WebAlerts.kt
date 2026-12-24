@@ -60,10 +60,9 @@ internal class WebAlerts(private val context: Context) : WebNotificationDelegate
         }
     }
 
-    fun consume(intent: Intent, clicked: Boolean) {
-        val key = intent.getStringExtra("key") ?: return
-        remove(key, clicked)
-    }
+    fun pending(key: String) = key in shown
+
+    fun consume(key: String, clicked: Boolean) = remove(key, clicked)
 
     private fun remove(key: String, clicked: Boolean) {
         val notification = shown.remove(key) ?: return
@@ -75,6 +74,7 @@ internal class WebAlerts(private val context: Context) : WebNotificationDelegate
 
 class AlertDismissed : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        (context.applicationContext as MellowBrowser).alerts.consume(intent, false)
+        val key = intent.getStringExtra("key") ?: return
+        (context.applicationContext as MellowBrowser).alerts.consume(key, false)
     }
 }

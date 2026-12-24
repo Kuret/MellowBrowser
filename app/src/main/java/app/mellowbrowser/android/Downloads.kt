@@ -41,6 +41,7 @@ internal class Transfer(
 
 /** A transfer keeps the original response stream, including for authenticated and blob downloads. */
 internal class Downloads(private val app: MellowBrowser) {
+    val notificationKey = UUID.randomUUID().toString()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private class Work(val item: Transfer, val stream: InputStream) {
         val cancelled = AtomicBoolean()
@@ -161,6 +162,7 @@ class DownloadService : Service() {
         val active = downloads.active
         val one = active.singleOrNull()
         val open = Intent(this, MainActivity::class.java).setAction(OPEN_DOWNLOADS)
+            .putExtra("key", downloads.notificationKey)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val card = Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(if (active.size > 1) "Downloading ${active.size} files" else "Downloading file")
