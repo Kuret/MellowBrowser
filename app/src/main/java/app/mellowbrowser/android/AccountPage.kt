@@ -20,6 +20,7 @@ internal class AccountPage(
 
     fun start() {
         require(isAccountOrigin(url) && expectedState.isNotBlank())
+        session.open(runtime)
         runtime.webExtensionController.ensureBuiltIn(
             "resource://android/assets/extensions/account/", EXTENSION,
         ).accept({ extension ->
@@ -37,7 +38,6 @@ internal class AccountPage(
                 }
             }
             session.webExtensionController.setMessageDelegate(extension, this, "mellowLogin")
-            session.open(runtime)
             session.loadUri(url)
         }, { if (active) onFailure() })
     }
