@@ -1,6 +1,6 @@
 # Mellow Browser privacy policy
 
-Effective December 24, 2026
+Effective December 25, 2026
 
 Mellow Browser is an independent Android browser. It has no Mellow account,
 analytics service or advertising network. The app does not send your browsing
@@ -15,6 +15,10 @@ scrolling for up to 64 tabs. It omits form fields. The browser encrypts the
 profile, navigation cache, sidebar backups and Mozilla account state with keys
 held by Android Keystore. The app excludes its files from Android cloud backup
 and device transfer.
+
+Android bug reports can include links that other apps open in Mellow.
+Earlier versions of Mellow could also write page addresses to Android’s
+local debug log. Review bug reports before sharing them.
 
 Gecko stores cookies, site storage, cache and extension data in the app’s
 private storage. Optional Firefox Sync features use Mozilla’s SQLite databases
@@ -42,7 +46,9 @@ article text on your device. During regular playback, Android can display
 the page title in media controls.
 
 Copying or sharing a link sends it to the Android clipboard
-or the app you select. Opening a link in another app sends the URL to that
+or the app you select. Mellow marks copied links as sensitive to limit
+clipboard previews. Apps you paste into still receive the full link.
+Opening a link in another app sends the URL to that
 app. Link rules stay on this device. You can remember a destination for
 a domain, its subdomains or a path pattern. A rule for an app can open matching links
 in that app automatically. A rule for a folder creates pinned tabs,
@@ -174,7 +180,8 @@ report local unless you copy it. See the
   Use **Extensions** to disable or remove an extension.
 - **Zen Sync → Disconnect** removes local sync credentials and cached Firefox
   collections. Your current sidebar, the copy saved before import and up
-  to five earlier sidebars stay on this device. Use **Delete all backups**
+  to five earlier sidebar backups stay on this device. Importing again moves
+  the previous copy saved before import into those backups. Use **Delete all backups**
   in Zen Sync to remove the copies. You can also [manage connected services at Mozilla](https://accounts.firefox.com/settings/clients).
 - Clear Mellow Browser’s storage in Android settings or uninstall it to remove
   its private local data. This does not delete data already stored on other
