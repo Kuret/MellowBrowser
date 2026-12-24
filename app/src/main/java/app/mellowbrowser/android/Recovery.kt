@@ -51,7 +51,8 @@ class RecoveryActivity : ComponentActivity() {
     }
 }
 
-internal fun Preferences.defaultAppearance() = copy(rightSide = true, reduceMotion = false, toolbar = emptyList(), railWidth = 260, separateEssentials = true,
+internal fun Preferences.defaultAppearance() = copy(rightSide = true, reduceMotion = false, toolbar = emptyList(), railWidth = 260,
+    wideSidebar = WideSidebar.OPEN, separateEssentials = true,
     tints = emptyMap(), mod = MellowMod())
 
 @Composable
