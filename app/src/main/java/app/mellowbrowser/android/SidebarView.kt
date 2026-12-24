@@ -1,0 +1,262 @@
+package app.mellowbrowser.android
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import app.mellowbrowser.core.Address
+import app.mellowbrowser.core.Sidebar
+import app.mellowbrowser.core.ZenRecord
+import org.mozilla.geckoview.WebExtension
+
+@Composable
+internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> Unit) {
+    val tab = model.pool.active
+    val current = model.sidebar.active
+    SidebarContent(
+        sidebar = model.sidebar, modifier = modifier, icons = model.pool.icons,
+        select = model::select, close = model::remove, actions = { model.panel = Panel.Actions(it) },
+        newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
+        header = {
+            RailToolbar(
+                right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
+                hasTab = tab != null, loading = (tab?.progress ?: 100) < 100,
+                menu = { model.panel = Panel.Menu }, toggle = toggle, goBack = { tab?.session?.goBack() },
+                goForward = { tab?.session?.goForward() }, reload = { tab?.refresh(model.pool) },
+            )
+            AddressField(
+                page = tab?.page?.url, secure = tab?.secure == true,
+                edit = { model.showFinder(edit = true) },
+                details = { model.panel = if (current != null) Panel.Protection else Panel.Menu },
+            )
+            ExtensionStrip(model.addons) { model.drawer = false }
+        },
+    )
+}
+
+internal fun LiveTab.refresh(pool: SessionPool) {
+    when {
+        failed -> pool.retry(this)
+        progress < 100 -> session.stop()
+        else -> session.reload()
+    }
+}
+
+@Composable
+internal fun RailToolbar(
+    right: Boolean, back: Boolean, forward: Boolean, hasTab: Boolean, loading: Boolean,
+    menu: () -> Unit, toggle: () -> Unit, goBack: () -> Unit, goForward: () -> Unit, reload: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ActionIcon(Glyph.More, "Menu", modifier = Modifier.weight(1f, fill = false), onClick = menu)
+        ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft, "Hide sidebar",
+            modifier = Modifier.weight(1f, fill = false), onClick = toggle)
+        Spacer(Modifier.weight(.5f))
+        ActionIcon(Glyph.Back, "Back", back, modifier = Modifier.weight(1f, fill = false), onClick = goBack)
+        ActionIcon(Glyph.Forward, "Forward", forward, modifier = Modifier.weight(1f, fill = false), onClick = goForward)
+        ActionIcon(if (loading) Glyph.Close else Glyph.Reload, if (loading) "Stop" else "Reload",
+            hasTab, modifier = Modifier.weight(1f, fill = false), onClick = reload)
+    }
+}
+
+@Composable
+internal fun AddressField(
+    page: String?, secure: Boolean, edit: () -> Unit, details: () -> Unit, modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth().height(42.dp).clip(SmallCorner).background(Selected),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (page != null) ActionIcon(if (secure) Glyph.Locked else Glyph.Globe,
+            "Site protection", modifier = Modifier.width(37.dp), onClick = details)
+        Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = edit)
+            .padding(start = if (page == null) 12.dp else 0.dp, end = 10.dp)
+            .semantics { contentDescription = "Address" }, contentAlignment = Alignment.CenterStart) {
+            OneLine(if (page == null) "Search or enter address" else Address.host(page),
+                color = if (page == null) Muted else Bright)
+        }
+    }
+}
+
+@Composable
+private fun ExtensionStrip(addons: Addons, onOpen: () -> Unit) {
+    val active = addons.installed.filter { it.metaData.enabled && it.id in addons.buttons }
+    if (active.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        for (extension in active) {
+            val action = addons.buttons[extension.id] ?: continue
+            Box(Modifier.size(48.dp, 36.dp).clip(SmallCorner).background(Tile)
+                .clickable(onClickLabel = extension.metaData.name) { onOpen(); action.click() },
+                Alignment.Center) {
+                ExtensionMark(extension, action)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExtensionMark(item: WebExtension, action: WebExtension.Action? = null) {
+    val image = action?.icon ?: item.metaData.icon
+    var bitmap by remember(image) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(image) { image.getBitmap(64).accept({ bitmap = it }, {}) }
+    val icon = bitmap
+    if (icon != null) Image(icon.asImageBitmap(), item.metaData.name, Modifier.size(19.dp))
+    else Symbol(Glyph.Addon, label = item.metaData.name)
+}
+
+@Composable
+internal fun SidebarContent(
+    sidebar: Sidebar,
+    modifier: Modifier,
+    icons: Map<String, Bitmap>,
+    select: (String) -> Unit,
+    close: (String) -> Unit,
+    actions: (String) -> Unit,
+    newTab: () -> Unit,
+    newSpace: () -> Unit,
+    header: @Composable () -> Unit,
+) {
+    val top = remember(sidebar.items) { sidebar.essentials.chunked(3) }
+    val pins = remember(sidebar.items, sidebar.current, sidebar.collapsed) { sidebar.pins() }
+    val tabs = remember(sidebar.items, sidebar.current) { sidebar.normal }
+    val spaces = remember(sidebar.items) { sidebar.spaces }
+    val active = sidebar.active?.id
+    val list = rememberLazyListState()
+    LaunchedEffect(sidebar.current, active) {
+        val n = tabs.indexOfFirst { it.id == active }
+        val p = pins.indexOfFirst { it.item.id == active }
+        val index = when {
+            n >= 0 -> top.size + pins.size + 2 + n
+            p >= 0 -> top.size + 1 + p
+            else -> 0
+        }
+        val layout = list.layoutInfo
+        if (layout.visibleItemsInfo.none { it.index == index && it.offset >= 0 &&
+                it.offset + it.size <= layout.viewportEndOffset }) {
+            list.scrollToItem(index.coerceAtLeast(0))
+        }
+    }
+    Column(modifier.fillMaxHeight().background(Rail).padding(horizontal = 8.dp)) {
+        header()
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list,
+            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)) {
+            items(top) { entries ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (tab in entries) {
+                        val picked = tab.id == active
+                        val background = if (picked) Color(0xFF343436) else Tile
+                        Box(Modifier.weight(1f).height(48.dp).clip(SmallCorner).background(background)
+                            .then(if (picked) Modifier.border(1.dp, Hairline, SmallCorner) else Modifier)
+                            .combinedClickable(role = Role.Tab, onClick = { select(tab.id) },
+                                onLongClick = { actions(tab.id) }, onLongClickLabel = "Tab actions")
+                            .semantics { contentDescription = tab.label; selected = picked },
+                            contentAlignment = Alignment.Center) {
+                            SiteMark(tab.url, tab.icon, icons[Address.host(tab.url)], 20.dp)
+                        }
+                    }
+                    repeat(3 - entries.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().heightIn(min = 45.dp).clip(SmallCorner)
+                    .clickable { actions(sidebar.current) }.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SpaceMark(sidebar.space)
+                    OneLine(sidebar.space.label, Modifier.weight(1f), Muted, 14.sp, FontWeight.Medium)
+                }
+            }
+            items(pins, key = { "pin-" + it.item.id }) { row ->
+                val item = row.item
+                val isFolder = item.kind == "folder"
+                val expanded = item.id !in sidebar.collapsed
+                val picked = item.id == active
+                RailRow(
+                    title = item.label, picked = picked, strong = isFolder, depth = row.depth,
+                    state = if (isFolder) (if (expanded) "Expanded" else "Collapsed") else null,
+                    click = { select(item.id) }, hold = { actions(item.id) },
+                ) {
+                    if (isFolder) Symbol(if (expanded) Glyph.OpenFolder else Glyph.Folder, Soft, 20.dp)
+                    else SiteMark(item.url, item.icon, icons[Address.host(item.url)])
+                }
+            }
+            item {
+                HorizontalDivider(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp, bottom = 8.dp), color = Hairline)
+                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(SmallCorner)
+                    .clickable(role = Role.Button, onClick = newTab).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Symbol(Glyph.Plus, Muted)
+                    OneLine("New Tab", color = Muted)
+                }
+            }
+            items(tabs, key = { "tab-" + it.id }) { item ->
+                RailRow(
+                    title = item.label, picked = item.id == active, click = { select(item.id) },
+                    hold = { actions(item.id) },
+                    remove = if (item.id == active && sidebar.canRemove(item.id)) ({ close(item.id) }) else null,
+                ) { SiteMark(item.url, item.icon, icons[Address.host(item.url)]) }
+            }
+        }
+        HorizontalDivider(color = Hairline)
+        val strip = rememberLazyListState()
+        LaunchedEffect(sidebar.current, spaces) {
+            val index = spaces.indexOfFirst { it.id == sidebar.current }
+            if (index >= 0 && strip.layoutInfo.visibleItemsInfo.none { it.index == index }) strip.scrollToItem(index)
+        }
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(Modifier.weight(1f, fill = false), state = strip, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(spaces, key = { it.id }) { space ->
+                    val picked = space.id == sidebar.current
+                    Box(Modifier.size(44.dp).clip(SmallCorner).background(if (picked) Selected else Color.Transparent)
+                        .combinedClickable(role = Role.Tab, onClick = { select(space.id) },
+                            onLongClick = { actions(space.id) }, onLongClickLabel = "Space actions")
+                        .semantics { selected = picked; contentDescription = space.label },
+                        contentAlignment = Alignment.Center) { SpaceMark(space) }
+                }
+            }
+            ActionIcon(Glyph.Plus, "New space", color = Muted, onClick = newSpace)
+        }
+    }
+}
+
+@Composable
+private fun RailRow(
+    title: String, picked: Boolean, strong: Boolean = false, depth: Int = 0, state: String? = null,
+    click: () -> Unit, hold: () -> Unit, remove: (() -> Unit)? = null, icon: @Composable () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(SmallCorner)
+        .background(if (picked) Selected else Color.Transparent)
+        .combinedClickable(role = if (strong) Role.Button else Role.Tab, onClick = click,
+            onLongClick = hold, onLongClickLabel = "More actions")
+        .semantics { selected = picked; if (state != null) stateDescription = state }
+        .heightIn(min = 44.dp).padding(start = (10 + 16 * depth.coerceAtMost(5)).dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(20.dp), Alignment.Center) { icon() }
+        OneLine(title, Modifier.padding(start = 10.dp, end = 3.dp).weight(1f),
+            color = if (picked) Bright else Soft, weight = if (strong) FontWeight.Medium else FontWeight.Normal)
+        if (remove != null) ActionIcon(Glyph.Close, "Close tab", color = Muted, modifier = Modifier.width(38.dp),
+            onClick = remove)
+    }
+}
+
+@Composable
+internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
+    val tab = model.pool.active
+    val right = model.prefs.rightSide
+    Row(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 4.dp).height(56.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (!right) ActionIcon(Glyph.RailLeft, "Show sidebar", onClick = toggle)
+        ActionIcon(Glyph.Back, "Back", tab?.back == true) { tab?.session?.goBack() }
+        AddressField(tab?.page?.url, tab?.secure == true, { model.showFinder(edit = true) },
+            { model.panel = Panel.Protection }, Modifier.weight(1f))
+        ActionIcon(Glyph.Plus, "New Tab") { model.showFinder() }
+        if (right) ActionIcon(Glyph.RailRight, "Show sidebar", onClick = toggle)
+        ActionIcon(Glyph.More, "Menu") { model.panel = Panel.Menu }
+    }
+}
