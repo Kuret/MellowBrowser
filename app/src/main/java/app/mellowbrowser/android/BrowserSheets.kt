@@ -15,6 +15,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     when (panel) {
         Panel.Menu -> BrowserMenu(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
+        Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Sync -> SyncSheet(model, close)
         Panel.SyncPreview -> SyncPreview(model)
@@ -83,6 +84,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             Option("Site settings", Glyph.Shield) { model.panel = Panel.Site }
             Line()
         }
+        model.updates.offered?.let { release ->
+            Option("Update to ${release.version}", Glyph.Reload, color = Peach) { model.panel = Panel.Updates }
+        }
         Option("New Tab", Glyph.Plus) { model.showFinder() }
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
         Option("History", Glyph.Clock) { model.panel = Panel.History }
@@ -131,6 +135,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("Browser updates", Glyph.Reload, BuildConfig.VERSION_NAME) { model.panel = Panel.Updates }
         Option("About Mellow Browser", Glyph.Info) { model.panel = Panel.About }
     }
 }

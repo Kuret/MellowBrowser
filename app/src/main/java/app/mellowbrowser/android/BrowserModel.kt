@@ -18,6 +18,7 @@ internal sealed interface Panel {
     data object Menu : Panel
     data object Sync : Panel
     data object SyncPreview : Panel
+    data object Updates : Panel
     data object Settings : Panel
     data object Passwords : Panel
     data object Protection : Panel
@@ -58,6 +59,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
+    val updates = (application as MellowBrowser).updates
     val links = AppLinks(application, { profile.site(it).linkApp }, { url, target ->
         Address.domain(url)?.let { setSite(it, profile.site(url).copy(linkApp = target)) }
     }, ::notice)
@@ -95,6 +97,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             pendingIntent?.let(::receive)
             pendingIntent = null
             sync.setForeground(foreground)
+            if (foreground) updates.foreground()
             if (sync.connected) loaded.checkpoint?.let { library.load(it.account, prefs) }
         }
     }
@@ -236,6 +239,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         foreground = value
         pool.foreground(value)
         if (ready) sync.setForeground(value)
+        if (ready && value) updates.foreground()
     }
 
     fun findInPage() {
