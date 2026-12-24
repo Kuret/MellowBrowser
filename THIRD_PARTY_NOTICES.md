@@ -36,6 +36,9 @@ The archive also contains separate font and PDF.js notices.
   [serialization](https://github.com/Kotlin/kotlinx.serialization),
   [JSpecify](https://github.com/jspecify/jspecify), [annotations](https://github.com/JetBrains/java-annotations),
   [Guava](https://github.com/google/guava) and [SnakeYAML](https://bitbucket.org/snakeyaml/snakeyaml).
+- [ZXing Core 3.6.0](https://github.com/zxing/zxing/tree/zxing-3.6.0/core)
+  decodes QR codes on the device under the
+  [Apache License 2.0](app/src/main/assets/licenses/Apache-2.0.txt).
 - [Java Native Access 5.18.1](https://github.com/java-native-access/jna/tree/5.18.1)
   is distributed under the Apache 2.0 option of its [dual license](https://github.com/java-native-access/jna/blob/5.18.1/LICENSE).
   Its native library includes [libffi](app/src/main/assets/licenses/libffi.txt).
