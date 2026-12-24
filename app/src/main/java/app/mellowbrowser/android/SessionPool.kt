@@ -81,6 +81,8 @@ internal class SessionPool(
     private var foreground = true
     var active by mutableStateOf<LiveTab?>(null)
         private set
+    var visibleTabs by mutableStateOf<Map<String, LiveTab>>(emptyMap())
+        private set
     val permissions = SitePermissions(application, runtime) { active?.takeIf { foreground } }
     init {
         application.alerts.allowed = { origin ->
@@ -112,7 +114,7 @@ internal class SessionPool(
         protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
         protection.enabled = enabled
         sessions.values.forEach { tab ->
-            if (applySite(tab, tab.page.url) && tab === active && tab.session.isOpen) tab.session.reload()
+            if (applySite(tab, tab.page.url) && tab.id in visibleTabs && tab.session.isOpen) tab.session.reload()
         }
     }
 
@@ -127,7 +129,9 @@ internal class SessionPool(
 
     fun foreground(value: Boolean) {
         foreground = value
-        (preview ?: active)?.let { activate(it, value) }
+        val glance = preview
+        if (glance == null) visibleTabs.values.forEach { activate(it, value) }
+        else activate(glance, value)
     }
 
     private fun activate(tab: LiveTab, value: Boolean) {
@@ -138,7 +142,7 @@ internal class SessionPool(
             tab.session.containsFormData().accept({ tab.editedForm = it == true }, {})
         }
         tab.session.setActive(value)
-        runtime.webExtensionController.setTabActive(tab.session, value)
+        runtime.webExtensionController.setTabActive(tab.session, value && (tab === active || tab === preview))
     }
 
     fun reconcile(sidebar: Sidebar) {
@@ -147,24 +151,16 @@ internal class SessionPool(
             item == null || item.container != tab.container || sidebar.page(item).url != tab.page.url
         }
         stale.forEach { release(it) }
-        val record = sidebar.active
-        val old = active
-        if (old != null && old.id == record?.id && sessions[old.id] === old) return
-        if (old != null) {
-            events.cancelLink()
-            prompts.dismiss()
-            activate(old, false)
-        }
-        if (record == null) {
-            active = null
-            prompts.owner = null
-            return
-        }
-        val existing = sessions.remove(record.id)
-        val current = existing ?: create(record.id, record.container, sidebar.page(record))
-        sessions[record.id] = current
-        active = current
-        prompts.owner = current.session
+        val selected = sidebar.active?.id
+        val ids = if (selected in visibleTabs) visibleTabs.keys.filter(sidebar::canDisplay) else listOfNotNull(selected)
+        display(sidebar, ids)
+    }
+
+    private fun obtain(sidebar: Sidebar, id: String): LiveTab {
+        val record = sidebar.items.getValue(id)
+        val existing = sessions.remove(id)
+        val current = existing ?: create(id, record.container, sidebar.page(record))
+        sessions[id] = current
         if (existing == null) {
             current.session.open(runtime)
             val saved = journal.restore(current)
@@ -174,7 +170,33 @@ internal class SessionPool(
                 current.session.loadUri(current.page.url)
             }
         }
-        activate(current, foreground && preview == null)
+        return current
+    }
+
+    /** All panes remain active in Gecko. Only the focused one owns prompts and the extension tab. */
+    fun display(sidebar: Sidebar, ids: List<String>) {
+        val selected = sidebar.active?.id
+        if (selected != null && selected !in ids) return
+        val next = if (selected == null) emptyMap() else ids.distinct().filter(sidebar::canDisplay)
+            .associateWith { obtain(sidebar, it) }
+        val old = active
+        val current = next[selected]
+        val previous = visibleTabs
+        if (old === current && previous == next) return
+        if (old !== current) {
+            events.cancelLink()
+            prompts.dismiss()
+            old?.let {
+                permissions.cancel(it)
+                if (it.session.isOpen) runtime.webExtensionController.setTabActive(it.session, false)
+            }
+        }
+        active = current
+        prompts.owner = current?.session
+        visibleTabs = next
+        previous.values.filter { next[it.id] !== it }.forEach { activate(it, false) }
+        next.values.filter { it !== current && previous[it.id] !== it }.forEach { activate(it, foreground && preview == null) }
+        current?.let { activate(it, foreground && preview == null) }
         trim(budget())
     }
 
@@ -193,14 +215,14 @@ internal class SessionPool(
         tab.session.loadUri(tab.page.url)
     }
 
-    private fun budget(): Int {
+    fun budget(): Int {
         val info = ActivityManager.MemoryInfo()
         memory.getMemoryInfo(info)
         return MemoryBudget.sessions(info.totalMem / 1048576, info.availMem / 1048576,
             memory.isLowRamDevice, info.lowMemory)
     }
 
-    private fun canUnload(tab: LiveTab) = tab !== active && !tab.playing && !tab.fullscreen && tab.grants.isEmpty()
+    private fun canUnload(tab: LiveTab) = tab.id !in visibleTabs && tab !== active && !tab.playing && !tab.fullscreen && tab.grants.isEmpty()
 
     fun trim(target: Int = 1) {
         limit = target
@@ -232,6 +254,7 @@ internal class SessionPool(
 
     private fun release(tab: LiveTab) {
         sessions.remove(tab.id)
+        if (visibleTabs[tab.id] === tab) visibleTabs = visibleTabs - tab.id
         permissions.leave(tab)
         if (active === tab) {
             events.cancelLink()
@@ -248,7 +271,7 @@ internal class SessionPool(
         closePreview()
         events.cancelLink()
         prompts.dismiss()
-        active?.let { activate(it, false) }
+        visibleTabs.values.forEach { activate(it, false) }
         val id = "glance-" + java.util.UUID.randomUUID()
         val tab = create(id, null, Page(url), glance = true)
         preview = tab
@@ -262,7 +285,7 @@ internal class SessionPool(
         preview = null
         if (tab.session.isOpen) tab.session.close()
         runtime.storageController.clearDataForSessionContext(tab.id)
-        active?.let { activate(it, foreground) }
+        visibleTabs.values.forEach { activate(it, foreground) }
     }
 
     fun unloadAll() {
@@ -310,7 +333,8 @@ internal class SessionPool(
         }
         if (active === opener) {
             prompts.dismiss()
-            activate(opener, false)
+            visibleTabs.values.forEach { activate(it, false) }
+            visibleTabs = mapOf(child.id to child)
             active = child
             prompts.owner = child.session
             activate(child, foreground)
