@@ -41,7 +41,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        managedDevices.localDevices.create("phone") {
+            device = "Pixel 6"
+            apiLevel = 35
+            systemImageSource = "aosp-atd"
+            testedAbi = "x86_64"
+        }
+    }
 }
 
 configurations.configureEach {
