@@ -25,6 +25,7 @@ data class Fold(val vertical: Boolean, val start: Int, val end: Int) {
     }
 }
 
+@kotlinx.serialization.Serializable
 data class DividerKey(val part: Int, val vertical: Boolean, val count: Int, val index: Int)
 
 data class PaneDivider(

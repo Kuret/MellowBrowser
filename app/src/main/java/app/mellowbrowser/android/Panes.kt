@@ -14,24 +14,30 @@ import androidx.compose.ui.unit.sp
 import app.mellowbrowser.core.*
 
 internal class Panes(private val model: BrowserModel) {
-    private val groups = mutableStateMapOf<String, List<String>>()
-    private val hidden = mutableStateMapOf<String, Set<String>>()
-    val positions = mutableStateMapOf<DividerKey, Float>()
+    private val layout get() = model.profile.layout
+    private var resize by mutableStateOf<Pair<String, Track>?>(null)
+    val positions get(): Map<DividerKey, Float> {
+        val track = resize?.takeIf { it.first == model.sidebar.current }?.second ?: return layout.positions
+        return layout.positions + (track.key to track.ratio)
+    }
+    fun resize(key: DividerKey, ratio: Float) { resize = model.sidebar.current to Track(key, ratio) }
+    fun finish(key: DividerKey, ratio: Float) {
+        model.layout(layout.resize(key, ratio))
+        resize = null
+    }
+    fun cancel() { resize = null }
+    fun resetDividers() = model.layout(layout.copy(tracks = emptyList()))
+
     val bounds = mutableMapOf<String, Rect>()
     var capacity by mutableIntStateOf(1)
     var target by mutableStateOf<String?>(null)
     var dragging by mutableStateOf<String?>(null)
-    val view: SplitView?
-        get() {
-            val state = model.sidebar
-            return state.splitView(groups[state.current], state.active?.id !in hidden[state.current].orEmpty())
-        }
+    val view get() = layout.view(model.sidebar)
     val canAdd get() = view?.let { it.tabs.size < capacity } == true
 
     private fun set(group: SplitView) {
         if (group.tabs.any { !model.sidebar.canDisplay(it) }) return
-        val owner = model.sidebar.current
-        groups[owner] = group.tabs
+        model.layout(layout.copy(tabs = group.tabs))
         model.select(group.focus)
     }
 
@@ -42,24 +48,21 @@ internal class Panes(private val model: BrowserModel) {
 
     fun single() {
         val group = view ?: return
-        val owner = model.sidebar.current
-        hidden[owner] = hidden[owner].orEmpty() + group.tabs
-        groups.remove(owner)
+        model.layout(layout.copy(tabs = emptyList(), hidden = layout.hidden + group.tabs))
         model.dismiss()
     }
 
     fun desktop() {
-        val owner = model.sidebar.current
-        groups.remove(owner)
-        hidden.remove(owner)
+        model.layout(SpaceLayout())
         model.dismiss()
     }
 
     fun remove(id: String) {
         val group = view ?: return
         if (id !in group.tabs) return
-        hidden[model.sidebar.current] = hidden[model.sidebar.current].orEmpty() + group.tabs
-        set(group.without(id))
+        val next = group.without(id)
+        model.layout(layout.copy(hidden = layout.hidden + group.tabs, tabs = next.tabs))
+        model.select(next.focus)
     }
 
     fun swap(source: String, destination: String) {
@@ -98,9 +101,7 @@ internal class Panes(private val model: BrowserModel) {
     }
 
     fun reset() {
-        groups.clear()
-        hidden.clear()
-        positions.clear()
+        cancel()
         bounds.clear()
         hover(null, null)
     }
@@ -144,7 +145,7 @@ internal fun SplitSheet(model: BrowserModel, close: () -> Unit) {
                         }
                     }) { model.select(id) }
             }
-            Option("Reset dividers", Glyph.Reload, enabled = panes.positions.isNotEmpty()) { panes.positions.clear(); close() }
+            Option("Reset dividers", Glyph.Reload, enabled = panes.positions.isNotEmpty()) { panes.resetDividers(); close() }
             Line()
         }
         if (state.isSplitMember(view.focus)) {
@@ -215,14 +216,11 @@ internal fun PanePages(model: BrowserModel, active: LiveTab?, layout: BrowserLay
         }
     }
     for (divider in layout.grid.dividers) {
-        val key = divider.key
-        var start by remember(key) { mutableStateOf<Float?>(null) }
-        fun move(value: Int) {
-            if (start == null) start = panes.positions[key] ?: divider.position.toFloat() / divider.length
-            panes.positions[key] = value.toFloat() / divider.length
+        val handle = divider.key
+        key(model.sidebar.current, handle, divider.length, if (handle.vertical) divider.bounds.y else divider.bounds.x) {
+            ResizeHandle(divider.bounds, handle.vertical, if (handle.vertical) "Resize columns" else "Resize rows",
+                divider.position, divider.range, change = { panes.resize(handle, it.toFloat() / divider.length) },
+                finish = { panes.finish(handle, it.toFloat() / divider.length) }, cancel = panes::cancel)
         }
-        ResizeHandle(divider.bounds, key.vertical, if (key.vertical) "Resize columns" else "Resize rows",
-            divider.position, divider.range, change = ::move, finish = { move(it); start = null },
-            cancel = { start?.let { panes.positions[key] = it }; start = null })
     }
 }

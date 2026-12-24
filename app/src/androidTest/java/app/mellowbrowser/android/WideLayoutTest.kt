@@ -147,6 +147,11 @@ class WideLayoutTest {
                 drag(second, left.center)
                 ui.runOnIdle {
                     assertEquals(listOf(desk.id, notes), panes.view!!.tabs)
+                    val persisted = app.mellowbrowser.core.Profile.read(model.profile.encode())
+                    val restored = persisted.layouts.getValue(model.sidebar.current)
+                    assertEquals(panes.view, restored.view(persisted.sidebar))
+                    assertTrue(restored.positions.isNotEmpty())
+                    assertEquals(restored.positions, panes.positions)
                     assertSame(desk, pool.active)
                 }
                 ui.activityRule.scenario.recreate()

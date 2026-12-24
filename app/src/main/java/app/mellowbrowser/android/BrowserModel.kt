@@ -153,9 +153,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private fun saveSynced(next: Profile) {
         if (!privateMode) return save(next)
         if (next != regular) {
-            regular = next
-            journal.retain(next)
-            store.write(next)
+            regular = next.retainLayouts()
+            journal.retain(regular)
+            store.write(regular)
         }
     }
 
@@ -274,11 +274,14 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun layout(value: SpaceLayout) = save(profile.saveLayout(value), false)
+
     private fun save(value: Profile, reconcile: Boolean = true) {
         if (!ready || value == profile) return
-        val next = if (value.temporaryTabs.any { value.sidebar.items[it]?.isTab != true }) {
+        val updated = if (value.temporaryTabs.any { value.sidebar.items[it]?.isTab != true }) {
             value.copy(temporaryTabs = value.temporaryTabs.filterTo(mutableSetOf()) { value.sidebar.items[it]?.isTab == true })
         } else value
+        val next = if (updated.sidebar.items !== profile.sidebar.items) updated.retainLayouts() else updated
         if (preserved != null || privateMode) {
             profile = next
             if (reconcile) pool.reconcile(next.sidebar)

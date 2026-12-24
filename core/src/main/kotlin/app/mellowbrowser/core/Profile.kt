@@ -61,12 +61,13 @@ data class Profile(
     val checkpoint: Checkpoint? = null,
     val syncedAt: Long = 0,
     val retryAfter: Long = 0,
+    val layouts: Map<String, SpaceLayout> = emptyMap(),
 ) {
     companion object {
         private val format = Json { encodeDefaults = true; ignoreUnknownKeys = true }
         fun read(content: String): Profile = format.decodeFromString<Profile>(content).also {
             require(it.sidebar.space.kind == "space" && it.sidebar.layout.kind == "layout")
-        }
+        }.retainLayouts()
     }
 
     fun withSite(host: String, settings: SiteSettings): Profile {
