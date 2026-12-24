@@ -18,6 +18,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Sync -> SyncSheet(model, close)
         Panel.Protection -> ProtectionSheet(model, close)
         Panel.Extensions -> ExtensionSheet(model, close)
+        Panel.Devices -> DevicesSheet(model, close)
         Panel.Bookmarks, Panel.History -> LibrarySheet(model, panel == Panel.Bookmarks, close)
         Panel.About -> Sheet("Mellow Browser", close) {
             Note("Version ${BuildConfig.VERSION_NAME} · GeckoView 162.0.2")
@@ -48,7 +49,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
     Sheet("Mellow Browser", close) {
         if (tab != null && current != null) {
             val page = tab.page
-            val saved = model.profile.bookmarks.any { it.url == page.url }
+            val saved = model.combinedLibrary.bookmarks.any { it.url == page.url }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ActionIcon(Glyph.Back, "Back", tab.back) { tab.session.goBack(); close() }
                 ActionIcon(Glyph.Forward, "Forward", tab.forward) { tab.session.goForward(); close() }
@@ -57,7 +58,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
                     close()
                 }
                 ActionIcon(Glyph.Bookmark, if (saved) "Remove bookmark" else "Add bookmark",
-                    color = if (saved) Peach else Soft) { model.bookmark(page); close() }
+                    color = if (saved) Peach else Soft) { close(); model.bookmark(page) }
                 ActionIcon(Glyph.More, "Tab actions") { model.panel = Panel.Actions(current.id) }
             }
             Line()
@@ -71,6 +72,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         Option("New Tab", Glyph.Plus) { model.showFinder() }
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
         Option("History", Glyph.Clock) { model.panel = Panel.History }
+        if (model.sync.connected && model.prefs.syncTabs) {
+            Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
+        }
         Line()
         Option("Zen Sync", Glyph.Sync, if (model.sync.problem != null) "Needs attention" else null) {
             model.panel = Panel.Sync
@@ -145,7 +149,8 @@ private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
 @Composable
 private fun LibrarySheet(model: BrowserModel, saved: Boolean, close: () -> Unit) {
     var search by remember { mutableStateOf("") }
-    val pages = if (saved) model.profile.bookmarks else model.profile.history
+    val combined = model.combinedLibrary
+    val pages = if (saved) combined.bookmarks else combined.history
     val result = remember(pages, search) { pages.filter { it.label.contains(search, true) || it.url.contains(search, true) } }
     Sheet(if (saved) "Bookmarks" else "History", close, scroll = false) {
         if (pages.isNotEmpty()) Entry("Search", search) { search = it }
@@ -158,18 +163,37 @@ private fun LibrarySheet(model: BrowserModel, saved: Boolean, close: () -> Unit)
             items(result, key = { it.url }) { page ->
                 Option(page.label, hint = Address.host(page.url), leading = { SiteMark(page.url) }, trailing = {
                     ActionIcon(Glyph.Close, "Remove", color = Muted) {
-                        if (saved) model.bookmark(page) else model.forget(page)
+                        if (saved) model.bookmark(page) else model.removeVisit(page)
                     }
                 }) { model.open(page.url) }
             }
         }
-        if (!saved && pages.isNotEmpty()) {
-            Option("Clear history", Glyph.Trash, color = Danger) {
-                model.panel = Panel.Confirm("Clear browsing history on this device?", "Clear") {
+        if (!saved && model.profile.history.isNotEmpty()) {
+            Option("Clear local history", Glyph.Trash, color = Danger) {
+                model.panel = Panel.Confirm("Clear local history? Synced visits will stay in Firefox Sync.", "Clear") {
                     model.forget()
                     close()
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DevicesSheet(model: BrowserModel, close: () -> Unit) {
+    val devices = model.library.snapshot.devices
+    Sheet("Tabs from other devices", close, scroll = false) {
+        if (devices.isEmpty()) Note("No synced tabs yet", Muted)
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            devices.forEach { device ->
+                item { Section(device.device) }
+                items(device.tabs) { page ->
+                    Option(page.label, hint = Address.host(page.url), leading = { SiteMark(page.url) }) {
+                        model.open(page.url)
+                    }
+                }
+            }
+        }
+        Primary("Sync now", enabled = !model.sync.busy, onClick = model.sync::sync)
     }
 }

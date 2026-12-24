@@ -117,7 +117,7 @@ private fun BrowserWindow(model: BrowserModel) {
                 Box(Modifier.fillMaxSize()) {
                     BrowserLayout(model, tab, full)
                     if (finder != null) key(finder) {
-                        FloatingFinder(finder.value, model.profile, { model.finder = null }, model::submit) {
+                        FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit) {
                             if (it.tabId != null) model.select(requireNotNull(it.tabId)) else model.submit(it.page.url)
                         }
                     }

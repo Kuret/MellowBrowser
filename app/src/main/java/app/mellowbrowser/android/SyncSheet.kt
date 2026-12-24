@@ -31,6 +31,26 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
             if (sync.connected) "Disconnect to change this setting."
             else "Turn this on in desktop Zen too. Otherwise, regular tabs stay on this device.",
             enabled = !sync.connected && !sync.busy) { model.configure(prefs.copy(includeRegular = it)) }
+        val enabled = !sync.connected && !sync.busy
+        Line()
+        Section("Firefox Sync")
+        SwitchOption("Bookmarks", prefs.syncBookmarks, "Sync new bookmarks and show saved bookmarks.", enabled) {
+            model.configure(prefs.copy(syncBookmarks = it))
+        }
+        SwitchOption("History", prefs.syncHistory, "Sync new visits and show recent history.", enabled) {
+            model.configure(prefs.copy(syncHistory = it))
+        }
+        SwitchOption("Tabs on other devices", prefs.syncTabs,
+            "Share this device’s open tabs, including regular tabs, and see tabs from other devices.", enabled) {
+            model.configure(prefs.copy(syncTabs = it))
+        }
+        if (sync.library.problem) {
+            Note("Some Firefox data couldn’t sync. Check which collections are enabled in Firefox or Zen.", Danger)
+        }
+        if (sync.connected && prefs.syncTabs) {
+            Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
+        }
+        Line()
         sync.problem?.let {
             Note(when (it) {
                 Reason.SETUP -> "No synced Zen sidebar found. Turn on Spaces in desktop Zen, sync there, then try again."
@@ -47,7 +67,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
         if (sync.connected) {
             Primary(if (sync.busy) "Syncing…" else "Sync now", !sync.busy, onClick = sync::sync)
             Option("Disconnect", Glyph.Out, hint = "Keep the current sidebar on this device.", enabled = !sync.busy) {
-                model.panel = Panel.Confirm("Disconnect this device from Zen Sync?", "Disconnect") {
+                model.panel = Panel.Confirm("Disconnect and remove local copies of synced Firefox data? Your Zen sidebar will stay here.", "Disconnect") {
                     close()
                     sync.disconnect()
                 }

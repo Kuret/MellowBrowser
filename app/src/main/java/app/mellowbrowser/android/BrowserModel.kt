@@ -18,6 +18,7 @@ internal sealed interface Panel {
     data object Settings : Panel
     data object Protection : Panel
     data object Extensions : Panel
+    data object Devices : Panel
     data object Bookmarks : Panel
     data object History : Panel
     data object About : Panel
