@@ -46,6 +46,7 @@ data class Profile(
     val sidebar: Sidebar = Sidebar.fresh(),
     val preferences: Preferences = Preferences(),
     val sites: Map<String, SiteSettings> = emptyMap(),
+    val routes: Map<String, LinkRule> = emptyMap(),
     val history: List<Page> = emptyList(),
     val bookmarks: List<Page> = emptyList(),
     val closed: List<ClosedTab> = emptyList(),
