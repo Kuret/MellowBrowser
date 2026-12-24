@@ -4,6 +4,17 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+enum class GlanceAction { TAB, PIN, BACKGROUND }
+
+@Serializable
+data class GlanceOptions(
+    val crossSite: Boolean = false,
+    val tapOutside: Boolean = true,
+    val swipeDown: Boolean = true,
+    val returnToSource: Boolean = true,
+    val action: GlanceAction = GlanceAction.TAB,
+)
+
 @Serializable
 data class Preferences(
     val rightSide: Boolean = true,
@@ -22,6 +33,7 @@ data class Preferences(
     val rememberHistory: Boolean = true,
     val askForSpace: Boolean = true,
     val glanceFirst: Boolean = false,
+    val glance: GlanceOptions = GlanceOptions(),
     val separateEssentials: Boolean = true,
     val includeRegular: Boolean = false,
     val syncMode: SyncMode = SyncMode.DOWNLOAD,

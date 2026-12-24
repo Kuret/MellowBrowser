@@ -14,6 +14,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
         Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
+        Panel.GlanceSettings -> GlanceSettings(model, close)
         Panel.Rules -> LinkRules(model, close)
         is Panel.RouteEditor -> RouteEditor(model, panel)
         is Panel.LiveFolder -> LiveFolderSheet(model, panel.id, close)
@@ -197,6 +198,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             "Preview links from other apps before choosing a space. Closing a preview discards its cookies.") {
             model.configure(prefs.copy(glanceFirst = it))
         }
+        Option("Glance controls", Glyph.Grid, "Choose how to open, keep and dismiss previews.") { model.panel = Panel.GlanceSettings }
         SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.",
             enabled = !prefs.glanceFirst) {
             model.configure(prefs.copy(askForSpace = it))

@@ -3,6 +3,10 @@ package app.mellowbrowser.android
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.*
+import androidx.compose.ui.geometry.Offset
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import app.mellowbrowser.core.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.*
@@ -12,6 +16,72 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GlanceTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun swipeFromTitleWithAnEditingPageKeepsTheSidebarUntouched() {
+        val browser = ui.activity
+        val model = browser.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.profile
+        TestSite {
+            """<title>Writing</title><meta name="viewport" content="width=device-width">
+                <textarea style="position:fixed;inset:0;width:100%;height:100%" onfocus="document.title='Editing'"></textarea>"""
+        }.use { site ->
+            try {
+                ui.runOnIdle {
+                    model.configure(model.prefs.copy(glance = GlanceOptions(returnToSource = false)))
+                    model.glances.show(site.origin + "/preview", external = true)
+                }
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "Writing" }
+                tapWebPage()
+                ui.waitUntil(8000) { model.glances.current?.page?.title == "Editing" }
+                ui.waitForIdle()
+                val visible = ui.runOnUiThread {
+                    ViewCompat.getRootWindowInsets(browser.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime())
+                }
+                android.util.Log.i("MellowGlance", "Input focused. IME visible: $visible")
+                ui.onNodeWithText("Glance").performTouchInput { swipe(center, center + Offset(0f, 355f), durationMillis = 220) }
+                ui.waitUntil(5000) { model.glances.current == null }
+                assertEquals(original.sidebar, model.sidebar)
+            } finally {
+                ui.runOnIdle { model.glances.clear(); model.dismiss(); model.configure(original.preferences) }
+            }
+        }
+    }
+
+    @Test fun configureBackgroundPromotionAndKeepTheSourceTabSelected() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.profile
+        TestSite { "<title>Read</title>" }.use { site ->
+            try {
+                val tab = ui.runOnIdle {
+                    model.open(site.origin + "/source")
+                    model.panel = Panel.GlanceSettings
+                    model.sidebar.active!!
+                }
+                ui.onNodeWithText("Open in the background").performScrollTo().performClick()
+                ui.onNodeWithText("Links to other sites").performScrollTo().performClick()
+                ui.runOnIdle {
+                    model.dismiss()
+                    assertEquals(GlanceAction.BACKGROUND, model.prefs.glance.action)
+                    model.routing.tapped(model.pool.active!!, site.origin.replace("127.0.0.1", "localhost") + "/other")
+                    assertNotNull(model.glances.current)
+                }
+                ui.waitUntil(12_000) { model.glances.current?.page?.title == "Read" }
+                ui.onNodeWithText("Background").performClick()
+                ui.runOnIdle {
+                    assertNull(model.glances.current)
+                    assertEquals(tab.id, model.sidebar.active!!.id)
+                    assertTrue(model.sidebar.normal.any { it.url.endsWith("/other") })
+                }
+            } finally {
+                ui.runOnIdle {
+                    model.glances.clear(); model.dismiss(); model.change(original.sidebar)
+                    model.configure(original.preferences); model.forget()
+                }
+            }
+        }
+    }
 
     @Test fun queuedIncomingLinksAreIsolatedAndPromotedOnlyOnce() {
         val model = ui.activity.model

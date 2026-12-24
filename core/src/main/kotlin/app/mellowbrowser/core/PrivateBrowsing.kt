@@ -13,6 +13,7 @@ fun Preferences.privateSession(): Profile {
             railWidth = railWidth,
             separateEssentials = separateEssentials,
             mod = mod,
+            glance = glance.copy(crossSite = false, action = GlanceAction.TAB),
             toolbar = toolbar - setOf(BarAction.BOOKMARK, BarAction.CLOSED, BarAction.EXTENSIONS),
             extensionShortcuts = emptyList(),
             search = search,

@@ -24,7 +24,14 @@ internal class LinkRouter(private val model: BrowserModel) {
     fun tapped(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>? {
         if (model.panel != null || model.finder != null || !tab.persist ||
             Address.domain(tab.page.url) == Address.domain(url)) return null
-        val choice = decision(url, inPage = true) ?: return model.links.request(url, canRemember = true)
+        val choice = decision(url, inPage = true)
+        if (choice == null) {
+            if (model.prefs.glance.crossSite && model.profile.site(url).linkApp == null) {
+                model.glances.show(url)
+                return GeckoResult.deny()
+            }
+            return model.links.request(url, canRemember = true)
+        }
         val target = choice.target
         val active = model.sidebar.active
         if (target.kind == DestinationKind.SPACE && target.id == model.sidebar.current ||

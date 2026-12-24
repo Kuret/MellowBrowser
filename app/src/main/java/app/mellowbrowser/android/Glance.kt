@@ -4,6 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -46,7 +50,7 @@ internal class Glances(private val model: BrowserModel) {
         val next = queue.removeFirstOrNull()
         pending = queue.size
         if (next != null) model.pool.preview(next)
-        return next == null && returnToSource
+        return next == null && returnToSource && model.prefs.glance.returnToSource
     }
 
     fun clear() {
@@ -57,7 +61,7 @@ internal class Glances(private val model: BrowserModel) {
     }
 
     /** Never transfer a preview's Gecko session or cookies to another container. */
-    fun promote(expected: LiveTab, owner: String, folder: String? = null): String? {
+    fun promote(expected: LiveTab, owner: String, folder: String? = null, action: GlanceAction = GlanceAction.TAB): String? {
         if (current !== expected) return null
         val before = model.sidebar
         if (before.items[owner]?.kind != "space") return null
@@ -67,11 +71,11 @@ internal class Glances(private val model: BrowserModel) {
         val url = Address.web(expected.page.url) ?: return null
         val opened = before.open(url, owner)
         val id = opened.active?.id ?: return null
-        val next = if (folder != null) opened.move(id, Shelf.PINNED, owner, folder) else opened
+        val next = if (folder != null || action == GlanceAction.PIN) opened.move(id, Shelf.PINNED, owner, folder) else opened
         if (next.items[id]?.folder != folder) return null
         returnToSource = false
         close(expected)
-        model.change(next)
+        model.openInSidebar(next, StorageOnce.DEFAULT, action == GlanceAction.BACKGROUND)
         return id
     }
 }
@@ -80,13 +84,19 @@ internal class Glances(private val model: BrowserModel) {
 internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
     val activity = LocalActivity.current
     val glances = model.glances
+    val options = model.prefs.glance
+    val keyboard = LocalSoftwareKeyboardController.current
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var travel by remember(tab) { mutableFloatStateOf(0f) }
     var choose by remember(tab) { mutableStateOf(false) }
     var folderSpace by remember(tab) { mutableStateOf<String?>(null) }
     fun close() {
+        keyboard?.hide()
         if (glances.close(tab)) activity?.moveTaskToBack(true)
     }
     fun back() {
         when {
+            ime -> keyboard?.hide()
             folderSpace != null -> folderSpace = null
             choose -> choose = false
             tab.back -> tab.session.goBack()
@@ -96,11 +106,14 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
     BackHandler { back() }
     val split = model.panes.canAdd
     val dragging = model.panes.dragging == tab.id
-    BoxWithConstraints(Modifier.fillMaxSize().alpha(if (dragging) .28f else 1f), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding().alpha(if (dragging) .28f else 1f), contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().background(Color.Black.copy(.58f))
-            .clickable(interactionSource = null, indication = null, onClickLabel = "Dismiss preview", onClick = ::close))
+            .clickable(interactionSource = null, indication = null, onClickLabel = if (options.tapOutside) "Dismiss preview" else null) {
+                if (options.tapOutside) close() else keyboard?.hide()
+            })
         val side = if (maxWidth < 480.dp) 12.dp else 32.dp
         Surface(Modifier.padding(horizontal = side).widthIn(max = 720.dp).fillMaxWidth()
+            .offset { IntOffset(0, if (model.prefs.reduceMotion) 0 else travel.toInt()) }
             .fillMaxHeight(if (maxHeight > 500.dp) .86f else .94f),
             shape = RoundedCornerShape(20.dp), color = LocalAppearance.current.surface,
             border = BorderStroke(1.dp, Hairline), shadowElevation = 18.dp) {
@@ -111,6 +124,16 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                     if (tab.back || choose) ActionIcon(Glyph.Back, "Back", onClick = ::back)
                     if (split) Symbol(Glyph.Grip, Soft, 18.dp)
                     Column(Modifier.weight(1f).then(if (split) Modifier.dragPane(model.panes, tab.id) else Modifier)
+                        .pointerInput(tab, options.swipeDown, choose) {
+                            if (!options.swipeDown || choose) return@pointerInput
+                            detectVerticalDragGestures(
+                                onDragCancel = { travel = 0f },
+                                onDragEnd = {
+                                    if (travel > 68.dp.toPx()) close()
+                                    travel = 0f
+                                },
+                            ) { _, dy -> travel = (travel + dy).coerceIn(0f, 130.dp.toPx()) }
+                        }
                         .padding(horizontal = 10.dp, vertical = 6.dp)) {
                         OneLine(if (glances.pending > 0) "Glance · ${glances.pending} more" else "Glance",
                             color = LocalAppearance.current.accent, size = 12.sp)
@@ -170,10 +193,18 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                     HorizontalDivider(color = Hairline)
                     Row(Modifier.fillMaxWidth().padding(4.dp)) {
                         Box(Modifier.weight(1f)) {
-                            Option("New Tab", Glyph.Plus) { glances.promote(tab, model.sidebar.current) }
+                            val label = when (options.action) {
+                                GlanceAction.TAB -> "New Tab"
+                                GlanceAction.PIN -> "Pin tab"
+                                GlanceAction.BACKGROUND -> "Background"
+                            }
+                            Option(label, if (options.action == GlanceAction.PIN) Glyph.Pin else Glyph.Plus) {
+                                keyboard?.hide()
+                                glances.promote(tab, model.sidebar.current, action = options.action)
+                            }
                         }
                         Box(Modifier.weight(1f)) {
-                            Option("Open in…", Glyph.Grid) { choose = true }
+                            Option("Open in…", Glyph.Grid) { keyboard?.hide(); choose = true }
                         }
                     }
                 }
