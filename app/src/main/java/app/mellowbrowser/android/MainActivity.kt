@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        if (!event.isCtrlPressed || !model.ready || model.sync.signingIn != null ||
+        if (!event.isCtrlPressed || !model.ready || model.recovering || model.sync.signingIn != null ||
             model.addons.popup != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_T -> if (event.isShiftPressed) model.reopen() else model.showFinder()
@@ -88,6 +88,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun BrowserWindow(model: BrowserModel) {
+    if (model.recovering) {
+        RecoveryPane(model)
+        return
+    }
     val tab = model.pool.active
     val login = model.sync.signingIn
     val popup = model.addons.popup

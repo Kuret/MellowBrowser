@@ -31,11 +31,13 @@
         android:usesCleartextTraffic="false">
         <receiver android:name=".UpdateStatus" android:exported="false" />
         <receiver android:name=".AlertDismissed" android:exported="false" />
+        <activity android:name=".RecoveryActivity" android:exported="true" android:label="@string/recovery" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

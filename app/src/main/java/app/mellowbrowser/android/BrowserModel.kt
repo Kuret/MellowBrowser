@@ -67,6 +67,13 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
     var undo by mutableStateOf<Undo?>(null)
+    var preserved by mutableStateOf<Profile?>(null)
+        private set
+    var recoveryBusy by mutableStateOf(false)
+        private set
+    var recoveryFailed by mutableStateOf(false)
+        private set
+    val recovering get() = preserved != null || recoveryBusy
     var drawer by mutableStateOf(false)
     var compactRail by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
@@ -87,6 +94,12 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             journal.load()
             journal.retain(loaded)
             profile = loaded
+            if (application.recoveryRequested) {
+                pendingIntent = null
+                ready = true
+                enterRecovery()
+                return@launch
+            }
             val icons = withContext(Dispatchers.Default) {
                 loaded.icons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
             }
@@ -102,8 +115,69 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun enterRecovery() {
+        if (recoveryBusy || !ready) return
+        val app = getApplication<MellowBrowser>()
+        app.recoveryRequested = true
+        recoveryBusy = true
+        sync.suspendSync(true)
+        sync.setForeground(false)
+        if (sync.signingIn != null) sync.cancelLogin()
+        dismiss()
+        undo = null
+        file?.body?.close()
+        file = null
+        pool.unloadAll()
+        viewModelScope.launch {
+            while (sync.busy) delay(50)
+            if (preserved == null) preserved = profile
+            pool.recovery = true
+            profile = Profile(preferences = Preferences(rememberHistory = false, syncMode = SyncMode.PAUSED))
+            pool.configure(true, emptyMap())
+            recoveryFailed = withTimeoutOrNull(20_000) { addons.recovery(true) } != true
+            recoveryBusy = false
+        }
+    }
+
+    fun closeRecoveryPreview() {
+        if (preserved != null) change(Sidebar.fresh())
+    }
+
+    fun exitRecovery(keepOff: Set<String>, resetAppearance: Boolean, blank: Boolean) {
+        val saved = preserved ?: return
+        if (recoveryBusy) return
+        recoveryBusy = true
+        pool.unloadAll()
+        viewModelScope.launch {
+            if (withTimeoutOrNull(20_000) { addons.recovery(false, keepOff) } != true) {
+                recoveryFailed = true
+                recoveryBusy = false
+                notice("Couldn’t restore your extensions. Try again.")
+                return@launch
+            }
+            val restored = saved.copy(
+                sidebar = if (blank) saved.sidebar.copy(selected = emptyMap()) else saved.sidebar,
+                preferences = if (resetAppearance) saved.preferences.defaultAppearance() else saved.preferences,
+            )
+            getApplication<MellowBrowser>().recoveryRequested = false
+            preserved = null
+            pool.recovery = false
+            pool.configure(restored.preferences.protect, restored.sites)
+            save(restored)
+            sync.suspendSync(false)
+            sync.setForeground(foreground)
+            recoveryBusy = false
+            if (sync.connected) restored.checkpoint?.let { library.load(it.account, prefs) }
+        }
+    }
+
     private fun save(next: Profile, reconcile: Boolean = true) {
         if (!ready || next == profile) return
+        if (preserved != null) {
+            profile = next
+            if (reconcile) pool.reconcile(next.sidebar)
+            return
+        }
         if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed ||
             profile.preferences.rememberHistory != next.preferences.rememberHistory) journal.retain(next)
         profile = next
@@ -238,8 +312,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun foreground(value: Boolean) {
         foreground = value
         pool.foreground(value)
-        if (ready) sync.setForeground(value)
-        if (ready && value) updates.foreground()
+        if (ready && !recovering) sync.setForeground(value)
+        if (ready && value && !recovering) updates.foreground()
     }
 
     fun findInPage() {
@@ -249,7 +323,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun showFinder(edit: Boolean = false, initial: String? = null) {
-        if (!ready || sync.signingIn != null) return
+        if (!ready || recovering || sync.signingIn != null) return
         val item = if (edit) sidebar.active else null
         panel = null
         drawer = false
@@ -273,6 +347,11 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun receive(intent: Intent) {
+        if (intent.action == RECOVER && getApplication<MellowBrowser>().recoveryRequested) {
+            if (ready && !recovering) enterRecovery()
+            return
+        }
+        if (recovering) return
         if (intent.action == WebAlerts.OPEN) {
             getApplication<MellowBrowser>().alerts.consume(intent, clicked = true)
             return

@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="recovery" android:shortcutShortLabel="@string/recovery">
+        <intent android:action="app.mellowbrowser.android.RECOVER"
+            android:targetPackage="app.mellowbrowser.android.debug"
+            android:targetClass="app.mellowbrowser.android.RecoveryActivity" />
+    </shortcut>
+</shortcuts>

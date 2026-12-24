@@ -65,6 +65,7 @@ internal class SessionPool(
     private val application: MellowBrowser,
 ) {
     private val sessions = linkedMapOf<String, LiveTab>()
+    var recovery = false
     private val main = Handler(Looper.getMainLooper())
     private var foreground = true
     var active by mutableStateOf<LiveTab?>(null)
@@ -81,6 +82,7 @@ internal class SessionPool(
     }.apply { start() }
 
     private fun attach(tab: LiveTab) {
+        if (!tab.persist) return
         protection.attach(tab.session) { origin, bitmap, data ->
             val host = Address.host(origin)
             if (sessions[tab.id] === tab && host == Address.host(tab.page.url) && host.isNotEmpty()) {
@@ -192,9 +194,13 @@ internal class SessionPool(
         if (tab.session.isOpen) tab.session.close()
     }
 
-    fun close() {
+    fun unloadAll() {
         prompts.dismiss()
         sessions.values.toList().forEach(::release)
+    }
+
+    fun close() {
+        unloadAll()
         application.alerts.allowed = null
         protection.release()
         main.removeCallbacksAndMessages(null)
@@ -202,19 +208,20 @@ internal class SessionPool(
 
     private fun create(id: String, container: String?, page: Page): LiveTab {
         val settings = GeckoSessionSettings.Builder()
+            .usePrivateMode(recovery)
             .contextId(container?.let { "zen-$it" })
             .useTrackingProtection(protection.enabled)
             .build()
         val session = GeckoSession(settings)
-        val tab = LiveTab(id, container, session, page)
+        val tab = LiveTab(id, container, session, page, persist = !recovery)
         applySite(tab, page.url)
         val delegate = Delegates(tab)
         session.navigationDelegate = delegate
         session.progressDelegate = delegate
         session.contentDelegate = delegate
         session.contentBlockingDelegate = delegate
-        session.promptDelegate = prompts
-        session.permissionDelegate = permissions
+        if (!recovery) session.promptDelegate = prompts
+        if (!recovery) session.permissionDelegate = permissions
         attach(tab)
         return tab
     }
@@ -274,7 +281,7 @@ internal class SessionPool(
         }
 
         override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-            if (!visible) return null
+            if (!visible || recovery) return null
             val url = Address.web(uri) ?: if (uri.isEmpty() || uri == "about:blank") tab.page.url else return null
             val id = events.openWindow(tab.id, url, tab.container) ?: return null
             val child = create(id, tab.container, Page(url))
@@ -357,11 +364,11 @@ internal class SessionPool(
             screenY: Int,
             element: GeckoSession.ContentDelegate.ContextElement,
         ) {
-            if (visible) (element.linkUri ?: element.srcUri)?.let(Address::web)?.let(events::linkMenu)
+            if (visible && !recovery) (element.linkUri ?: element.srcUri)?.let(Address::web)?.let(events::linkMenu)
         }
 
         override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
-            if (visible) events.download(response) else response.body?.close()
+            if (visible && !recovery) events.download(response) else response.body?.close()
         }
     }
 }

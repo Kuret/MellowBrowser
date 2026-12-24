@@ -135,6 +135,11 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("Recovery mode", Glyph.Shield, "Start with a blank tab and extensions disabled.") {
+            model.panel = Panel.Confirm("Pause sync and start recovery mode? Your current session will be saved.", "Start") {
+                model.enterRecovery()
+            }
+        }
         Option("Browser updates", Glyph.Reload, BuildConfig.VERSION_NAME) { model.panel = Panel.Updates }
         Option("About Mellow Browser", Glyph.Info) { model.panel = Panel.About }
     }
