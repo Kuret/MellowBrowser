@@ -127,6 +127,9 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
             "space" -> {
                 if (!model.privateMode) Option("Space preferences", Glyph.Settings) { model.panel = Panel.Defaults(id) }
                 if (!model.privateMode) Option("Appearance", Glyph.Grid) { model.panel = Panel.Appearance(id) }
+                if (!model.recovering && id == state.current && state.batchCandidates().isNotEmpty()) {
+                    Option("Select tabs", Glyph.Check) { model.panel = Panel.Bulk() }
+                }
                 Option("Edit space", Glyph.Edit) { model.panel = Panel.Space(id) }
                 Option("New folder", Glyph.Folder) {
                     model.change(state.switch(id))
@@ -155,6 +158,9 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                     }
                 }
                 if (!split) {
+                    if (!model.recovering && !item.essential && state.batchCandidates().any { it.id == id }) {
+                        Option("Select tabs", Glyph.Check) { model.panel = Panel.Bulk(id) }
+                    }
                     if (!model.privateMode && !model.recovering && model.profile.canArchive(id)) {
                         Option("Archive tab", Glyph.Folder) { model.archiveTab(id) }
                     }

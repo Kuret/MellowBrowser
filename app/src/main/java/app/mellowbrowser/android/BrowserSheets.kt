@@ -85,6 +85,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         is Panel.Space -> SpaceEditor(model, panel.id, close)
         is Panel.Label -> LabelEditor(model, panel, close)
         is Panel.Move -> MoveSheet(model, panel, close)
+        is Panel.Bulk -> TabSelection(model, panel, close)
         is Panel.Actions -> WorkspaceActions(model, panel.id, close)
     }
 }

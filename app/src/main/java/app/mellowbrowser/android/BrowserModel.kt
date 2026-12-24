@@ -58,6 +58,7 @@ internal sealed interface Panel {
     data object About : Panel
     class PickSpace(val url: String, val external: Boolean = false, val decision: LinkDecision? = null) : Panel
     data class Actions(val id: String) : Panel
+    data class Bulk(val id: String? = null) : Panel
     data class Link(val url: String) : Panel
     data class Space(val id: String? = null) : Panel
     data class Move(val id: String, val toFolder: Boolean = false) : Panel
@@ -484,6 +485,44 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 save(profile.copy(archived = profile.archived - item), false)
                 panel = Panel.Archive
             }
+        }
+    }
+
+    fun applyBatch(review: TabBatch) {
+        if (recovering || panel !is Panel.Bulk) return
+        val next = review.applyTo(profile)
+        if (next == null) {
+            panel = Panel.Bulk()
+            notice("These tabs changed. Select them again.")
+            return
+        }
+        dismiss()
+        if (review.target != null) {
+            applyMove(next.sidebar)
+            return
+        }
+        save(next)
+        undo = null
+        if (privateMode) {
+            if (privateCount == 0) closePrivate()
+            return
+        }
+        sync.edited()
+        val ids = review.ids
+        val entries = next.closed.filter { it.tab.id in ids }
+        if (entries.size != ids.size) return
+        undo = Undo(if (entries.size == 1) "Tab closed" else "${entries.size} tabs closed") {
+            var restored = profile
+            for (entry in entries) {
+                val reopened = restored.reopen(entry, newIdentity = sync.busy && profile.checkpoint != null)
+                if (reopened == null) {
+                    notice("Some tabs changed. Check Recently closed.")
+                    return@Undo
+                }
+                restored = reopened
+            }
+            save(restored)
+            sync.edited()
         }
     }
 
