@@ -2,6 +2,8 @@ package app.mellowbrowser.android
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,7 +13,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.*
@@ -38,12 +41,18 @@ internal fun Sheet(
         BoxWithConstraints(panel.padding(16.dp), contentAlignment = position) {
             val width = if (hinged) (safe.width - 32).coerceIn(1, 430).dp else 430.dp
             val height = if (hinged) minOf(maxHeight, (safe.height - 32).coerceAtLeast(1).dp) else maxHeight
-            Surface(Modifier.widthIn(max = width).fillMaxWidth().heightIn(max = height * .93f),
+            Surface(Modifier.widthIn(max = width).fillMaxWidth().heightIn(max = height * .93f)
+                .semantics { paneTitle = title }
+                .onPreviewKeyEvent {
+                    if (it.key != Key.Escape || it.type != KeyEventType.KeyDown) false
+                    else { close(); true }
+                },
                 shape = RoundedCornerShape(20.dp), color = Paper, border = BorderStroke(1.dp, Hairline)) {
                 Column(Modifier.padding(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 11.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        OneLine(title, Modifier.weight(1f), Bright, 18.sp, FontWeight.SemiBold)
+                        Text(title, Modifier.weight(1f).semantics { heading() }, color = Bright,
+                            fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
                         ActionIcon(Glyph.Close, "Dismiss", color = Muted, onClick = close)
                     }
                     Column(Modifier.weight(1f, fill = false)
@@ -57,17 +66,23 @@ internal fun Sheet(
 @Composable
 internal fun Option(
     title: String, icon: Glyph? = null, hint: String? = null, color: Color = Bright, enabled: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null, leading: (@Composable () -> Unit)? = null, click: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null, leading: (@Composable () -> Unit)? = null,
+    checked: Boolean? = null, chosen: Boolean? = null, click: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().clip(SmallCorner).clickable(enabled, role = Role.Button, onClick = click)
-        .heightIn(min = 47.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+    val action = when {
+        checked != null -> Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { click() }
+        chosen != null -> Modifier.selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = click)
+        else -> Modifier.clickable(enabled, role = Role.Button, onClick = click)
+    }
+    Row(Modifier.fillMaxWidth().clip(SmallCorner).then(action)
+        .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) leading() else if (icon != null) Symbol(icon,
             color = if (enabled && color == Bright) Soft else if (!enabled) Muted else color, size = 20.dp)
         Column(Modifier.weight(1f)) {
-            OneLine(title, color = if (enabled) color else Muted, size = 15.sp)
+            Text(title, color = if (enabled) color else Muted, fontSize = 15.sp, lineHeight = 19.sp)
             if (!hint.isNullOrBlank()) {
-                Text(hint, fontSize = 13.sp, lineHeight = 17.sp, color = Muted, maxLines = 3)
+                Text(hint, fontSize = 13.sp, lineHeight = 17.sp, color = Muted)
             }
         }
         trailing?.invoke()
@@ -76,8 +91,8 @@ internal fun Option(
 
 @Composable
 internal fun SwitchOption(title: String, on: Boolean, hint: String? = null, enabled: Boolean = true, set: (Boolean) -> Unit) {
-    Option(title, hint = hint, enabled = enabled, trailing = {
-        Switch(checked = on, onCheckedChange = null, enabled = enabled)
+    Option(title, hint = hint, enabled = enabled, checked = on, trailing = {
+        Switch(checked = on, onCheckedChange = null, enabled = enabled, modifier = Modifier.clearAndSetSemantics { })
     }) { set(!on) }
 }
 
@@ -92,12 +107,13 @@ internal fun Note(text: String, color: Color = Soft) {
 
 @Composable
 internal fun Section(text: String) {
-    OneLine(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), Muted, 13.sp, FontWeight.Medium)
+    Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() }, color = Muted, fontSize = 13.sp,
+        fontWeight = FontWeight.Medium, lineHeight = 17.sp)
 }
 
 @Composable
 internal fun Primary(label: String, enabled: Boolean = true, destructive: Boolean = false, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).heightIn(min = 46.dp),
+    Button(onClick, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).heightIn(min = 48.dp),
         enabled = enabled, shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (destructive) Danger else Peach)) {
         Text(label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
@@ -121,5 +137,5 @@ internal fun Entry(
 
 @Composable
 internal fun ChoiceLine(label: String, chosen: Boolean, click: () -> Unit) {
-    Option(label, trailing = { if (chosen) Symbol(Glyph.Check, Peach) }, click = click)
+    Option(label, chosen = chosen, trailing = { if (chosen) Symbol(Glyph.Check, Peach) }, click = click)
 }
