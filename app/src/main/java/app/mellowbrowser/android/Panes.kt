@@ -134,18 +134,27 @@ internal class Panes(private val model: BrowserModel) {
 }
 
 @Composable
-internal fun Modifier.dragPane(panes: Panes, id: String): Modifier {
+internal fun Modifier.dragPane(panes: Panes, id: String, onSwipeDown: (() -> Unit)? = null): Modifier {
+    val dismiss by rememberUpdatedState(onSwipeDown)
     var origin by remember { mutableStateOf(Offset.Zero) }
-    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(panes, id) {
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(panes, id, onSwipeDown != null) {
         var point = Offset.Zero
+        var travel = Offset.Zero
+        fun movingDown() = dismiss != null && travel.y > kotlin.math.abs(travel.x) * 1.35f
         detectDragGestures(
-            onDragStart = { point = origin + it; panes.hover(id, point) },
+            onDragStart = { travel = Offset.Zero; point = origin + it; panes.hover(id, point) },
             onDragCancel = { panes.hover(null, null) },
-            onDragEnd = { panes.hover(null, null); panes.drop(id, point) },
-        ) { change, _ ->
+            onDragEnd = {
+                panes.hover(null, null)
+                if (movingDown()) {
+                    if (travel.y > 68.dp.toPx()) dismiss?.invoke()
+                } else panes.drop(id, point)
+            },
+        ) { change, delta ->
+            travel += delta
             change.consume()
             point = origin + change.position
-            panes.hover(id, point)
+            if (movingDown()) panes.hover(null, null) else panes.hover(id, point)
         }
     }
 }

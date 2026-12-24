@@ -123,9 +123,12 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                     if (left) ActionIcon(Glyph.Close, "Close Glance", onClick = ::close)
                     if (tab.back || choose) ActionIcon(Glyph.Back, "Back", onClick = ::back)
                     if (split) Symbol(Glyph.Grip, Soft, 18.dp)
-                    Column(Modifier.weight(1f).then(if (split) Modifier.dragPane(model.panes, tab.id) else Modifier)
-                        .pointerInput(tab, options.swipeDown, choose) {
-                            if (!options.swipeDown || choose) return@pointerInput
+                    val dismissDown = options.swipeDown && !choose
+                    Column(Modifier.weight(1f).then(if (split && !choose) Modifier.dragPane(
+                        model.panes, tab.id, if (dismissDown) ::close else null,
+                    ) else Modifier)
+                        .pointerInput(tab, split, dismissDown) {
+                            if (split || !dismissDown) return@pointerInput
                             detectVerticalDragGestures(
                                 onDragCancel = { travel = 0f },
                                 onDragEnd = {

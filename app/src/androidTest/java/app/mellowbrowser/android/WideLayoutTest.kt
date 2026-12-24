@@ -178,7 +178,18 @@ class WideLayoutTest {
                 ui.onAllNodesWithContentDescription("Manage split")[0].performClick()
                 ui.onNodeWithText("Show one page").performClick()
                 ui.waitUntil(5_000) { pool.visibleTabs.size == 1 }
-                ui.runOnIdle { assertEquals(3, model.sidebar.normal.size) }
+                ui.runOnIdle {
+                    assertEquals(3, model.sidebar.normal.size)
+                    model.glances.show(site.origin + "/Dismiss")
+                }
+                ui.waitUntil(15_000) { pool.preview?.page?.title == "Dismiss" }
+                val dismiss = ui.onNodeWithText("Glance").fetchSemanticsNode().boundsInRoot.center
+                drag(dismiss, dismiss + Offset(2f, 160 * scale))
+                ui.waitUntil(5_000) { pool.preview == null }
+                ui.runOnIdle {
+                    assertEquals(1, pool.visibleTabs.size)
+                    assertEquals(3, model.sidebar.normal.size)
+                }
             } finally {
                 ui.runOnIdle {
                     model.dismiss(); model.panes.reset(); model.glances.clear()
