@@ -22,7 +22,13 @@ there. These databases rely on Android’s app isolation and device encryption.
 They do not have a separate Mellow Browser encryption key.
 
 Downloaded files go to a location you choose. They can remain after you
-uninstall the app. Copying or sharing a link sends it to the Android clipboard
+uninstall the app. Mellow holds the download list in memory. Active downloads
+can continue in the background. Opening a local PDF uses a separate session.
+Printing sends the document to Android’s print service. Reader mode extracts
+article text on your device. During regular playback, Android can display
+the page title in media controls.
+
+Copying or sharing a link sends it to the Android clipboard
 or the app you select. Opening a link in another app sends the URL to that
 app. Link rules stay on this device. You can remember a destination for
 a domain and optionally its subdomains. A rule for an app can open matching links
@@ -33,7 +39,9 @@ Websites can request your location, camera, microphone and permission to show
 notifications. Android may also ask for permission. Use the site settings
 in the address field to review or reset access. When you enable Android
 Autofill, the provider you choose can see website and form information so it
-can suggest or save credentials. Review your provider’s privacy settings.
+can suggest or save credentials. Passkey requests tell Android and your
+credential provider which site the request is for. Review your provider’s
+privacy settings.
 
 ## Browsing and search
 

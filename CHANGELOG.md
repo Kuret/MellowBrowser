@@ -1,5 +1,17 @@
 # Releases
 
+## 0.6.0
+
+- Swipe along the bottom toolbar to switch tabs. Hold Back to choose
+  an earlier page in the current tab.
+- Mellow remembers split layouts and divider positions for each space.
+- Follow a download in **Menu → Downloads** or cancel it while you browse.
+- Open PDFs from the web or your device, print a page or save it as a PDF.
+- Use **Reader mode** for articles. Adjust the text size with **A−** and **A+**.
+- Control playback from Android. Choose **Picture-in-picture** while a
+  video is playing to keep watching in a floating window.
+- Use passkeys with Android providers that recognize Mellow Browser.
+
 ## 0.5.0
 
 - Browse Mozilla Add-ons from Mellow, choose sidebar shortcuts and get

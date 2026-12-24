@@ -77,6 +77,31 @@ and settings.
 - Turn on Android Autofill under **Settings → Password managers**, then
   choose a service in Android settings. Check the website before filling.
 
+## Pages, files and media
+
+Swipe left or right across the bottom toolbar to switch tabs in the current
+space. Hold **Back** to choose an earlier page in the current tab.
+**Menu → Reader mode** shows an article with adjustable text. Close Reader
+to return to the original page.
+
+PDFs open in the tab unless the website asks you to download them. Choose
+**Menu → Open PDF** for a local file. **Print** opens Android’s print dialog
+on supported devices. **Save as PDF** lets you choose a file destination.
+
+Use **Menu → Downloads** to check progress, cancel a transfer or open a
+saved file. Downloads can continue while you use other apps. If Android
+stops the browser or a connection fails, start the download again at the
+original site. Clearing the list keeps the files.
+
+While a video is playing in a regular tab, choose **Menu → Picture-in-picture**
+on supported devices. Android’s playback controls follow the playing tab.
+Mellow does not show private media in those controls.
+
+Passkey support depends on the website, Android version and credential
+provider. The [provider must recognize the browser](https://developer.android.com/identity/sign-in/privileged-apps).
+Check the website before confirming a request. Android Autofill and
+passkeys work independently.
+
 ## Private tabs and temporary containers
 
 Choose **Menu → New private tab** or press **Ctrl+Shift+P**. Use **Regular
@@ -101,7 +126,8 @@ On an unfolded phone or tablet, drag a tab from the sidebar or the Glance
 title onto a page. You can also choose **Menu → Split view**. Tap a page
 to use its address and controls. Drag a divider to resize pages or drag a
 page’s top bar onto another page to swap them. Removing a pane keeps its
-tab open.
+tab open. Mellow remembers the tabs and divider positions for each space
+on this device. Choose **Use desktop split** to return to the layout from Zen.
 
 Mellow uses the available space and memory to decide how many pages to
 display. It shows the focused page when the window gets too small. On
@@ -156,9 +182,8 @@ tab. **Settings → Diagnostics** shows a local report you can review and copy.
 
 - Zen’s Spaces engine must already contain a version 3 sidebar. A plain Firefox
   account without Zen Spaces cannot initialize the sidebar here.
-- Mellow displays supported Zen splits. Mobile changes to the layout last
-  for the current session. Manage the synced split and live folders in
-  desktop Zen. The mobile app preserves desktop split and theme data.
+- Manage Zen splits and live folders in desktop Zen. Mobile layouts
+  stay on this device. Mellow preserves desktop split and theme data.
 - Mellow uses available memory to decide how many tabs to keep live.
   Unloaded tabs can restore navigation history and scrolling. When that
   state is unavailable, the saved address opens instead. Save unfinished forms.
@@ -186,8 +211,22 @@ an unsigned ARM64 APK. On a Linux host with KVM, the Android emulator and
 the API 35 `aosp_atd` x86_64 image, run `tools/device_tests.sh`. Set
 `NETWORK=true` to also load a public test page, start Mozilla sign-in and
 exercise signed extensions on isolated virtual devices. No credentials are needed.
-To test an upgrade from an earlier release, run `tools/upgrade.sh v0.4.0`.
-It builds both optimized x86_64 APKs with the same local test key.
+
+To check the system print dialog and picture-in-picture, use the API 35
+`google_apis` x86_64 image. Run these tests separately from
+`tools/device_tests.sh`.
+
+```sh
+for suite in DocumentsTest VideoTest; do
+  ./gradlew :app:phoneDebugAndroidTest --rerun -PfullPhone=true \
+    "-Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.android.$suite" \
+    -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+done
+```
+
+To test an upgrade from an earlier release, run `tools/upgrade.sh v0.5.0`.
+It builds the previous and current optimized x86_64 APKs with the same local
+test key.
 
 To test **Browser updates**, run `tools/upgrade.sh --published v0.2.1` with
 the API 35 `google_apis` x86_64 image. This optional network test verifies the
