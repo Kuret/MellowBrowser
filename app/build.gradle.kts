@@ -19,15 +19,15 @@ android {
         versionName = releaseVersion.getProperty("versionName")
         versionCode = releaseVersion.getProperty("versionCode").toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildTypes {
         debug {
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
         }
         release {
-            ndk { abiFilters.clear(); abiFilters += "arm64-v8a" }
+            ndk { abiFilters += "arm64-v8a" }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
