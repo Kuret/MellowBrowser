@@ -58,7 +58,7 @@ internal class Protection(
         port?.postMessage(JSONObject().put("enabled", enabled))
     }
 
-    fun attach(session: GeckoSession, onIcon: (String, Bitmap) -> Unit) {
+    fun attach(session: GeckoSession, onIcon: (String, Bitmap, String) -> Unit) {
         session.settings.useTrackingProtection = enabled
         val addon = extension ?: return
         session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
@@ -66,7 +66,7 @@ internal class Protection(
                 if (sender.session !== session || !sender.isTopLevel || sender.webExtension.id != ID) return null
                 val url = Address.web(sender.url) ?: return null
                 val image = (message as? JSONObject)?.optString("png") ?: return null
-                decodeIcon(image)?.let { onIcon(url, it) }
+                decodeIcon(image)?.let { onIcon(url, it, image) }
                 return null
             }
         }, "mellowIcon")

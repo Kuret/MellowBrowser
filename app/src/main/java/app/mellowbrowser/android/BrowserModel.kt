@@ -67,6 +67,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 return@launch
             }
             profile = loaded
+            val icons = withContext(Dispatchers.Default) {
+                loaded.icons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
+            }
+            pool.icons.putAll(icons)
             pool.protect(prefs.protect)
             pool.reconcile(sidebar)
             ready = true
@@ -145,6 +149,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     ), false)
 
     fun clearSiteData() {
+        pool.icons.clear()
+        save(profile.copy(icons = emptyMap()), false)
         runtime.storageController.clearData(StorageController.ClearFlags.SITE_DATA or
             StorageController.ClearFlags.ALL_CACHES).accept({ notice("Site data cleared") }, { notice("Couldn’t clear site data") })
     }
@@ -256,6 +262,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             panel = Panel.Confirm("Remove “${item.label.take(80)}”$target?", "Remove", ::apply)
         }
     }
+
+    override fun iconArrived(host: String, data: String) = save(profile.withIcon(host, data), false)
 
     override fun pageChanged(id: String, page: Page, finished: Boolean) {
         change(sidebar.navigate(id, page.url, page.title), reconcile = false)

@@ -31,6 +31,7 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
 
 internal interface BrowserEvents {
     fun pageChanged(id: String, page: Page, finished: Boolean)
+    fun iconArrived(host: String, data: String)
     fun openWindow(opener: String, url: String, container: String?): String?
     fun pageClosed(id: String)
     fun linkMenu(url: String)
@@ -54,10 +55,11 @@ internal class SessionPool(
     }.apply { start() }
 
     private fun attach(tab: LiveTab) {
-        protection.attach(tab.session) { origin, bitmap ->
+        protection.attach(tab.session) { origin, bitmap, data ->
             val host = Address.host(origin)
-            if (host == Address.host(tab.page.url) && host.isNotEmpty()) {
+            if (sessions[tab.id] === tab && host == Address.host(tab.page.url) && host.isNotEmpty()) {
                 icons[host] = bitmap
+                events.iconArrived(host, data)
                 if (icons.size > 200) icons.remove(icons.keys.first())
             }
         }

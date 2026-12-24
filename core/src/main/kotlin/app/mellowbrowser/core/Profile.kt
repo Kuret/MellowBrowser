@@ -24,6 +24,7 @@ data class Profile(
     val preferences: Preferences = Preferences(),
     val history: List<Page> = emptyList(),
     val bookmarks: List<Page> = emptyList(),
+    val icons: Map<String, String> = emptyMap(),
     val checkpoint: Checkpoint? = null,
     val syncedAt: Long = 0,
     val retryAfter: Long = 0,
@@ -35,7 +36,19 @@ data class Profile(
         }
     }
 
-    fun encode(): String = format.encodeToString(this)
+    fun encode(): String {
+        if (icons.isEmpty()) return format.encodeToString(this)
+        val sites = sidebar.items.values.asSequence().filter { it.isTab }.map { Address.host(it.url) }.toSet()
+        return format.encodeToString(copy(icons = icons.filterKeys(sites::contains)))
+    }
+
+    /** Retain only small, locally captured icons. No remote favicon service. */
+    fun withIcon(host: String, data: String): Profile {
+        if (host.isBlank() || data.length > 24_000 || !data.startsWith("data:image/png;base64,") ||
+            icons[host] == data) return this
+        val updated = (icons - host) + (host to data)
+        return copy(icons = if (updated.size > 120) updated - updated.keys.first() else updated)
+    }
 
     fun moveTab(id: String, shelf: Shelf, owner: String = sidebar.current, folder: String? = null): Sidebar {
         val tab = sidebar.items[id] ?: return sidebar
