@@ -1,5 +1,10 @@
 # Releases
 
+## 0.2.1
+
+- Fixed a problem that left Mozilla’s sign-in page stuck after you
+  entered your email address.
+
 ## 0.2.0
 
 **Zen Sync now starts in download-only mode.** After upgrading, open
