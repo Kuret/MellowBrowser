@@ -91,7 +91,10 @@ data class Sidebar(
         val item = items[id]?.takeIf { it.isTab && Address.web(it.url) != null } ?: return this
         val owner = if (item.essential) current else item.space ?: return this
         if (items[owner]?.kind != "space") return this
-        return copy(current = owner, selected = selected + (owner to id))
+        val ancestors = mutableSetOf<String>()
+        var parent = item.folder
+        while (parent != null && ancestors.add(parent)) parent = items[parent]?.folder
+        return copy(current = owner, selected = selected + (owner to id), collapsed = collapsed - ancestors)
     }
 
     fun open(url: String, owner: String = current, container: String? = items[owner]?.container): Sidebar {

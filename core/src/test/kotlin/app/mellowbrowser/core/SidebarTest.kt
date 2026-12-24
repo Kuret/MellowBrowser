@@ -32,6 +32,20 @@ class SidebarTest {
         assertTrue(result.remove(s.active!!.id).canRemove(live.id))
     }
 
+    @Test fun selectingAHiddenTabRevealsItsFolderAndSpace() {
+        val home = Sidebar.fresh().addFolder("Outer")
+        val nested = home.addFolder("Inner", home.pins().single().item.id)
+        val outer = nested.pins().first().item.id
+        val inner = nested.pins().last().item.id
+        val opened = nested.open(url)
+        val id = opened.active!!.id
+        val hidden = opened.move(id, Shelf.PINNED, folder = inner).collapse(inner).collapse(outer)
+            .createSpace("Work", null)
+        val selected = hidden.select(id)
+        assertEquals(home.current, selected.current)
+        assertEquals(listOf(outer, inner, id), selected.pins().map { it.item.id })
+    }
+
     @Test fun essentialNavigationDoesNotRewritePinIdentity() {
         val initial = Sidebar.fresh().open(url)
         val id = initial.active!!.id
