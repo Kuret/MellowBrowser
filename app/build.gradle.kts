@@ -1,4 +1,6 @@
 import java.util.Properties
+import java.util.zip.ZipFile
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
 
 plugins {
     id("com.android.application")
@@ -93,4 +95,45 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+}
+
+abstract class PackageNotices : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val archives: ConfigurableFileCollection
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val documents: ConfigurableFileCollection
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copyNotices() {
+        val root = output.get().asFile.resolve("licenses")
+        root.deleteRecursively()
+        root.mkdirs()
+        documents.forEach { it.copyTo(root.resolve(it.name)) }
+        for (aar in archives) {
+            ZipFile(aar).use { zip ->
+                for (suffix in listOf("txt", "json")) {
+                    val entry = zip.getEntry("third_party_licenses.$suffix") ?: continue
+                    val file = root.resolve("play-services/${aar.nameWithoutExtension}.$suffix")
+                    file.parentFile.mkdirs()
+                    zip.getInputStream(entry).use { input -> file.outputStream().use { input.copyTo(it) } }
+                }
+            }
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val google = variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { it is ModuleComponentIdentifier && it.group == "com.google.android.gms" }
+        attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")
+    }.files
+    val notices = tasks.register<PackageNotices>("package${variant.name.replaceFirstChar(Char::uppercaseChar)}Notices") {
+        archives.from(google)
+        documents.from(rootProject.file("LICENSE"), rootProject.file("THIRD_PARTY_NOTICES.md"))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(notices, PackageNotices::output)
 }
