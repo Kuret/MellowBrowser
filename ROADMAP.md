@@ -5,9 +5,10 @@ we plan to build and test them. Maintenance runs throughout. Check off
 an item after testing its behavior and, where applicable, recovery.
 
 **0.5.0** covers all six phases. Tests exercise imports, pending
-changes and two-way sync on a simulated storage service. A signed upgrade
-from 0.1.0 to 0.2.1 worked in place on Android. A live account round trip,
-1Password matching and the in-app installer still need separate verification.
+changes and two-way sync on a simulated storage service. On an Android 15
+emulator, the signed 0.2.1 app resumed a paused download, installed 0.5.0
+automatically and reopened an encrypted test space. A live Zen Sync round
+trip and website matching with 1Password still need verification.
 
 See [research and design decisions](docs/roadmap-notes.md) for Zen themes,
 Mods, desktop tabs, 1Password and updates.
@@ -42,7 +43,7 @@ Mods, desktop tabs, 1Password and updates.
 - [x] **Per-site protections.** Add site exceptions to tracking protection
   and the built-in ad filter. Show what is disabled and let the user
   restore defaults or clear site data with the affected scope visible.
-- [ ] **Automatic updates.** Check GitHub Releases, offer automatic downloads
+- [x] **Automatic updates.** Check GitHub Releases, offer automatic downloads
   and verify the signed APK before invoking Android’s installer. Handle
   confirmation, cancellation, interrupted downloads and failed verification.
   Keep existing profiles intact when upgrading.

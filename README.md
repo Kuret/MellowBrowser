@@ -189,6 +189,13 @@ exercise signed extensions on isolated virtual devices. No credentials are neede
 To test an upgrade from an earlier release, run `tools/upgrade.sh v0.4.0`.
 It builds both optimized x86_64 APKs with the same local test key.
 
+To test **Browser updates**, run `tools/upgrade.sh --published v0.2.1` with
+the API 35 `google_apis` x86_64 image. This optional network test verifies the
+older APK’s signing certificate and installs it on a fresh emulator. It allows
+Mellow Browser to install updates on that emulator, cancels the first
+installation and retries. It checks that the latest signed release can
+reopen an encrypted test space.
+
 ## Release
 
 Increase both values in [version.properties](version.properties) and push to
