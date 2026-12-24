@@ -6,7 +6,7 @@ a page on an unfolded screen or pull it in from the edge on a phone.
 **[Privacy policy](PRIVACY.md)** · [Download the signed APK](https://github.com/Kuret/MellowBrowser/releases/latest) · [Licenses and source](THIRD_PARTY_NOTICES.md)
 
 Mellow Browser is an independent project. Mozilla and Zen do not produce or
-endorse it. This first release is experimental. Keep a backup of your desktop
+endorse it. Mellow Browser is experimental. Keep a backup of your desktop
 Zen profile before trying two-way sync.
 
 <p align="center">
@@ -20,7 +20,11 @@ The sidebar and Finder above use sample data.
 
 Download the ARM64 APK from Releases on a device running Android 8 or newer.
 Android may ask you to allow installs from the app that opened the APK. Each release
-includes a SHA-256 checksum.
+includes a SHA-256 checksum. Starting with 0.2.0, **Settings → Browser
+updates** checks GitHub Releases daily while you use the browser. You can
+enable automatic downloads on unmetered connections and automatic installation.
+Android may ask for permission to install an update. Mellow verifies the
+release signature, file contents, package name and version first.
 
 The package name is `app.mellowbrowser.android`. You can keep the earlier
 Mellow app installed. Mellow Browser starts with its own profile, signing key
@@ -44,6 +48,13 @@ and settings.
   You can also paste a link to an Android extension from Mozilla Add-ons.
   Review the permissions before installing. Use the update button in Extensions
   to check for a new version.
+- Press **Ctrl+F** to find text on the page. Press **Ctrl+Shift+T** to
+  reopen a tab, or choose **Recently closed** from the menu.
+- Tap the icon in the address field to check site permissions, change
+  protection or remember the **Desktop site** setting. **Forget site settings** keeps
+  your cookies. **Clear site data** can sign you out in every container.
+- Turn on Android Autofill under **Settings → Password managers**, then
+  choose a service in Android settings. Check the website before filling.
 
 ## Zen Sync
 
@@ -60,24 +71,34 @@ and settings.
    before connecting.
 
 The first sidebar sync downloads your existing Zen setup and saves the previous
-local sidebar on this device. Later syncs send edits and removals both ways.
-Sync runs while the app is open. Use **Sync now** for an immediate refresh.
+local sidebar on this device. Zen Sync starts in **Download only** mode,
+including after an upgrade from 0.1.0. Choose **Review changes** to see
+what Mellow would send before switching to two-way sync. Optional Firefox
+collections can still upload. **Pause all sync** stops both sync paths.
 
-**Disconnect** keeps the current sidebar and clears local copies of optional
-Firefox Sync collections. **Restore previous sidebar** disconnects and returns
-to the sidebar saved before the last import. Neither action reverses changes
-that have already reached your other devices.
+**Disconnect** keeps your current sidebar and removes local copies of the
+Firefox collections. Restoring a sidebar backup pauses all sync. It leaves
+changes on other devices alone. To start over, choose **Import fresh sidebar**.
 
-## Scope of the first release
+## Recovery
+
+Press and hold the app icon and choose **Recovery mode**, or open it in
+Settings. You can preview saved tabs individually with sync paused, user-installed
+extensions disabled and the default appearance. Choose which extensions to
+keep disabled before returning to your previous session or opening a blank
+tab. **Settings → Diagnostics** shows a local report you can review and copy.
+
+## Known limitations
 
 - Zen’s Spaces engine must already contain a version 3 sidebar. A plain Firefox
   account without Zen Spaces cannot initialize the sidebar here.
 - Split views appear as individual tabs. Manage the split itself and live
   folders in desktop Zen. The mobile app preserves desktop theme data.
-- Up to six tabs keep a live session. Other tabs reload from their saved
-  address. A restart restores addresses and titles, so save unfinished forms.
-- Extension compatibility varies. There is no password manager, private
-  browsing UI, folder upload or background sync service in this release.
+- Mellow uses available memory to decide how many tabs to keep live.
+  Unloaded tabs can restore navigation history and scrolling. When that
+  state is unavailable, the saved address opens instead. Save unfinished forms.
+- Extension and Autofill support varies. Website matching and saving with
+  1Password still need verification on a signed build.
 
 Read the [implementation notes](docs/architecture.md) for the research,
 protocol details and remaining verification work. The [roadmap](ROADMAP.md)
@@ -106,7 +127,9 @@ exercise a signed extension on isolated virtual devices. No credentials are need
 Increase both values in [version.properties](version.properties) and push to
 `master`. The [Android workflow](.github/workflows/android.yml) tests and
 builds the APK. A separate job checks its identity and checksum, signs it,
-verifies the certificate and publishes an APK and checksum under a version tag.
+verifies the certificate and publishes the APK, checksum and signed update proof.
+The [upstream checks](.github/workflows/upstream.yml) compare GeckoView and
+test Zen’s sidebar protocol on each relevant push and every week.
 Ordinary pushes and pull requests run the build without publishing.
 
 To retry an unpublished version after a fix, run **Android** on `master` and

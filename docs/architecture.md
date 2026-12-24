@@ -51,7 +51,11 @@ results limit. The layout uses the space remaining above the Android keyboard.
 A blank field shows no history. Matching open tabs come first.
 
 Only visited tabs need a [GeckoSession](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.html).
-A pool keeps up to six live at once. Each tab’s container GUID maps to a
+The session pool considers available memory, visible tabs, media playback
+and unfinished forms. It asks Gecko to flush session state before unloading
+a tab. A bounded encrypted cache stores history and scrolling separately
+from the profile. A tab can reuse that state only if its ID, address and
+container match. Each tab’s container GUID maps to a
 Gecko context. A new window inherits the opener’s context before Gecko opens
 the child session. A local HTTP test checks both cookie inheritance and
 isolation in another container.
@@ -86,7 +90,11 @@ records. A desktop edit wins if both sides changed the same property. Concurrent
 additions to lists are combined. Unknown fields, container definitions, live
 folder configuration and split records survive a round trip.
 
-Only explicit removals can produce deletion records. Large removals, a changed
+Zen Sync starts in download-only mode. A preview never uploads. Restoring a
+sidebar backup pauses both sync paths and requires a fresh import to resume.
+Only explicit removals can produce deletion records. Sync pauses above 25
+removals, or when at least five removals exceed 20% of the collection.
+Large removals, a changed
 account, an incompatible engine version, missing parents and unexpected
 collection resets stop the write. Conditional requests protect paginated
 reads and uploads from racing edits. These checks reduce risk. A sync service
@@ -103,6 +111,16 @@ broader coverage can install uBlock Origin from Mozilla Add-ons.
 handles installation, signature verification, toolbar actions and extension
 pages. Android compatibility in the catalog is a first check. Some extensions
 depend on browser features outside the current app.
+
+## Updates
+
+The Android release job signs a message containing a format identifier,
+the file name and its SHA-256 checksum. Before parsing a downloaded APK,
+Mellow verifies this proof with the installed certificate and checks the
+file contents. It checks the package name, signing identity, version name
+and increasing version code again before handing the APK to Android.
+The app also rechecks cached downloads. An interrupted download can resume
+from a partial file in the app cache.
 
 ## Verification boundary
 

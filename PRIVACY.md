@@ -9,10 +9,12 @@ history, bookmarks or sync data to the project maintainer.
 ## On your device
 
 Mellow Browser saves open tabs, spaces, pins, folders, settings, site icons,
-bookmarks and up to 500 recent local pages. It encrypts this profile, the
-pre-import sidebar backup and Mozilla account state with keys held by Android
-Keystore. The app excludes its files from Android cloud backup and device
-transfer.
+bookmarks, up to 500 recent local pages and 24 recently closed tabs.
+With **Remember history** on, a separate cache can restore navigation and
+scrolling for up to 64 tabs. It omits form fields. The browser encrypts the
+profile, navigation cache, sidebar backups and Mozilla account state with keys
+held by Android Keystore. The app excludes its files from Android cloud backup
+and device transfer.
 
 Gecko stores cookies, site storage, cache and extension data in the app’s
 private storage. Optional Firefox Sync features use Mozilla’s SQLite databases
@@ -21,7 +23,14 @@ They do not have a separate Mellow Browser encryption key.
 
 Downloaded files go to a location you choose. They can remain after you
 uninstall the app. Copying or sharing a link sends it to the Android clipboard
-or the app you select.
+or the app you select. Opening a link in another app sends the URL to that
+app. You can remember the destination for a domain.
+
+Websites can request your location, camera, microphone and permission to show
+notifications. Android may also ask for permission. Use the site settings
+in the address field to review or reset access. When you enable Android
+Autofill, the provider you choose can see website and form information so it
+can suggest or save credentials. Review your provider’s privacy settings.
 
 ## Browsing and search
 
@@ -49,9 +58,11 @@ name. The sync device name is Mellow Browser.
 Zen’s Spaces collection includes space names and order, containers, folder
 structure, Essentials, pinned addresses, titles, icons, desktop metadata and
 any regular tabs you choose to sync. The first import replaces the local
-sidebar. Later syncs can update or remove records on your other devices.
+sidebar. Download-only mode keeps local sidebar changes on this device.
+Two-way sync can update or remove records on your other devices.
 
-You can also turn on Firefox Sync for bookmarks, history or open tabs. New
+You can also turn on Firefox Sync for bookmarks, history or open tabs.
+These choices can send data even when Zen Sync is in download-only mode. New
 bookmarks and visits then go to the corresponding Firefox collections. Existing
 local bookmarks and history stay local. Sharing open tabs with Firefox sends
 addresses and titles across spaces, including regular tabs. Containers keep
@@ -70,20 +81,25 @@ receives the requested identifier and connection information. An extension
 can read or change data allowed by its permissions and may contact its own
 services. Review the developer’s privacy policy before granting access.
 
-Opening project documents or downloading an APK contacts GitHub. See the
+Opening project documents, checking for updates and downloading an APK
+contact GitHub. The signed app checks for updates once a day when you use
+it. You can turn off checks in **Settings → Browser updates**. Automatic
+downloads and installation are optional. The diagnostics screen keeps its
+report local unless you copy it. See the
 [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Your controls
 
 - Turn off **Remember history** in Settings to stop recording new visits.
-  Use History to remove visits or clear local history. Removing an individual
-  synced visit or bookmark can also remove it on other devices.
+  Clearing local history also clears recently closed tabs and the navigation cache.
+  Removing an individual synced visit or bookmark can also remove it on
+  other devices.
 - Use **Protection → Clear cookies and site data** to clear site data and cache.
   Use **Extensions** to disable or remove an extension.
 - **Zen Sync → Disconnect** removes local sync credentials and cached Firefox
-  collections. Your current sidebar stays on this device. The pre-import copy
-  stays available until restored, replaced by another import or erased with
-  the app’s data. You can also [manage connected services at Mozilla](https://accounts.firefox.com/settings/clients).
+  collections. Your current sidebar, the copy saved before import and up
+  to five earlier sidebars stay on this device. Use **Delete all backups**
+  in Zen Sync to remove the copies. You can also [manage connected services at Mozilla](https://accounts.firefox.com/settings/clients).
 - Clear Mellow Browser’s storage in Android settings or uninstall it to remove
   its private local data. This does not delete data already stored on other
   devices or Mozilla’s servers.
