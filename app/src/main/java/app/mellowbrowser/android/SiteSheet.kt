@@ -37,10 +37,10 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             close()
         }
         Line()
-        Section("Permissions for this origin")
+        Section("Permissions")
         val blocked = permissions.blocked(tab)
         val granted = tab.grants
-        if (blocked.isEmpty() && granted.isEmpty()) Note("Sites must ask for access.", Muted)
+        if (blocked.isEmpty() && granted.isEmpty()) Note("Sites ask when they need access.", Muted)
         for (access in (blocked + granted).distinct()) {
             val label = access.label.replaceFirstChar(Char::uppercase)
             Option(label, Glyph.Shield, if (access in granted) "Allowed for this page" else "Blocked",
@@ -56,7 +56,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             close()
         }
         Option("Clear site data", Glyph.Trash, color = Danger) {
-            model.panel = Panel.Confirm("Clear cookies, cache and data for $host in every container? You may be signed out. Open pages can store new data.", "Clear") {
+            model.panel = Panel.Confirm("Clear cookies, cache and site data for $host in every container? You may be signed out. Open pages can store new data.", "Clear") {
                 model.clearHost(host)
                 close()
             }

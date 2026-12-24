@@ -215,8 +215,8 @@ internal fun SitePermissionDialog(permissions: SitePermissions) {
         LaunchedEffect(request) { request.content?.notifyShown() }
         Note(request.origin, Bright)
         Note(when {
-            request.androidOnly -> "Mellow needs Android access to your $devices to list available devices. The site still needs your permission."
-            Access.NOTIFICATIONS in request.needs -> "Let this site show notifications for this visit?"
+            request.androidOnly -> "Mellow Browser needs Android permission to use your $devices. The site still needs your permission."
+            Access.NOTIFICATIONS in request.needs -> "Let this site show notifications on this page?"
             else -> "Let this page use your $devices?"
         })
         Primary(if (request.androidOnly) "Continue" else "Allow once") {
