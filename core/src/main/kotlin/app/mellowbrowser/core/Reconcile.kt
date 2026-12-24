@@ -21,7 +21,13 @@ data class Checkpoint(
     val heldDeletes: Map<String, Long> = emptyMap(),
 )
 
-class SyncBlocked(val reason: Reason) : Exception(reason.name) {
+enum class SyncMode { DOWNLOAD, TWO_WAY, PAUSED }
+
+class SyncBlocked(
+    val reason: Reason,
+    val incoming: List<ZenRecord> = emptyList(),
+    val outgoing: List<ZenRecord> = emptyList(),
+) : Exception(reason.name) {
     enum class Reason { SETUP, VERSION, RESET, DELETIONS, PARENT, DAMAGED, RACE, BACKOFF, AUTH, NETWORK }
 }
 
@@ -34,6 +40,20 @@ data class Plan(
     val beforeUpload: Checkpoint,
     val changes: Changes,
 ) {
+    fun pending() = PendingSidebar(
+        added = (changes.upserts - beforeUpload.records.keys).values.toList(),
+        edited = changes.upserts.filterKeys { it in beforeUpload.records }.values.toList(),
+        removed = changes.deletions.mapNotNull(beforeUpload.records::get),
+    )
+
+    /** Never acknowledge edits held back in download-only mode. */
+    fun applyTo(profile: Profile, uploaded: Boolean, now: Long): Profile = profile.copy(
+        sidebar = if (uploaded) sidebar.copy(removed = sidebar.removed - changes.deletions) else sidebar,
+        checkpoint = if (uploaded) confirmed(now) else beforeUpload,
+        syncedAt = now,
+        retryAfter = 0,
+    )
+
     /** Advance only after the server acknowledges every change. */
     fun confirmed(now: Long): Checkpoint = if (changes.size == 0) beforeUpload else beforeUpload.copy(
         records = beforeUpload.records + changes.upserts - changes.deletions,
@@ -41,6 +61,12 @@ data class Plan(
         heldDeletes = beforeUpload.heldDeletes + changes.deletions.associateWith { now },
     )
 }
+
+data class PendingSidebar(
+    val added: List<ZenRecord>,
+    val edited: List<ZenRecord>,
+    val removed: List<ZenRecord>,
+)
 
 object Reconcile {
     private const val HOLD_MS = 10 * 60 * 1000L
@@ -85,7 +111,9 @@ object Reconcile {
             }
         }
         if (unsafeLoss(removedRemotely.size, old.size) || unsafeLoss(deletedHere.size, old.size)) {
-            throw SyncBlocked(SyncBlocked.Reason.DELETIONS)
+            throw SyncBlocked(SyncBlocked.Reason.DELETIONS,
+                incoming = removedRemotely.mapNotNull(old::get),
+                outgoing = deletedHere.mapNotNull(old::get))
         }
 
         val merged = server.toMutableMap()
@@ -171,7 +199,7 @@ object Reconcile {
         }
     }
 
-    private fun unsafeLoss(count: Int, total: Int) = count >= 5 && count * 5 > total
+    private fun unsafeLoss(count: Int, total: Int) = count > 25 || (count >= 5 && count * 5 > total)
 
     private fun Sidebar.normalized(): Sidebar {
         val chosen = if (items[current]?.kind == "space") current else spaces.first().id
