@@ -47,7 +47,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     val pool = SessionPool(runtime, this, WebPrompts())
     val addons = Addons(runtime, viewModelScope)
-    val sync = SyncCoordinator(application, viewModelScope, runtime, store.backup, { profile }, { save(it) })
+    val library = (application as MellowBrowser).library
+    val sync = SyncCoordinator(application, viewModelScope, runtime, store.backup, library, { profile }, { save(it) })
     var drawer by mutableStateOf(false)
     var compactRail by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
@@ -71,6 +72,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             pendingIntent?.let(::receive)
             pendingIntent = null
             sync.setForeground(foreground)
+            if (sync.connected) loaded.checkpoint?.let { library.load(it.account, prefs) }
         }
     }
 
@@ -90,12 +92,53 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun configure(value: Preferences) {
-        if (sync.connected && value.includeRegular != prefs.includeRegular) return
+        if (sync.connected && (value.includeRegular != prefs.includeRegular ||
+            value.firefoxEngines() != prefs.firefoxEngines())) return
         save(profile.copy(preferences = value), false)
         pool.protect(value.protect)
     }
 
-    fun bookmark(page: Page) = save(profile.toggleBookmark(page), false)
+    val combinedLibrary: Profile
+        get() {
+            if (!sync.connected || profile.checkpoint == null) return profile
+            val remote = library.snapshot
+            return profile.copy(
+                history = (remote.history + profile.history).distinctBy { it.url },
+                bookmarks = (profile.bookmarks + remote.bookmarks.map { it.page }).distinctBy { it.url },
+            )
+        }
+
+    private fun editLibrary(history: Boolean, change: (FirefoxStore) -> Unit) {
+        val account = profile.checkpoint?.account ?: return
+        if (!sync.connected || sync.disconnecting) return
+        viewModelScope.launch {
+            library.edit(account, prefs, history, change)
+            sync.edited()
+        }
+    }
+
+    fun bookmark(page: Page) {
+        val own = profile.bookmarks.any { it.url == page.url }
+        val remote = library.snapshot.bookmarks.firstOrNull { it.page.url == page.url }
+        when {
+            own || !prefs.syncBookmarks || profile.checkpoint == null -> save(profile.toggleBookmark(page), false)
+            remote == null -> editLibrary(false) { it.addBookmark(page) }
+            else -> panel = Panel.Confirm("Remove this bookmark from Firefox Sync?", "Remove") {
+                panel = null
+                editLibrary(false) { it.removeBookmark(remote) }
+            }
+        }
+    }
+
+    fun removeVisit(page: Page) {
+        if (prefs.syncHistory && page in library.snapshot.history) {
+            panel = Panel.Confirm("Remove visits to this address from Firefox Sync?", "Remove") {
+                panel = null
+                editLibrary(true) { it.forget(page) }
+            }
+        } else forget(page)
+    }
+
     fun forget(page: Page? = null) = save(profile.copy(
         history = if (page == null) emptyList() else profile.history - page,
     ), false)
@@ -215,7 +258,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     override fun pageChanged(id: String, page: Page, finished: Boolean) {
         change(sidebar.navigate(id, page.url, page.title), reconcile = false)
-        if (finished) save(profile.visit(page), false)
+        if (finished && prefs.rememberHistory) {
+            if (prefs.syncHistory && profile.checkpoint != null) editLibrary(true) { it.visit(page) }
+            else save(profile.visit(page), false)
+        }
     }
 
     override fun openWindow(opener: String, url: String, container: String?): String? {

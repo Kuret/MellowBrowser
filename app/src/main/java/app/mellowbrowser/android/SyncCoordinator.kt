@@ -14,11 +14,14 @@ internal class SyncCoordinator(
     private val scope: CoroutineScope,
     private val runtime: GeckoRuntime,
     private val backup: Vault,
+    val library: FirefoxLibrary,
     private val read: () -> Profile,
     private val save: (Profile) -> Unit,
 ) {
     private val account = MozillaAccount(context)
     var connected by mutableStateOf(account.connected())
+        private set
+    var disconnecting by mutableStateOf(false)
         private set
     var signingIn by mutableStateOf<AccountPage?>(null)
         private set
@@ -113,7 +116,11 @@ internal class SyncCoordinator(
             try {
                 while (true) {
                     try {
-                        synchronize(refreshed)
+                        val credentials = synchronize(refreshed)
+                        if (read().preferences.firefoxEngines().isNotEmpty()) {
+                            val device = withContext(Dispatchers.IO) { account.deviceId() }
+                            library.synchronize(credentials, device, read())
+                        }
                         break
                     } catch (e: SyncBlocked) {
                         when {
@@ -134,16 +141,16 @@ internal class SyncCoordinator(
         }
     }
 
-    private suspend fun synchronize(refresh: Boolean) {
+    private suspend fun synchronize(refresh: Boolean): SyncCredentials {
         val prior = read().checkpoint
-        val (client, remote, id) = withContext(Dispatchers.IO) {
+        val (client, remote, credentials) = withContext(Dispatchers.IO) {
             val credentials = account.credentials(refresh)
             val client = Storage.connect(Https, credentials)
-            Triple(client, client.download(prior), credentials.keyId)
+            Triple(client, client.download(prior), credentials)
         }
         val state = read()
         val plan = withContext(Dispatchers.Default) {
-            Reconcile.plan(state.sidebar, prior, remote, id, state.preferences.includeRegular)
+            Reconcile.plan(state.sidebar, prior, remote, credentials.keyId, state.preferences.includeRegular)
         }
         if (prior == null) {
             withContext(Dispatchers.IO) { backup.save(state.encode()) }
@@ -162,21 +169,27 @@ internal class SyncCoordinator(
             syncedAt = now,
             retryAfter = 0,
         ))
+        return credentials
     }
 
     fun disconnect(restore: Boolean = false) {
         if (busy) return
         busy = true
+        disconnecting = true
         queued?.cancel()
         scope.launch {
             try {
                 val previous = if (restore) withContext(Dispatchers.IO) { Profile.read(checkNotNull(backup.load())) } else null
+                library.disconnect()
                 withContext(Dispatchers.IO) { account.disconnect() }
                 connected = false
                 val local = read()
                 save(local.copy(
                     sidebar = previous?.sidebar ?: local.sidebar.copy(removed = emptySet()),
                     checkpoint = null, syncedAt = 0, retryAfter = 0,
+                    preferences = local.preferences.copy(
+                        includeRegular = false, syncBookmarks = false, syncHistory = false, syncTabs = false,
+                    ),
                 ))
                 if (previous != null) {
                     backup.clear()
@@ -187,6 +200,7 @@ internal class SyncCoordinator(
                 problem = failure(e)
             } finally {
                 busy = false
+                disconnecting = false
             }
         }
     }
