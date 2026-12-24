@@ -40,6 +40,9 @@ data class Plan(
     val beforeUpload: Checkpoint,
     val changes: Changes,
 ) {
+    fun outgoing(mode: SyncMode, preview: Boolean = false): Changes =
+        if (mode == SyncMode.TWO_WAY && !preview) changes else Changes()
+
     fun pending() = PendingSidebar(
         added = (changes.upserts - beforeUpload.records.keys).values.toList(),
         edited = changes.upserts.filterKeys { it in beforeUpload.records }.values.toList(),

@@ -237,11 +237,11 @@ internal class SyncCoordinator(
         val plan = withContext(Dispatchers.Default) {
             Reconcile.plan(state.sidebar, prior, remote, credentials.keyId, state.preferences.includeRegular)
         }
-        val upload = !review && prior != null && state.preferences.syncMode == SyncMode.TWO_WAY
+        val outgoing = plan.outgoing(state.preferences.syncMode, preview = review || prior == null)
         withContext(Dispatchers.IO) {
             if (prior == null) {
                 archive.remember(state.sidebar, beforeImport = true)
-            } else if (plan.sidebar.items != state.sidebar.items || (upload && plan.changes.size > 0)) {
+            } else if (plan.sidebar.items != state.sidebar.items || outgoing.size > 0) {
                 if (plan.changes.deletions.isNotEmpty()) {
                     val last = Reconcile.plan(state.sidebar, null, RemoteSidebar(prior.engine,
                         prior.records, emptySet(), "0"), prior.account, prior.includeRegular)
@@ -261,8 +261,8 @@ internal class SyncCoordinator(
             reviewed = plan.sidebar
             pending = plan.pending()
         }
-        if (upload && plan.changes.size > 0) {
-            withContext(Dispatchers.IO) { client.upload(plan.changes) }
+        if (outgoing.size > 0) {
+            withContext(Dispatchers.IO) { client.upload(outgoing) }
             val live = read()
             save(live.copy(
                 sidebar = live.sidebar.copy(removed = live.sidebar.removed - plan.changes.deletions),

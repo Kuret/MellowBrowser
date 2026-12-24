@@ -97,6 +97,22 @@ class StorageTest {
         assertEquals(0, Reconcile.plan(changed, plan.confirmed(0), store.download(null), "kid", true).changes.size)
     }
 
+    @Test fun previewAndPausedModesCannotUploadToTheDisposableAccount() {
+        val store = Storage.connect(server, account)
+        val remote = store.download(null)
+        val first = Reconcile.plan(Sidebar.fresh(), null, remote, "kid", true)
+        val edited = first.sidebar.addFolder("Local change")
+        val plan = Reconcile.plan(edited, first.beforeUpload, remote, "kid", true)
+        for (mode in SyncMode.entries) store.upload(plan.outgoing(mode, preview = true))
+        store.upload(plan.outgoing(SyncMode.DOWNLOAD))
+        store.upload(plan.outgoing(SyncMode.PAUSED))
+        assertEquals(0, posted)
+        assertEquals(remote.records, data)
+        store.upload(plan.outgoing(SyncMode.TWO_WAY))
+        assertEquals(1, posted)
+        assertEquals(edited.items, data)
+    }
+
     @Test fun checksModifiedTimeAcrossPages() {
         secondStamp = "1.26"
         assertEquals(SyncBlocked.Reason.RACE,
