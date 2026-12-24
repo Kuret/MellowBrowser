@@ -16,6 +16,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
         Panel.Rules -> LinkRules(model, close)
         is Panel.RouteEditor -> RouteEditor(model, panel)
+        is Panel.LiveFolder -> LiveFolderSheet(model, panel.id, close)
         Panel.Split -> SplitSheet(model, close)
         Panel.Passwords -> PasswordManagers(model, close)
         Panel.Diagnostics -> Diagnostics(model, close)

@@ -232,11 +232,12 @@ internal fun SidebarContent(
                 val picked = item.id == active
                 RailRow(
                     title = item.label, picked = picked, strong = isFolder, depth = row.depth,
-                    state = if (isFolder) (if (expanded) "Expanded" else "Collapsed") else null,
+                    state = if (item.live) "Live Folder" else if (isFolder) (if (expanded) "Expanded" else "Collapsed") else null,
                     click = { select(item.id) }, modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
                     reset = if (canReset(item)) ({ reset(item.id) }) else null,
                 ) {
-                    if (isFolder) Symbol(if (expanded) Glyph.OpenFolder else Glyph.Folder, Soft, 20.dp)
+                    if (item.live) Symbol(Glyph.Sync, Soft, 20.dp)
+                    else if (isFolder) Symbol(if (expanded) Glyph.OpenFolder else Glyph.Folder, Soft, 20.dp)
                     else SiteMark(item.url, item.icon, icons[Address.host(item.url)])
                 }
             }

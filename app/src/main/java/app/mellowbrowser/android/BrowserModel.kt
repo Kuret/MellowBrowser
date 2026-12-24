@@ -54,6 +54,7 @@ internal sealed interface Panel {
     data class Link(val url: String) : Panel
     data class Space(val id: String? = null) : Panel
     data class Move(val id: String, val toFolder: Boolean = false) : Panel
+    data class LiveFolder(val id: String) : Panel
     data class Label(val id: String? = null, val parent: String? = null) : Panel
     class Confirm(val message: String, val label: String, val action: () -> Unit) : Panel
 }
@@ -86,6 +87,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
     val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
+    val feeds = FeedCache()
     val glances = Glances(this)
     val panes = Panes(this)
     val metrics = (application as MellowBrowser).metrics
@@ -157,6 +159,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     // An in-flight sync may finish after changing windows. It only ever sees the regular profile.
     private fun saveSynced(next: Profile) {
+        if (next.checkpoint?.account != regular.checkpoint?.account) feeds.clear()
         if (!privateMode) return save(next)
         if (next != regular) {
             regular = next.retainLayouts()
@@ -568,6 +571,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun select(id: String) {
         val item = sidebar.items[id] ?: return
         when {
+            item.kind == "folder" && item.live && !recovering && !privateMode -> panel = Panel.LiveFolder(id)
             item.kind == "folder" -> change(sidebar.collapse(id))
             item.kind == "space" -> change(sidebar.switch(id))
             item.isTab && Address.web(item.url) != null -> {

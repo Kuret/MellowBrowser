@@ -135,7 +135,7 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                 if (!model.privateMode) Option("Zen Sync", Glyph.Sync) { model.panel = Panel.Sync }
             }
             "folder" -> {
-                if (item.live) Note("Manage this live folder in desktop Zen.")
+                if (item.live) Option("Open Live Folder", Glyph.Sync) { model.panel = Panel.LiveFolder(id) }
                 else {
                     Option("Rename folder", Glyph.Edit) { model.panel = Panel.Label(id) }
                     Option("New subfolder", Glyph.Folder) { model.panel = Panel.Label(parent = item.id) }
