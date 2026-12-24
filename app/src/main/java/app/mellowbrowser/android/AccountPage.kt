@@ -2,7 +2,6 @@ package app.mellowbrowser.android
 
 import androidx.core.net.toUri
 import java.net.URI
-import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.geckoview.*
 
@@ -49,13 +48,13 @@ internal class AccountPage(
             sender.webExtension.id != EXTENSION || !sender.isTopLevel || !isAccountOrigin(sender.url) ||
             message !is JSONObject) return null
         return when (message.optString("command")) {
-            "fxaccounts:fxa_status" -> {
+            // GeckoView accepts primitives here. Returning a JSONObject rejects the
+            // callback and leaves the Mozilla page waiting for can_link_account.
+            "fxaccounts:fxa_status", "fxaccounts:can_link_account" -> GeckoResult.fromValue(true)
+            "status_delivered" -> {
                 webChannelReady = true
-                GeckoResult.fromValue(JSONObject()
-                    .put("signedInUser", JSONObject.NULL)
-                    .put("capabilities", JSONObject().put("engines", JSONArray()).put("can_link_account_uid", true)))
+                null
             }
-            "fxaccounts:can_link_account" -> GeckoResult.fromValue(JSONObject().put("ok", true))
             "fxaccounts:oauth_login" -> {
                 val state = message.optString("state")
                 val code = message.optString("code")
