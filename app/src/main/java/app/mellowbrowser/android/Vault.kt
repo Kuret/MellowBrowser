@@ -67,7 +67,6 @@ internal class Vault(context: Context, private val name: String) {
 
 internal class ProfileStore(context: Context, onFailure: () -> Unit) {
     private val main = Vault(context, "library")
-    val backup = Vault(context, "before-sync")
     private val queue = Channel<Profile>(Channel.CONFLATED)
 
     private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

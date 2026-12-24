@@ -13,7 +13,6 @@ internal class SyncCoordinator(
     context: Context,
     private val scope: CoroutineScope,
     private val runtime: GeckoRuntime,
-    private val backup: Vault,
     val library: FirefoxLibrary,
     private val read: () -> Profile,
     private val save: (Profile) -> Unit,
@@ -29,14 +28,82 @@ internal class SyncCoordinator(
         private set
     var problem by mutableStateOf<SyncBlocked.Reason?>(null)
         private set
-    var hasBackup by mutableStateOf(backup.exists())
+    private val archive = SidebarArchive(context)
+    var snapshots by mutableStateOf(archive.list())
         private set
+    var pending by mutableStateOf<PendingSidebar?>(null)
+        private set
+    var blocked by mutableStateOf<SyncBlocked?>(null)
+        private set
+    private var reviewed: Sidebar? = null
+    var suspended by mutableStateOf(false)
+        private set
+    private val paused get() = suspended || read().preferences.syncMode == SyncMode.PAUSED
+
+    fun suspendSync(value: Boolean) {
+        suspended = value
+        if (value) queued?.cancel()
+    }
+
+    fun setMode(mode: SyncMode) {
+        if (busy || suspended || !connected) return
+        val state = read()
+        if (mode == SyncMode.TWO_WAY && (pending == null || state.sidebar != reviewed || state.checkpoint == null)) {
+            problem = SyncBlocked.Reason.RACE
+            return
+        }
+        queued?.cancel()
+        pending = null
+        reviewed = null
+        save(state.copy(preferences = state.preferences.copy(syncMode = mode)))
+        if (!paused) sync()
+    }
+
+    fun restore(entry: Snapshot) {
+        if (busy) return
+        busy = true
+        queued?.cancel()
+        scope.launch {
+            try {
+                val state = read()
+                val saved = withContext(Dispatchers.IO) {
+                    val previous = archive.read(entry)
+                    archive.remember(state.sidebar)
+                    previous
+                }
+                if (state.sidebar != read().sidebar) throw SyncBlocked(SyncBlocked.Reason.RACE)
+                val live = read()
+                save(live.copy(sidebar = saved, checkpoint = null, syncedAt = 0,
+                    preferences = live.preferences.copy(syncMode = if (connected) SyncMode.PAUSED else SyncMode.DOWNLOAD)))
+                pending = null
+                blocked = null
+                problem = null
+            } catch (e: Exception) {
+                problem = failure(e)
+            } finally {
+                snapshots = archive.list()
+                busy = false
+            }
+        }
+    }
+
+    fun clearCopies() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try { withContext(Dispatchers.IO) { archive.clear() } }
+            finally {
+                snapshots = archive.list()
+                busy = false
+            }
+        }
+    }
     private var timer: Job? = null
     private var queued: Job? = null
     private var foreground = false
 
     fun begin() {
-        if (connected || busy) return
+        if (connected || busy || suspended) return
         busy = true
         problem = null
         scope.launch {
@@ -93,7 +160,9 @@ internal class SyncCoordinator(
     }
 
     fun edited() {
-        if (!connected || !foreground || read().checkpoint == null) return
+        pending = null
+        reviewed = null
+        if (!connected || !foreground || paused || read().checkpoint == null) return
         queued?.cancel()
         queued = scope.launch {
             delay(10_000)
@@ -102,8 +171,18 @@ internal class SyncCoordinator(
         }
     }
 
-    fun sync() {
-        if (busy || !connected) return
+    fun sync() = start()
+
+    fun review() = start(review = true)
+
+    fun freshImport() = start(fresh = true)
+
+    private fun start(review: Boolean = false, fresh: Boolean = false) {
+        if (busy || !connected || suspended || (paused && !fresh)) return
+        if (review || fresh) queued?.cancel()
+        pending = null
+        reviewed = null
+        blocked = null
         if (read().retryAfter > System.currentTimeMillis()) {
             problem = SyncBlocked.Reason.BACKOFF
             return
@@ -116,10 +195,10 @@ internal class SyncCoordinator(
             try {
                 while (true) {
                     try {
-                        val credentials = synchronize(refreshed)
-                        if (read().preferences.firefoxEngines().isNotEmpty()) {
+                        val credentials = synchronize(refreshed, review, fresh)
+                        if (!paused && !review && !fresh && read().preferences.firefoxEngines().isNotEmpty()) {
                             val device = withContext(Dispatchers.IO) { account.deviceId() }
-                            library.synchronize(credentials, device, read())
+                            if (!paused) library.synchronize(credentials, device, read())
                         }
                         break
                     } catch (e: SyncBlocked) {
@@ -135,14 +214,20 @@ internal class SyncCoordinator(
                 problem = SyncBlocked.Reason.BACKOFF
             } catch (e: Exception) {
                 problem = failure(e)
+                if (e is SyncBlocked && e.reason in setOf(SyncBlocked.Reason.DELETIONS, SyncBlocked.Reason.RESET)) {
+                    blocked = e
+                    queued?.cancel()
+                    save(read().copy(preferences = read().preferences.copy(syncMode = SyncMode.PAUSED)))
+                }
             } finally {
+                snapshots = archive.list()
                 busy = false
             }
         }
     }
 
-    private suspend fun synchronize(refresh: Boolean): SyncCredentials {
-        val prior = read().checkpoint
+    private suspend fun synchronize(refresh: Boolean, review: Boolean, fresh: Boolean): SyncCredentials {
+        val prior = if (fresh) null else read().checkpoint
         val (client, remote, credentials) = withContext(Dispatchers.IO) {
             val credentials = account.credentials(refresh)
             val client = Storage.connect(Https, credentials)
@@ -152,49 +237,61 @@ internal class SyncCoordinator(
         val plan = withContext(Dispatchers.Default) {
             Reconcile.plan(state.sidebar, prior, remote, credentials.keyId, state.preferences.includeRegular)
         }
-        if (prior == null) {
-            withContext(Dispatchers.IO) { backup.save(state.encode()) }
-            hasBackup = true
+        val upload = !review && prior != null && state.preferences.syncMode == SyncMode.TWO_WAY
+        withContext(Dispatchers.IO) {
+            if (prior == null) {
+                archive.remember(state.sidebar, beforeImport = true)
+            } else if (plan.sidebar.items != state.sidebar.items || (upload && plan.changes.size > 0)) {
+                if (plan.changes.deletions.isNotEmpty()) {
+                    val last = Reconcile.plan(state.sidebar, null, RemoteSidebar(prior.engine,
+                        prior.records, emptySet(), "0"), prior.account, prior.includeRegular)
+                    archive.remember(last.sidebar)
+                }
+                archive.remember(state.sidebar)
+            }
         }
         // Never overwrite an edit made while merging a large desktop collection.
         if (read().sidebar != state.sidebar) throw SyncBlocked(SyncBlocked.Reason.RACE)
-        save(read().copy(sidebar = plan.sidebar, checkpoint = plan.beforeUpload))
-        withContext(Dispatchers.IO) { client.upload(plan.changes) }
+        if (suspended) throw CancellationException()
         val now = System.currentTimeMillis()
-        val live = read()
-        val remaining = live.sidebar.removed - plan.changes.deletions
-        save(live.copy(
-            sidebar = live.sidebar.copy(removed = remaining),
-            checkpoint = plan.confirmed(now),
-            syncedAt = now,
-            retryAfter = 0,
-        ))
+        val local = read()
+        val prefs = if (prior == null) local.preferences.copy(syncMode = SyncMode.DOWNLOAD) else local.preferences
+        save(plan.applyTo(local.copy(preferences = prefs), false, now))
+        if (review) {
+            reviewed = plan.sidebar
+            pending = plan.pending()
+        }
+        if (upload && plan.changes.size > 0) {
+            withContext(Dispatchers.IO) { client.upload(plan.changes) }
+            val live = read()
+            save(live.copy(
+                sidebar = live.sidebar.copy(removed = live.sidebar.removed - plan.changes.deletions),
+                checkpoint = plan.confirmed(now),
+            ))
+        }
         return credentials
     }
 
-    fun disconnect(restore: Boolean = false) {
+    fun disconnect() {
         if (busy) return
         busy = true
         disconnecting = true
         queued?.cancel()
         scope.launch {
             try {
-                val previous = if (restore) withContext(Dispatchers.IO) { Profile.read(checkNotNull(backup.load())) } else null
                 library.disconnect()
                 withContext(Dispatchers.IO) { account.disconnect() }
                 connected = false
                 val local = read()
                 save(local.copy(
-                    sidebar = previous?.sidebar ?: local.sidebar.copy(removed = emptySet()),
+                    sidebar = local.sidebar.copy(removed = emptySet()),
                     checkpoint = null, syncedAt = 0, retryAfter = 0,
                     preferences = local.preferences.copy(
-                        includeRegular = false, syncBookmarks = false, syncHistory = false, syncTabs = false,
+                        syncMode = SyncMode.DOWNLOAD, includeRegular = false, syncBookmarks = false, syncHistory = false, syncTabs = false,
                     ),
                 ))
-                if (previous != null) {
-                    backup.clear()
-                    hasBackup = false
-                }
+                pending = null
+                blocked = null
                 problem = null
             } catch (e: Exception) {
                 problem = failure(e)

@@ -15,6 +15,7 @@ import org.mozilla.geckoview.WebResponse
 internal sealed interface Panel {
     data object Menu : Panel
     data object Sync : Panel
+    data object SyncPreview : Panel
     data object Settings : Panel
     data object Protection : Panel
     data object Extensions : Panel
@@ -49,7 +50,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val pool = SessionPool(runtime, this, WebPrompts())
     val addons = Addons(runtime, viewModelScope)
     val library = (application as MellowBrowser).library
-    val sync = SyncCoordinator(application, viewModelScope, runtime, store.backup, library, { profile }, { save(it) })
+    val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
     var drawer by mutableStateOf(false)
     var compactRail by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
@@ -262,7 +263,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
         if (item.regular) apply()
         else {
-            val target = if (profile.checkpoint != null) " from all synced devices" else ""
+            val target = if (profile.checkpoint != null && prefs.syncMode == SyncMode.TWO_WAY) " from Zen on your other devices" else ""
             panel = Panel.Confirm("Remove “${item.label.take(80)}”$target?", "Remove", ::apply)
         }
     }

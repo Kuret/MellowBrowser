@@ -16,6 +16,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Menu -> BrowserMenu(model, close)
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Sync -> SyncSheet(model, close)
+        Panel.SyncPreview -> SyncPreview(model)
         Panel.Protection -> ProtectionSheet(model, close)
         Panel.Extensions -> ExtensionSheet(model, close)
         Panel.Devices -> DevicesSheet(model, close)
