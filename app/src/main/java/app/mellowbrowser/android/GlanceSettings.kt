@@ -26,6 +26,6 @@ internal fun GlanceSettings(model: BrowserModel, close: () -> Unit) {
             GlanceAction.PIN to "Pin to this space")) {
             ChoiceLine(title, action == value.action) { save(value.copy(action = action)) }
         }
-        Note("Keeping a preview reloads the page. Cookies from Glance stay in the preview.", Muted)
+        Note("Keeping a preview reloads the page without the preview’s cookies.", Muted)
     }
 }

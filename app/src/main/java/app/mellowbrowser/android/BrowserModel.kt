@@ -454,7 +454,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             }
         }
         if (sync.connected && (prefs.includeRegular || prefs.syncTabs)) {
-            panel = Panel.Confirm("Archive this tab on this device? Sync will close the shared tab.", "Archive", ::apply)
+            panel = Panel.Confirm("Archive this tab? Sync can close it on your other devices.", "Archive", ::apply)
         } else apply()
     }
 

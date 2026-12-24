@@ -196,7 +196,7 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                             val label = when (options.action) {
                                 GlanceAction.TAB -> "New Tab"
                                 GlanceAction.PIN -> "Pin tab"
-                                GlanceAction.BACKGROUND -> "Background"
+                                GlanceAction.BACKGROUND -> "Background tab"
                             }
                             Option(label, if (options.action == GlanceAction.PIN) Glyph.Pin else Glyph.Plus) {
                                 keyboard?.hide()

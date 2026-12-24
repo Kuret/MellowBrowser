@@ -82,7 +82,7 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
         if (!model.privateMode && !model.recovering) {
             Option("Edit Zen theme", Glyph.Edit, "Choose colors for this space across devices.") { editing = true }
         }
-        Note("These tints override the Zen theme on this device only.", Muted)
+        Note("These local colors override the Zen theme on this device only.", Muted)
         for (option in Tint.entries) {
             val palette = SpaceColors.from(space, option)
             Option(option.label, leading = {

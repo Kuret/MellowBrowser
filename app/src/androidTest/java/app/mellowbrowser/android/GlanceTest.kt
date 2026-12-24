@@ -68,7 +68,7 @@ class GlanceTest {
                     assertNotNull(model.glances.current)
                 }
                 ui.waitUntil(12_000) { model.glances.current?.page?.title == "Read" }
-                ui.onNodeWithText("Background").performClick()
+                ui.onNodeWithText("Background tab").performClick()
                 ui.runOnIdle {
                     assertNull(model.glances.current)
                     assertEquals(tab.id, model.sidebar.active!!.id)

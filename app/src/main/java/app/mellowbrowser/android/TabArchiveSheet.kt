@@ -27,7 +27,7 @@ internal fun TabArchiveSheet(model: BrowserModel, close: () -> Unit) {
                 }
                 Option("Auto-archive", Glyph.Clock, status) { choose = !choose }
                 if (choose) {
-                    Note("Archive unused local tabs when you return to Mellow. Keeps pins, open panes, temporary tabs and pages with unfinished forms.", Muted)
+                    Note("Archive unused local tabs when you return to Mellow. Pins, open panes, temporary tabs and pages with unfinished forms stay open.", Muted)
                     if (!prefs.rememberHistory || prefs.includeRegular || prefs.syncTabs) {
                         Note("Auto-archive needs local history and pauses while regular tabs sync.", Peach)
                     }

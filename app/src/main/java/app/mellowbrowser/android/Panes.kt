@@ -185,7 +185,7 @@ internal fun SplitSheet(model: BrowserModel, close: () -> Unit) {
             } else if (view.tabs.size > 1 && view.tabs != split?.members) {
                 val hint = if (!includeRegular && view.tabs.any { state.items[it]?.regular == true })
                     "Regular tabs stay on this device unless you include them in Zen Sync."
-                else "Zen supports two to four pins or regular tabs from the same location. Keep Essentials and other splits separate."
+                else "Zen supports two to four pins or regular tabs in the same space or folder. Keep Essentials and other splits separate."
                 Note(hint, Muted)
             }
             if (split != null && state.dissolveSplit(split.id, includeRegular) !== state) {
