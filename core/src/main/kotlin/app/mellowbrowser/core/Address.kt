@@ -36,6 +36,26 @@ object Address {
     fun host(url: String): String = runCatching { URI(url).rawAuthority.orEmpty() }
         .getOrDefault("").substringAfterLast('@').lowercase(Locale.ROOT)
 
+    fun domain(url: String): String? = web(url)?.let {
+        URI(it).host.lowercase(Locale.ROOT).trimEnd('.').takeIf(String::isNotEmpty)
+    }
+
+    /** Normalize only a bare host. A path, user name, port or wildcard is never a site rule. */
+    fun siteKey(text: String): String? {
+        val raw = text.trim()
+        if (raw.isEmpty() || raw.any { it in "/?#*@" || it.isWhitespace() } ||
+            (':' in raw && !(raw.startsWith("[") && raw.endsWith("]")))) return null
+        return domain("https://$raw")
+    }
+
+    fun origin(url: String): String? {
+        val uri = URI(web(url) ?: return null)
+        val scheme = uri.scheme.lowercase(Locale.ROOT)
+        val port = uri.port
+        val suffix = if (port == -1 || port == (if (scheme == "https") 443 else 80)) "" else ":$port"
+        return "$scheme://${uri.host.lowercase(Locale.ROOT)}$suffix"
+    }
+
     fun typed(text: String): String? {
         val raw = text.trim()
         web(raw)?.let { return it }

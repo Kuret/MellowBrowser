@@ -21,9 +21,16 @@ data class Preferences(
 )
 
 @Serializable
+data class SiteSettings(
+    val protection: Boolean? = null,
+    val desktop: Boolean? = null,
+)
+
+@Serializable
 data class Profile(
     val sidebar: Sidebar = Sidebar.fresh(),
     val preferences: Preferences = Preferences(),
+    val sites: Map<String, SiteSettings> = emptyMap(),
     val history: List<Page> = emptyList(),
     val bookmarks: List<Page> = emptyList(),
     val closed: List<ClosedTab> = emptyList(),
@@ -38,6 +45,13 @@ data class Profile(
             require(it.sidebar.space.kind == "space" && it.sidebar.layout.kind == "layout")
         }
     }
+
+    fun withSite(host: String, settings: SiteSettings): Profile {
+        val key = Address.siteKey(host) ?: return this
+        return copy(sites = if (settings == SiteSettings()) sites - key else sites + (key to settings))
+    }
+
+    fun site(url: String): SiteSettings = sites[Address.domain(url)] ?: SiteSettings()
 
     fun encode(): String {
         if (icons.isEmpty()) return format.encodeToString(this)
