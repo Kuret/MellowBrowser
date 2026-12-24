@@ -19,4 +19,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MellowBrowser"
-include(":core", ":app")
+include(":core", ":app", ":smoke")

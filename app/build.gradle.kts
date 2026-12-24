@@ -32,6 +32,13 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        create("smoke") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".smoke"
+            signingConfig = signingConfigs.getByName("debug")
+            ndk { abiFilters.clear(); abiFilters += "x86_64" }
+        }
     }
     // Compress Gecko for direct APK distribution. Android extracts it at install time.
     packaging { jniLibs.useLegacyPackaging = true }
