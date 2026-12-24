@@ -80,6 +80,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
         if (sync.library.problem) {
             Note("Some Firefox data couldn’t sync. Check which items are set to sync in Firefox or Zen.", Danger)
         }
+        if (sync.canDeliver) Option("Received tabs", Glyph.Down) { model.panel = Panel.Received }
         if (sync.connected && prefs.syncTabs) {
             Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
         }

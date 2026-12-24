@@ -43,6 +43,8 @@ internal sealed interface Panel {
     data object Catalog : Panel
     data class AddonDetails(val item: Addon, val catalog: Boolean) : Panel
     data object Devices : Panel
+    data object Received : Panel
+    data class Send(val id: String, val page: Page) : Panel
     data object Bookmarks : Panel
     data class TabHistory(val tab: LiveTab) : Panel
     data object History : Panel

@@ -180,6 +180,7 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                 val url = Address.web(state.page(item).url)
                 if (url != null) {
                     Option("Open in new tab", Glyph.Plus) { model.open(url) }
+                    if (model.canSendTab(id)) Option("Send tab to device", Glyph.Share) { model.panel = Panel.Send(id, state.page(item)) }
                     LinkActions(url, close)
                 }
             }

@@ -42,6 +42,12 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Catalog -> CatalogSheet(model)
         is Panel.AddonDetails -> AddonDetails(model, panel)
         Panel.Devices -> DevicesSheet(model, close)
+        Panel.Received -> if (model.sync.canDeliver && !model.privateMode && !model.recovering) {
+            ReceivedTabsSheet(model.sync.delivery, { model.panel = Panel.PickSpace(it) }, close)
+        } else LaunchedEffect(panel) { close() }
+        is Panel.Send -> if (model.canSendTab(panel.id) && model.sidebar.items[panel.id]?.let(model.sidebar::page)?.url == panel.page.url) {
+            SendTabSheet(model.sync.delivery, panel.page, close)
+        } else LaunchedEffect(panel) { close() }
         Panel.Bookmarks, Panel.History -> LibrarySheet(model, panel == Panel.Bookmarks, close)
         is Panel.TabHistory -> TabHistory(model, panel.tab, close)
         Panel.Archive -> TabArchiveSheet(model, close)
@@ -105,6 +111,9 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             if (current.regular) {
                 Option("Pin to space", Glyph.Pin) { model.move(current.id, Shelf.PINNED) }
             }
+            if (model.canSendTab(current.id)) Option("Send tab to device", Glyph.Share) {
+                model.panel = Panel.Send(current.id, page)
+            }
             Option("Tab actions", Glyph.Terminal, page.label) { model.panel = Panel.Actions(current.id) }
             if (model.panes.capacity > 1 || (model.panes.view?.tabs?.size ?: 0) > 1) {
                 Option("Split view", Glyph.Grid) { model.panel = Panel.Split }
@@ -141,6 +150,10 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         Option("History", Glyph.Clock) { model.panel = Panel.History }
         if (!model.recovering) Option("Archived tabs", Glyph.Folder) { model.panel = Panel.Archive }
         Option("Recently closed", Glyph.Reload, enabled = model.profile.closed.isNotEmpty()) { model.panel = Panel.Closed }
+        if (model.sync.canDeliver && !model.recovering) {
+            val count = model.sync.delivery.received.size
+            Option("Received tabs", Glyph.Down, if (count > 0) "$count waiting" else null) { model.panel = Panel.Received }
+        }
         if (model.sync.connected && model.prefs.syncTabs) {
             Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
         }
