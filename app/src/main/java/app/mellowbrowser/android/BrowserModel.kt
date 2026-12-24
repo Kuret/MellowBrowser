@@ -18,6 +18,8 @@ internal sealed interface Panel {
     data object SyncPreview : Panel
     data object Settings : Panel
     data object Protection : Panel
+    data object Site : Panel
+    data object DesktopSites : Panel
     data object Extensions : Panel
     data object Devices : Panel
     data object Bookmarks : Panel
@@ -81,7 +83,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 loaded.icons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
             }
             pool.icons.putAll(icons)
-            pool.protect(prefs.protect)
+            pool.configure(prefs.protect, profile.sites)
             pool.reconcile(sidebar)
             ready = true
             pendingIntent?.let(::receive)
@@ -113,7 +115,27 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (sync.connected && (value.includeRegular != prefs.includeRegular ||
             value.firefoxEngines() != prefs.firefoxEngines())) return
         save(profile.copy(preferences = value), false)
-        pool.protect(value.protect)
+        pool.configure(value.protect, profile.sites)
+    }
+
+    fun setSite(host: String, settings: SiteSettings) {
+        save(profile.withSite(host, settings), false)
+        pool.configure(prefs.protect, profile.sites)
+    }
+
+    fun desktopSite(tab: LiveTab, value: Boolean) {
+        val host = Address.domain(tab.page.url) ?: return
+        tab.desktopOverride = null
+        setSite(host, profile.site(tab.page.url).copy(desktop = value.takeIf { it }))
+        pool.desktopOnce(tab, null)
+    }
+
+    fun clearHost(host: String) {
+        val key = Address.siteKey(host) ?: return
+        pool.icons.remove(key)
+        save(profile.copy(icons = profile.icons - key), false)
+        runtime.storageController.clearDataFromHost(key, StorageController.ClearFlags.SITE_DATA or
+            StorageController.ClearFlags.ALL_CACHES).accept({ notice("Site data cleared") }, { notice("Couldn’t clear site data") })
     }
 
     val combinedLibrary: Profile

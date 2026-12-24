@@ -20,13 +20,24 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var fullscreen by mutableStateOf(false)
     var crashed by mutableStateOf(false)
 
-    fun desktopMode() {
-        desktop = !desktop
+    var desktopOverride: Pair<String, Boolean>? = null
+    var protected by mutableStateOf(session.settings.useTrackingProtection)
+        private set
+
+    fun applySite(url: String, site: SiteSettings, defaultProtection: Boolean): Boolean {
+        val domain = Address.domain(url)
+        if (desktopOverride?.first != domain) desktopOverride = null
+        val filtered = site.protection ?: defaultProtection
+        val useDesktop = desktopOverride?.second ?: site.desktop ?: false
+        if (useDesktop == desktop && filtered == protected) return false
+        protected = filtered
+        session.settings.useTrackingProtection = filtered
+        desktop = useDesktop
         session.settings.apply {
             userAgentMode = if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
             viewportMode = if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
         }
-        session.reload()
+        return true
     }
 }
 
@@ -67,11 +78,25 @@ internal class SessionPool(
         }
     }
 
-    fun protect(enabled: Boolean) {
-        if (protection.enabled == enabled) return
+    private var sites: Map<String, SiteSettings> = emptyMap()
+
+    fun configure(enabled: Boolean, choices: Map<String, SiteSettings>) {
+        if (choices == sites && protection.enabled == enabled) return
+        sites = choices
+        protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
         protection.enabled = enabled
-        sessions.values.forEach { it.session.settings.useTrackingProtection = enabled }
-        active?.session?.reload()
+        sessions.values.forEach { tab ->
+            if (applySite(tab, tab.page.url) && tab === active && tab.session.isOpen) tab.session.reload()
+        }
+    }
+
+    private fun applySite(tab: LiveTab, url: String): Boolean =
+        tab.applySite(url, sites[Address.domain(url)] ?: SiteSettings(), protection.enabled)
+
+    fun desktopOnce(tab: LiveTab, value: Boolean?) {
+        val host = Address.domain(tab.page.url) ?: return
+        tab.desktopOverride = value?.let { host to it }
+        if (applySite(tab, tab.page.url) && tab.session.isOpen) tab.session.reload()
     }
 
     fun foreground(value: Boolean) {
@@ -164,6 +189,7 @@ internal class SessionPool(
             .build()
         val session = GeckoSession(settings)
         val tab = LiveTab(id, container, session, page)
+        applySite(tab, page.url)
         val delegate = Delegates(tab)
         session.navigationDelegate = delegate
         session.progressDelegate = delegate
@@ -204,7 +230,9 @@ internal class SessionPool(
             hasUserGesture: Boolean,
         ) {
             val location = url?.let(Address::web) ?: return
-            if (!live || location == tab.page.url) return
+            if (!live) return
+            applySite(tab, location)
+            if (location == tab.page.url) return
             tab.page = Page(location)
             events.pageChanged(tab.id, tab.page, false)
         }
@@ -213,7 +241,9 @@ internal class SessionPool(
             GeckoResult<AllowOrDeny>? {
             val uri = request.uri
             if (uri == "about:blank" || uri.startsWith("blob:")) return null
-            return if (Address.web(uri) == null) GeckoResult.deny() else null
+            val url = Address.web(uri) ?: return GeckoResult.deny()
+            if (live && request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) applySite(tab, url)
+            return null
         }
 
         override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {

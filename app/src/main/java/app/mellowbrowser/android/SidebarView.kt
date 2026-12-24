@@ -38,7 +38,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
             AddressField(
                 page = tab?.page?.url, secure = tab?.secure == true,
                 edit = { model.showFinder(edit = true) },
-                details = { model.panel = if (current != null) Panel.Protection else Panel.Menu },
+                details = { model.panel = if (current != null) Panel.Site else Panel.Menu },
             )
             ExtensionStrip(model.addons) { model.drawer = false }
         },
@@ -77,7 +77,7 @@ internal fun AddressField(
     Row(modifier.fillMaxWidth().height(42.dp).clip(SmallCorner).background(Selected),
         verticalAlignment = Alignment.CenterVertically) {
         if (page != null) ActionIcon(if (secure) Glyph.Locked else Glyph.Globe,
-            "Site protection", modifier = Modifier.width(37.dp), onClick = details)
+            "Site settings", modifier = Modifier.width(37.dp), onClick = details)
         Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = edit)
             .padding(start = if (page == null) 12.dp else 0.dp, end = 10.dp)
             .semantics { contentDescription = "Address" }, contentAlignment = Alignment.CenterStart) {
@@ -263,7 +263,7 @@ internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
         if (!right) ActionIcon(Glyph.RailLeft, "Show sidebar", onClick = toggle)
         ActionIcon(Glyph.Back, "Back", enabled = tab?.back == true) { tab?.session?.goBack() }
         AddressField(tab?.page?.url, tab?.secure == true, { model.showFinder(edit = true) },
-            { model.panel = Panel.Protection }, Modifier.weight(1f))
+            { model.panel = Panel.Site }, Modifier.weight(1f))
         ActionIcon(Glyph.Plus, "New Tab") { model.showFinder() }
         if (right) ActionIcon(Glyph.RailRight, "Show sidebar", onClick = toggle)
         ActionIcon(Glyph.More, "Menu") { model.panel = Panel.Menu }

@@ -17,6 +17,8 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Sync -> SyncSheet(model, close)
         Panel.SyncPreview -> SyncPreview(model)
+        Panel.Site -> SiteSheet(model, close)
+        Panel.DesktopSites -> DesktopSites(model, close)
         Panel.Protection -> ProtectionSheet(model, close)
         Panel.Extensions -> ExtensionSheet(model, close)
         Panel.Devices -> DevicesSheet(model, close)
@@ -76,7 +78,8 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             }
             Option("Tab actions", Glyph.Terminal, page.label) { model.panel = Panel.Actions(current.id) }
             Option("Find in page", Glyph.Find, enabled = !tab.failed) { model.findInPage() }
-            SwitchOption("Desktop site", tab.desktop) { tab.desktopMode(); close() }
+            SwitchOption("Desktop site", tab.desktop, "Remember this choice for this site.") { model.desktopSite(tab, it); close() }
+            Option("Site settings", Glyph.Shield) { model.panel = Panel.Site }
             Line()
         }
         Option("New Tab", Glyph.Plus) { model.showFinder() }
@@ -122,6 +125,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             ChoiceLine(engine.label, engine == prefs.search) { model.configure(prefs.copy(search = engine)) }
         }
         Line()
+        Option("Desktop sites", Glyph.Terminal) { model.panel = Panel.DesktopSites }
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
@@ -142,11 +146,17 @@ private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
             Note("Tracking protection blocked ${tab.blocked} ${if (tab.blocked == 1) "request" else "requests"} on this page.", Muted)
             Line()
         }
-        SwitchOption("Block ads and trackers", prefs.protect, "Apply to all sites and reload this tab.") {
+        SwitchOption("Block ads and trackers", prefs.protect, "Default for sites without an exception.") {
             model.configure(prefs.copy(protect = it))
         }
         if (prefs.protect && model.pool.protection.available == false) {
             Note("The extra ad filter couldn’t start. Tracking protection is still on.", Danger)
+        }
+        for ((host, site) in model.profile.sites.toSortedMap()) {
+            val protection = site.protection ?: continue
+            Option(host, Glyph.Shield, if (protection) "Always on" else "Off for this site", trailing = {
+                ActionIcon(Glyph.Close, "Reset protection for $host") { model.setSite(host, site.copy(protection = null)) }
+            }) { model.setSite(host, site.copy(protection = !protection)) }
         }
         Option("Extensions", Glyph.Addon, "Manage uBlock Origin and other extensions.") { model.panel = Panel.Extensions }
         Line()

@@ -1,0 +1,55 @@
+package app.mellowbrowser.android
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.mellowbrowser.core.SiteSettings
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SiteTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun siteChoicesOverrideTheDefaultAndCanBeForgottenWithoutClearingCookies() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { """<script>
+            document.title = document.cookie.includes("saved=yes") ? "Remembered" : "First visit";
+            document.cookie="saved=yes; SameSite=Lax";
+            </script>""" }.use { site ->
+            val host = "127.0.0.1"
+            val old = model.profile.sites[host] ?: SiteSettings()
+            try {
+                ui.runOnIdle { model.open("${site.origin}/") }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "First visit" }
+                ui.onNodeWithContentDescription("Site settings").performClick()
+                ui.onNodeWithText("Block ads and trackers").performScrollTo().performClick()
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "Remembered" }
+                ui.onNodeWithText("Desktop site").performScrollTo().performClick()
+                ui.runOnIdle {
+                    assertTrue(model.pool.active!!.desktop)
+                    assertFalse(model.pool.active!!.session.settings.useTrackingProtection)
+                    assertEquals(false, model.pool.protection.overrides[host])
+                    assertEquals(SiteSettings(false, true), model.profile.sites[host])
+                }
+                ui.onNodeWithText("Forget site settings").performScrollTo().performClick()
+                ui.runOnIdle {
+                    assertFalse(model.pool.active!!.desktop)
+                    assertTrue(model.pool.active!!.session.settings.useTrackingProtection)
+                    assertNull(model.profile.sites[host])
+                }
+                ui.waitUntil(10_000) { model.pool.active?.page?.title == "Remembered" }
+            } finally {
+                ui.runOnIdle {
+                    model.dismiss()
+                    model.change(original)
+                    model.setSite(host, old)
+                    model.forget()
+                }
+            }
+        }
+    }
+}
