@@ -20,11 +20,14 @@ internal fun PrivateWindow(content: @Composable () -> Unit) {
     DisposableEffect(root) {
         val autofill = root.importantForAutofill
         root.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        val capture = if (Build.VERSION.SDK_INT >= 29) root.importantForContentCapture else 0
-        if (Build.VERSION.SDK_INT >= 29) root.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        val restoreCapture: () -> Unit = if (Build.VERSION.SDK_INT >= 30) {
+            val capture = root.importantForContentCapture
+            root.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            fun() { root.importantForContentCapture = capture }
+        } else ({})
         onDispose {
             root.importantForAutofill = autofill
-            if (Build.VERSION.SDK_INT >= 29) root.importantForContentCapture = capture
+            restoreCapture()
         }
     }
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
