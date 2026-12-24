@@ -39,7 +39,7 @@ internal sealed interface Panel {
     data object Closed : Panel
     data class Reopen(val entry: ClosedTab) : Panel
     data object About : Panel
-    class PickSpace(val url: String) : Panel
+    class PickSpace(val url: String, val external: Boolean = false, val decision: LinkDecision? = null) : Panel
     data class Actions(val id: String) : Panel
     data class Link(val url: String) : Panel
     data class Space(val id: String? = null) : Panel
@@ -75,6 +75,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val links = AppLinks(application, { profile.site(it).linkApp }, { url, target ->
         Address.domain(url)?.let { setSite(it, profile.site(url).copy(linkApp = target)) }
     }, ::notice)
+    val routing = LinkRouter(this)
     val addons = Addons(runtime, viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
@@ -137,6 +138,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (sync.signingIn != null) sync.cancelLogin()
         glances.clear()
         panes.reset()
+        routing.clear()
         dismiss()
         undo = null
         file?.body?.close()
@@ -195,6 +197,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed ||
             profile.preferences.rememberHistory != next.preferences.rememberHistory) journal.retain(next)
         profile = next
+        routing.retain(next.sidebar)
         store.write(next)
         if (reconcile) pool.reconcile(next.sidebar)
         if (pageSearch?.tab !== pool.active) pageSearch = null
@@ -213,6 +216,14 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             value.firefoxEngines() != prefs.firefoxEngines())) return
         save(profile.copy(preferences = value), false)
         pool.configure(value.protect, profile.sites)
+    }
+
+    fun setRule(rule: LinkRule, previous: String? = null) {
+        save(profile.saveRule(rule, previous), false)
+    }
+
+    fun forgetRule(domain: String) {
+        save(profile.copy(routes = profile.routes - domain), false)
     }
 
     fun setSite(host: String, settings: SiteSettings) {
@@ -390,20 +401,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         incoming(url)
     }
 
-    fun incoming(url: String, external: Boolean = true) {
-        val safe = Address.web(url) ?: return
-        dismiss()
-        if (prefs.glanceFirst || glances.current != null) glances.show(safe, external)
-        else if (prefs.askForSpace && sidebar.spaces.size > 1) panel = Panel.PickSpace(safe)
-        else open(safe)
-    }
+    fun incoming(url: String, external: Boolean = true) = routing.incoming(url, external)
 
-    fun pickSpace(request: Panel.PickSpace, id: String) {
-        // A delayed tap on an outgoing dialog must not act on a newer intent.
-        if (panel !== request) return
-        panel = null
-        open(request.url, id)
-    }
+    fun pickSpace(request: Panel.PickSpace, id: String) =
+        routing.choose(request, Destination.space(id), remember = false, subdomains = false)
 
     fun dismiss() {
         links.cancel()
@@ -512,10 +513,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         else if (sidebar.active?.id == id) change(sidebar.copy(selected = sidebar.selected - sidebar.current))
     }
 
-    override fun linkRequest(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>? {
-        if (panel != null || finder != null || !tab.persist || Address.domain(tab.page.url) == Address.domain(url)) return null
-        return links.request(url, canRemember = true)
-    }
+    override fun linkRequest(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>? = routing.tapped(tab, url)
 
     override fun cancelLink() = links.cancel()
 
