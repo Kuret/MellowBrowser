@@ -81,6 +81,7 @@ internal class Vault(context: Context, private val name: String) {
 }
 
 internal class ProfileWriteFailure : Exception()
+internal data class OpenedProfile(val profile: Profile, val restored: Boolean = false)
 
 /** One writer for the browser process. A newer full profile can satisfy an older waiter. */
 internal class ProfileStore(private val load: () -> Profile, private val persist: (Profile) -> Unit) : AutoCloseable {
@@ -90,24 +91,25 @@ internal class ProfileStore(private val load: () -> Profile, private val persist
         { vault.save(it.encode()) },
     )
 
-    private data class Write(val generation: Long, val profile: Profile)
-    private data class Receipt(val generation: Long, val unsaved: Profile?)
+    private data class Write(val generation: Long, val profile: Profile, val recovery: Boolean = false)
+    private data class Receipt(val generation: Long, val failed: Boolean = false, val unsaved: Profile? = null)
     private val queue = Channel<Write>(Channel.CONFLATED)
-    private val written = MutableStateFlow(Receipt(0, null))
+    private val written = MutableStateFlow(Receipt(0))
     @Volatile private var submitted = 0L
     var failed by mutableStateOf(false)
         private set
 
     init {
         CoroutineScope(Dispatchers.IO).launch {
-            for ((generation, profile) in queue) {
+            for ((generation, profile, recovery) in queue) {
                 try {
                     persist(profile)
                     failed = false
                 } catch (_: Exception) {
                     failed = true
                 }
-                written.value = Receipt(generation, if (failed) profile else null)
+                // A failed recovery must leave the original profile eligible for a retry.
+                written.value = Receipt(generation, failed, if (failed && !recovery) profile else null)
             }
         }
     }
@@ -120,15 +122,40 @@ internal class ProfileStore(private val load: () -> Profile, private val persist
     // Recreating the window after a full disk must not replace newer edits with an older save.
     suspend fun read(): Profile = receipt().unsaved ?: load()
 
+    fun write(next: Profile) = submit(next)
+
     @Synchronized
-    fun write(next: Profile) {
+    private fun submit(next: Profile, recoverAt: Long? = null) {
+        check(recoverAt == null || recoverAt == submitted)
         val generation = submitted + 1
-        check(queue.trySend(Write(generation, next)).isSuccess)
+        check(queue.trySend(Write(generation, next, recoverAt != null)).isSuccess)
         submitted = generation
     }
 
     suspend fun awaitSaved() {
-        if (receipt().unsaved != null) throw ProfileWriteFailure()
+        if (receipt().failed) throw ProfileWriteFailure()
+    }
+
+    /** Always prefer the original. Recovery is an explicit last resort after two failed reads. */
+    suspend fun open(replacement: (suspend () -> Profile)? = null, allowed: () -> Boolean = { false }): OpenedProfile {
+        val before = submitted
+        suspend fun original() = withContext(Dispatchers.IO) { read() }
+        try {
+            return OpenedProfile(original())
+        } catch (e: Exception) {
+            if (e is CancellationException || replacement == null || !allowed()) throw e
+        }
+        val fallback = replacement()
+        try {
+            return OpenedProfile(original())
+        } catch (e: Exception) {
+            if (e is CancellationException || !allowed()) throw e
+        }
+        currentCoroutineContext().ensureActive()
+        submit(fallback, recoverAt = before)
+        awaitSaved()
+        check(original() == fallback)
+        return OpenedProfile(fallback, restored = true)
     }
 
     override fun close() { queue.close() }
