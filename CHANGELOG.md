@@ -1,5 +1,16 @@
 # Releases
 
+## 0.5.0
+
+- Browse Mozilla Add-ons from Mellow, choose sidebar shortcuts and get
+  automatic updates for enabled extensions.
+- Open private tabs from the menu. Switch back to regular tabs without
+  closing them, or close all private tabs at once.
+- Open links in a temporary container. In **Settings → Temporary containers**,
+  choose which domains keep site data.
+- Control tracking parameter removal in **Protection**. Turn on **Reject
+  optional cookies** for supported OneTrust and Cookiebot banners.
+
 ## 0.4.0
 
 - Resize the sidebar on a foldable or tablet, collapse it to icons, or swipe

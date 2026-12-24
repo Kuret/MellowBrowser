@@ -4,7 +4,7 @@ Start from [0.1.0](CHANGELOG.md). The six phases below follow the order
 we plan to build and test them. Maintenance runs throughout. Check off
 an item after testing its behavior and, where applicable, recovery.
 
-**0.4.0** covers the first five phases. Tests exercise imports, pending
+**0.5.0** covers all six phases. Tests exercise imports, pending
 changes and two-way sync on a simulated storage service. A signed upgrade
 from 0.1.0 to 0.2.1 worked in place on Android. A live account round trip,
 1Password matching and the in-app installer still need separate verification.
@@ -166,24 +166,24 @@ that a link opens once and the picker closes after selection.
 
 ## Phase 6 — Extensions and privacy
 
-- [ ] **Extension updates.** Check automatically, install compatible
+- [x] **Extension updates.** Check automatically, install compatible
   updates and ask before granting additional permissions. Retain manual
   update, disable and remove controls.
-- [ ] **Extension catalog.** Browse Android-compatible Mozilla Add-ons in
+- [x] **Extension catalog.** Browse Android-compatible Mozilla Add-ons in
   Mellow. Show publisher, permissions and compatibility before installation.
-- [ ] **Extension shortcuts.** Choose which buttons appear in the sidebar
+- [x] **Extension shortcuts.** Choose which buttons appear in the sidebar
   and reorder them. Keep all enabled extensions reachable from the menu.
-- [ ] **Private browsing.** Isolate private sessions. Exclude them from
+- [x] **Private browsing.** Isolate private sessions. Exclude them from
   history, sync, suggestions, backups, diagnostics and recently closed tabs.
   Close all private tabs in one action.
-- [ ] **Temporary containers.** Give a temporary session its own cookies
+- [x] **Temporary containers.** Give a temporary session its own cookies
   and site storage. Clear them when the last related tab closes and clean
   up orphaned contexts after an interrupted shutdown. Support both rule
   modes below and an explicit one-time override.
 - [x] **Per-site desktop mode.** Automatically remember the **Desktop
   site** toggle for the current domain. In Settings, let people add
   domains or forget remembered choices. Keep private overrides temporary.
-- [ ] **Tracking parameters and cookie banners.** Expose a switch for
+- [x] **Tracking parameters and cookie banners.** Expose a switch for
   Gecko’s existing parameter stripping. Offer separate, optional banner
   handling that rejects nonessential cookies where supported. Leave
   ambiguous choices to the user and test sign-in and checkout flows.
@@ -204,7 +204,7 @@ desktop-mode exception that is later removed.
   [dedicated engine maintenance release](docs/roadmap-notes.md#engine-and-application-updates)
   between feature releases. Test the Mozilla dependencies together and
   keep the source notices current.
-- [ ] **Emulator tests in GitHub Actions.** Run repeatable phone and
+- [x] **Emulator tests in GitHub Actions.** Run repeatable phone and
   wide-screen tests, including checks on an optimized build, before
   publishing. Keep signing secrets in the separate release job. Run
   external-service checks separately.
