@@ -7,6 +7,7 @@ fun Preferences.privateSession(): Profile {
         sidebar = state.editSpace(state.current, "Private", "🔒", null),
         preferences = Preferences(
             rightSide = rightSide,
+            controls = controls,
             reduceMotion = reduceMotion,
             readerSize = readerSize,
             wideSidebar = wideSidebar,

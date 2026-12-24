@@ -6,11 +6,13 @@ class PrivateBrowsingTest {
     @Test fun startFromAnAllowlistOfDisplayPreferences() {
         val prefs = Preferences(suggestKey = FOLLOW_ENGINE, engineKey = "g", syncMode = SyncMode.TWO_WAY,
             includeRegular = true, syncBookmarks = true, syncHistory = true, syncTabs = true,
+            controls = Controls(sidebar = SwipeAction.HISTORY, shortcuts = mapOf(Shortcut.ADDRESS to "K")),
             protect = false, toolbar = BarAction.entries, extensionShortcuts = listOf("addon"), mod = MellowMod())
         val private = prefs.privateSession()
         with(private.preferences) {
             assertFalse(rememberHistory || autofill || syncBookmarks || syncHistory || syncTabs || includeRegular)
             assertFalse(askForSpace)
+            assertEquals(prefs.controls, controls)
             assertTrue(protect)
             assertEquals(SyncMode.PAUSED, syncMode)
             assertEquals("g", engineKey)
