@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 data class Preferences(
     val rightSide: Boolean = true,
     val reduceMotion: Boolean = false,
+    val toolbar: List<BarAction> = emptyList(),
     val railWidth: Int = 260,
     val search: SearchEngine = SearchEngine.DUCK,
     val autofill: Boolean = true,
