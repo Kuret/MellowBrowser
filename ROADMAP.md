@@ -4,7 +4,7 @@ Start from [0.1.0](CHANGELOG.md). The six phases below follow the order
 we plan to build and test them. Maintenance runs throughout. Check off
 an item after testing its behavior and, where applicable, recovery.
 
-**0.3.0** covers the first three phases. Tests exercise imports, pending
+**0.4.0** covers the first five phases. Tests exercise imports, pending
 changes and two-way sync on a simulated storage service. A signed upgrade
 from 0.1.0 to 0.2.1 worked in place on Android. A live account round trip,
 1Password matching and the in-app installer still need separate verification.
@@ -126,19 +126,23 @@ Use [available window size](https://developer.android.com/develop/ui/compose/lay
 and hinge position to choose a layout. Support resizing, split-screen use,
 rotation and transitions between cover and inner displays.
 
-- [ ] **Navigation.** Refine the compact bottom toolbar on narrow screens.
+- [x] **Navigation.** Refine the compact bottom toolbar on narrow screens.
   Allow the permanent sidebar on wide screens to collapse to an icon rail.
-- [ ] **Sidebar sizing.** Keep swipe-in access on narrow screens. Add a
+- [x] **Sidebar sizing.** Keep swipe-in access on narrow screens. Add a
   draggable resize handle on wide screens and remember layout preferences.
-- [ ] **Page layout.** Keep one page on small screens. Start with two
+- [x] **Page layout.** Keep one page on small screens. Start with two
   live panes on larger displays and test a responsive grid. **Leave the
   maximum undecided** until we measure memory use, legibility, keyboard
   space and interaction latency on a foldable and a tablet.
-- [ ] **Previews and splits.** Float previews on narrow screens. Allow
+- [x] **Previews and splits.** Float previews on narrow screens. Allow
   dragging Glance or a tab into a split, moving dividers and swapping
   panes. Preserve desktop split records when a layout cannot be displayed.
-- [ ] **Extension popups.** Use full-screen popups on phones and anchor
+- [x] **Extension popups.** Use full-screen popups on phones and anchor
   them to their toolbar buttons when space allows. Preserve focus on resize.
+
+**Verification.** Emulator tests cover split views with live pages, hinge
+changes, Finder input and a real extension popup. Physical fold transitions,
+media playback and a practical pane limit still need device testing.
 
 **Test before moving on.** Fold, unfold, rotate and resize during navigation,
 text entry, playback and an extension popup. Verify that focus follows the
@@ -146,13 +150,13 @@ active pane, tabs keep their sessions and controls stay clear of the hinge.
 
 ## Phase 5 — Smarter links and spaces
 
-- [ ] **Routing rules.** Map a domain to a space, a folder, Glance, an
+- [x] **Routing rules.** Map a domain to a space, a folder, Glance, an
   external app or the space picker. Offer “Remember for this site” alongside
   a one-time destination. Make subdomain matching explicit.
-- [ ] **Rule management.** List, edit, test and forget rules. Use the most
+- [x] **Rule management.** List, edit, test and forget rules. Use the most
   specific matching rule. Show why a link opened there and offer a way to
   reopen elsewhere. Fall back to the picker if a destination disappears.
-- [ ] **Incoming links.** Route shared, tapped and scanned links through
+- [x] **Incoming links.** Route shared, tapped and scanned links through
   the same decision logic. Honor an explicit one-time choice first. Keep
   app handoff and private or temporary storage choices independent.
 
