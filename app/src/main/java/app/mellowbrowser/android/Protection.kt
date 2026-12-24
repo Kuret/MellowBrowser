@@ -19,6 +19,12 @@ internal class Protection(
     private var released = false
     private var extension: WebExtension? = null
     private var port: WebExtension.Port? = null
+    var overrides: Map<String, Boolean> = emptyMap()
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyBackground()
+        }
     var enabled = true
         set(value) {
             field = value
@@ -55,11 +61,10 @@ internal class Protection(
     }
 
     private fun notifyBackground() {
-        port?.postMessage(JSONObject().put("enabled", enabled))
+        port?.postMessage(JSONObject().put("enabled", enabled).put("sites", JSONObject(overrides)))
     }
 
     fun attach(session: GeckoSession, onIcon: (String, Bitmap, String) -> Unit) {
-        session.settings.useTrackingProtection = enabled
         val addon = extension ?: return
         session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
             override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {

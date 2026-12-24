@@ -24,7 +24,7 @@ test("guard cancels subresources on ad hosts and respects the protection switch"
       },
     },
   };
-  runInNewContext(script, {browser});
+  runInNewContext(script, {browser, URL});
   assert.ok(urls.includes("*://*.doubleclick.net/*"));
   assert.ok(urls.includes("*://*.googlesyndication.com/*"));
   assert.ok(urls.every(url => /^\*:\/\/\*\.[a-z0-9.-]+\/\*$/.test(url)));
@@ -34,4 +34,15 @@ test("guard cancels subresources on ad hosts and respects the protection switch"
   assert.equal(onRequest({type: "script"}).cancel, false);
   receive({enabled: true});
   assert.equal(onRequest({type: "xmlhttprequest"}).cancel, true);
+  receive({enabled: true, sites: {"news.example": false}});
+  const direct = {type: "script", frameId: 0, documentUrl: "https://news.example:8443/article"};
+  assert.equal(onRequest(direct).cancel, false);
+  assert.equal(onRequest({...direct, documentUrl: "https://ads.news.example/"}).cancel, true);
+  assert.equal(onRequest({...direct, frameId: 7, frameAncestors: [{frameId: 0, url: "https://other.example/"}]}).cancel, true);
+  assert.equal(onRequest({...direct, frameId: 4, documentUrl: "https://other.example/",
+    frameAncestors: [{frameId: 0, url: "https://news.example/"}]}).cancel, false);
+  receive({enabled: false, sites: {"news.example": true}});
+  assert.equal(onRequest(direct).cancel, true);
+  receive({enabled: false});
+  assert.equal(onRequest(direct).cancel, false);
 });

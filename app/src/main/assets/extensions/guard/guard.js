@@ -11,11 +11,27 @@ const hosts = [
 ];
 
 let enabled = true;
+let overrides = new Map();
+
+function protects(request) {
+  // A nested frame must not be able to opt its embedding site out of filtering.
+  const top = request.frameAncestors?.find(frame => frame.frameId === 0)?.url;
+  const source = top || (request.frameId > 0 && request.parentFrameId !== 0
+    ? null : request.documentUrl || request.originUrl);
+  if (!source || !overrides.size) return enabled;
+  try {
+    const domain = new URL(source).hostname.toLowerCase().replace(/\.+$/, "");
+    return overrides.get(domain) ?? enabled;
+  } catch {
+    return enabled;
+  }
+}
 let retry = 200;
 function connect() {
   const config = browser.runtime.connectNative("mellowGuard");
   config.onMessage.addListener(value => {
     enabled = value.enabled === true;
+    overrides = new Map(Object.entries(value.sites || {}).filter(([, flag]) => typeof flag === "boolean"));
     retry = 200;
     config.postMessage({enabled});
   });
@@ -26,7 +42,7 @@ function connect() {
 }
 connect();
 browser.webRequest.onBeforeRequest.addListener(
-  request => ({cancel: enabled && request.type !== "main_frame"}),
+  request => ({cancel: request.type !== "main_frame" && protects(request)}),
   {urls: hosts.map(host => "*://*." + host + "/*")},
   ["blocking"]
 );
