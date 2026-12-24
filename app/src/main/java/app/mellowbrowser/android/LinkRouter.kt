@@ -22,9 +22,13 @@ internal class LinkRouter(private val model: BrowserModel) {
 
     /** Called only for a foreground user gesture by the Gecko navigation delegate. */
     fun tapped(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>? {
-        if (model.panel != null || model.finder != null || !tab.persist ||
-            Address.domain(tab.page.url) == Address.domain(url)) return null
+        if (model.panel != null || model.finder != null || !tab.persist) return null
         val choice = decision(url, inPage = true)
+        if (Address.domain(tab.page.url) == Address.domain(url)) {
+            // Stay in the tab while navigating within the same section or changing an anchor.
+            val matching = choice?.rule ?: return null
+            if (matching.path.isEmpty() || matching == model.profile.rule(tab.page.url)) return null
+        }
         if (choice == null) {
             if (model.tabSettings(tab.id).glance.crossSite && model.profile.site(url).linkApp == null) {
                 model.glances.show(url)
@@ -117,7 +121,7 @@ internal fun LinkDecision.explain(state: Sidebar): String {
         LinkReason.MISSING -> "The saved destination is unavailable. Choose where to open this link."
         LinkReason.BOUNCED -> "An app sent this link back to Mellow Browser. Choose another destination."
         LinkReason.ONCE -> "Just this time · $destination"
-        LinkReason.RULE -> "${rule?.domain} → $destination"
+        LinkReason.RULE -> "${rule?.key} → $destination"
         LinkReason.DEFAULT -> "Default · $destination"
     }
 }
