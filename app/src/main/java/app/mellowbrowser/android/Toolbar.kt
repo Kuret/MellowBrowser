@@ -70,7 +70,7 @@ internal fun ToolbarEditor(model: BrowserModel, close: () -> Unit) {
                 ActionIcon(Glyph.Down, "Move ${action.label} later", enabled = i < actions.lastIndex) {
                     model.configure(prefs.shiftAction(action, 1))
                 }
-                if (!action.required) ActionIcon(Glyph.Close, "Hide ${action.label} button") {
+                if (!action.required) ActionIcon(Glyph.Close, "Remove ${action.label} from toolbar") {
                     model.configure(prefs.toggleAction(action))
                 } else Spacer(Modifier.size(44.dp))
             }

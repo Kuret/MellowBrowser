@@ -107,13 +107,13 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                     if (left) ActionIcon(Glyph.Close, "Close Glance", onClick = ::close)
                     if (tab.back || choose) ActionIcon(Glyph.Back, "Back", onClick = ::back)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        OneLine(if (glances.pending > 0) "Glance · ${glances.pending} waiting" else "Glance",
+                        OneLine(if (glances.pending > 0) "Glance · ${glances.pending} more" else "Glance",
                             color = LocalAppearance.current.accent, size = 12.sp)
                         Text(Address.host(tab.page.url), color = Bright, fontSize = 14.sp,
                             maxLines = 1, overflow = TextOverflow.StartEllipsis)
                     }
                     if (!choose) ActionIcon(if (tab.secure) Glyph.Locked else Glyph.Globe,
-                        "Show link", color = Muted) { choose = true }
+                        "View link and destinations", color = Muted) { choose = true }
                     if (!left) ActionIcon(Glyph.Close, "Close Glance", onClick = ::close)
                 }
                 HorizontalDivider(color = Hairline)
@@ -164,7 +164,7 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                     HorizontalDivider(color = Hairline)
                     Row(Modifier.fillMaxWidth().padding(4.dp)) {
                         Box(Modifier.weight(1f)) {
-                            Option("Open tab", Glyph.Plus) { glances.promote(tab, model.sidebar.current) }
+                            Option("New Tab", Glyph.Plus) { glances.promote(tab, model.sidebar.current) }
                         }
                         Box(Modifier.weight(1f)) {
                             Option("Open in…", Glyph.Grid) { choose = true }

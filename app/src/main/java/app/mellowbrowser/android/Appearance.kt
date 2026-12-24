@@ -75,7 +75,7 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
         for ((label, preset) in MellowMod.presets) {
             ChoiceLine(label, preset == mod) { mod = preset }
         }
-        Option("Copy preset", Glyph.Copy, "Share only the layout values shown here.") {
+        Option("Copy preset", Glyph.Copy, "Copies only the layout values shown here.") {
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
                 ClipData.newPlainText("Mellow Mod", mod.share()))
             model.notice("Preset copied")

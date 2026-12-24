@@ -18,7 +18,7 @@ class ToolbarTest {
         val before = model.prefs
         try {
             ui.runOnIdle { model.panel = Panel.Toolbar }
-            ui.onNodeWithContentDescription("Hide Show sidebar button").performClick()
+            ui.onNodeWithContentDescription("Remove Show sidebar from toolbar").performClick()
             ui.onNodeWithText("Forward").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Move Forward earlier").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Dismiss").performClick()
