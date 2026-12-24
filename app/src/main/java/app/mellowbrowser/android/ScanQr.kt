@@ -143,7 +143,7 @@ internal fun ScanQr(model: BrowserModel, request: Panel.Scan, close: () -> Unit)
     Sheet("Scan QR code", close) {
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            cameraError -> Note("The camera is unavailable. Try a saved image instead.", Danger)
+            cameraError -> Note("The camera is unavailable. Try choosing an image instead.", Danger)
             permitted -> {
                 QrCamera(::accept) { cameraError = true }
                 Note("Point your camera at a QR code. You’ll see the address before it opens.", Muted)

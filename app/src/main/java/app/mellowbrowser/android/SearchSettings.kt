@@ -30,9 +30,9 @@ internal fun SearchSettings(model: BrowserModel, close: () -> Unit) {
         Option("Add search engine", Glyph.Plus, enabled = prefs.customEngines.size < 24) { model.panel = Panel.EngineEditor() }
         Line()
         Section("Search suggestions")
-        Note("The suggestions provider receives partial search terms as you type. You can choose a different provider for searches.", Muted)
+        Note("The suggestions provider receives partial search terms as you type. You can use different providers for suggestions and searches.", Muted)
         ChoiceLine("Off", prefs.suggestKey == null) { model.configure(prefs.copy(suggestKey = null)) }
-        Option("Use the selected search engine", hint = "Off when the engine has no suggestions URL.",
+        Option("Use the selected search engine", hint = "Unavailable when the engine has no suggestions URL.",
             trailing = { if (prefs.suggestKey == FOLLOW_ENGINE) Symbol(Glyph.Check, Peach) }) {
             model.configure(prefs.copy(suggestKey = FOLLOW_ENGINE))
         }

@@ -106,7 +106,7 @@ internal fun FloatingFinder(
         val narrow = maxWidth < 350.dp
         Surface(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = top, bottom = 8.dp)
-                .width((maxWidth * .93f).coerceAtMost(640.dp)).semantics { paneTitle = "Address search" },
+                .width((maxWidth * .93f).coerceAtMost(640.dp)).semantics { paneTitle = "Finder" },
             shape = RoundedCornerShape(18.dp), color = LocalAppearance.current.surface,
             border = BorderStroke(1.dp, Color.White.copy(.14f)), shadowElevation = 28.dp,
         ) {
