@@ -9,6 +9,7 @@ data class Preferences(
     val rightSide: Boolean = true,
     val reduceMotion: Boolean = false,
     val readerSize: Int = 19,
+    val archiveDays: Int = 0,
     val toolbar: List<BarAction> = emptyList(),
     val railWidth: Int = 260,
     val wideSidebar: WideSidebar = WideSidebar.OPEN,
@@ -56,6 +57,8 @@ data class Profile(
     val history: List<Page> = emptyList(),
     val bookmarks: List<Page> = emptyList(),
     val closed: List<ClosedTab> = emptyList(),
+    val archived: List<ArchivedTab> = emptyList(),
+    val idleTabs: Map<String, Long> = emptyMap(),
     // Only the isolation choice may survive a restart, never the temporary storage identifier.
     val temporaryTabs: Set<String> = emptySet(),
     val icons: Map<String, String> = emptyMap(),
