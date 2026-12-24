@@ -24,15 +24,15 @@ internal fun ZenThemeEditor(model: BrowserModel, space: ZenRecord, saved: () -> 
     }
 
     var colors by remember(space.id) { mutableStateOf(before.stops.map(ZenTheme::hex)) }
-    var amount by remember(space.id) { mutableFloatStateOf(before.opacity) }
+    val amount = rememberSliderState(before.opacity)
     val stops = colors.mapNotNull(ZenTheme::parse)
-    val changed = ZenTheme(stops, amount)
+    val changed = ZenTheme(stops, amount.value)
     val outdated = before != ZenTheme.from(space)
     Sheet("Zen theme", back) {
         val swatches = stops.map { Color(it or 0xff000000.toInt()) }.ifEmpty { listOf(Rail) }
         val palette = if (swatches.size == 1) swatches + swatches else swatches
         Box(Modifier.fillMaxWidth().padding(8.dp).height(72.dp).clip(SmallCorner).background(Rail)
-            .background(Brush.linearGradient(palette), alpha = amount))
+            .background(Brush.linearGradient(palette), alpha = amount.value))
         OneLine(space.label, Modifier.padding(horizontal = 12.dp))
         Note("Two-way sync sends these colors to Zen. Saving switches this space to its Zen theme.", Muted)
         if (outdated) Note("This theme changed elsewhere. Reopen the editor to use the latest colors.", Danger)
@@ -63,8 +63,9 @@ internal fun ZenThemeEditor(model: BrowserModel, space: ZenRecord, saved: () -> 
         }
         if (stops.size != colors.size) Note("Enter six hexadecimal digits for each color.", Danger)
         if (colors.isNotEmpty()) {
-            Section("Opacity · ${(100 * amount).roundToInt()}%")
-            Slider(amount, { amount = it }, Modifier.padding(horizontal = 12.dp).semantics { contentDescription = "Opacity" })
+            Section("Opacity · ${(100 * amount.value).roundToInt()}%")
+            Slider(amount, onValueChange = { amount.value = it }, modifier = Modifier.padding(horizontal = 12.dp)
+                .semantics { contentDescription = "Opacity" })
             if (colors.size > 1) Option("Reverse gradient", Glyph.Reload) { colors = colors.reversed() }
         }
         Line()
@@ -75,6 +76,6 @@ internal fun ZenThemeEditor(model: BrowserModel, space: ZenRecord, saved: () -> 
                     Brush.linearGradient(tint.stops.map { Color(it or 0xff000000.toInt()) })))
             }) { colors = tint.stops.map(ZenTheme::hex) }
         }
-        Option("Use Zen’s default colors", Glyph.Reload) { colors = emptyList(); amount = .5f }
+        Option("Use Zen’s default colors", Glyph.Reload) { colors = emptyList(); amount.value = .5f }
     }
 }
