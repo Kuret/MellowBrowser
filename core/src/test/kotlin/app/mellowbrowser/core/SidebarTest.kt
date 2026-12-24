@@ -79,6 +79,13 @@ class SidebarTest {
         assertEquals(split, ZenRecord.decode(split.wire()))
     }
 
+    @Test fun invalidExplicitUrlsDoNotFallThroughToWebSearch() {
+        for (input in listOf("https://user:pass@example.com/", "data:text/html,hi", "file:///tmp/file",
+            "HTTP://", "javascript:void(0)", "https://example.com:90000")) assertNull(Address.resolve(input))
+        assertEquals("https://localhost:3000", Address.resolve("localhost:3000"))
+        assertEquals("https://duckduckgo.com/?q=site%3Aexample.com+words", Address.resolve("site:example.com words"))
+    }
+
     @Test fun invalidWebUrlsCannotEnterTheBrowser() {
         for (url in listOf("javascript:alert(1)", "file:///tmp/x", "data:text/html,x",
             "https://a.com@b.com", "https://a.com\\@b.com", "https://", "about:config", "https://a.com:65536")) {

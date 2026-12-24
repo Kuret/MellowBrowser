@@ -5,6 +5,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -78,8 +80,9 @@ internal fun AddressField(
         Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = edit)
             .padding(start = if (page == null) 12.dp else 0.dp, end = 10.dp)
             .semantics { contentDescription = "Address" }, contentAlignment = Alignment.CenterStart) {
-            OneLine(if (page == null) "Search or enter address" else Address.host(page),
-                color = if (page == null) Muted else Bright)
+            if (page == null) OneLine("Search or enter address", color = Muted)
+            else Text(Address.host(page), color = Bright, fontSize = 14.sp, maxLines = 1,
+                overflow = TextOverflow.StartEllipsis)
         }
     }
 }

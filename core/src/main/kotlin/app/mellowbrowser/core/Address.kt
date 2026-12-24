@@ -46,6 +46,14 @@ object Address {
         return web("https://$raw")
     }
 
-    fun resolve(text: String, engine: SearchEngine = SearchEngine.DUCK): String? =
-        text.trim().takeIf { it.isNotBlank() }?.let { typed(it) ?: engine.search(it) }
+    private val explicit = Regex("^(?:[a-z][a-z0-9+.-]*://|https?:|file:|data:|javascript:|about:)", RegexOption.IGNORE_CASE)
+
+    fun resolve(text: String, engine: SearchEngine = SearchEngine.DUCK): String? {
+        val raw = text.trim()
+        if (raw.isBlank() || raw.length > 16_384) return null
+        typed(raw)?.let { return it }
+        // Never send rejected URLs, including credentials, to a search service.
+        if (explicit.containsMatchIn(raw)) return null
+        return web(engine.search(raw))
+    }
 }

@@ -172,7 +172,11 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun submit(input: String) {
-        val url = Address.resolve(input, prefs.search)?.let(Address::web) ?: return
+        val url = Address.resolve(input, prefs.search)
+        if (url == null) {
+            if (input.isNotBlank()) notice("Check the address.")
+            return
+        }
         val current = pool.active
         val editing = finder?.editId
         if (current != null && editing == current.id && !current.crashed) {
