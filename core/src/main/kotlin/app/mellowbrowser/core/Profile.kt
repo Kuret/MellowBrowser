@@ -19,7 +19,12 @@ data class Preferences(
     val syncHistory: Boolean = false,
     val syncTabs: Boolean = false,
     val protect: Boolean = true,
-)
+    val tints: Map<String, Tint> = emptyMap(),
+    val mod: MellowMod = MellowMod(),
+) {
+    fun colors(space: ZenRecord) = SpaceColors.from(space, tints[space.id] ?: Tint.DESKTOP)
+    fun withTint(id: String, tint: Tint) = copy(tints = if (tint == Tint.DESKTOP) tints - id else tints + (id to tint))
+}
 
 @Serializable
 data class SiteSettings(
