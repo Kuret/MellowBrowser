@@ -11,6 +11,7 @@ data class Preferences(
     val search: SearchEngine = SearchEngine.DUCK,
     val rememberHistory: Boolean = true,
     val askForSpace: Boolean = true,
+    val separateEssentials: Boolean = true,
     val includeRegular: Boolean = false,
     val syncBookmarks: Boolean = false,
     val syncHistory: Boolean = false,

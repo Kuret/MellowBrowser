@@ -27,6 +27,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
         sidebar = model.sidebar, modifier = modifier, icons = model.pool.icons,
         select = model::select, close = model::remove, actions = { model.panel = Panel.Actions(it) },
         newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
+        separateEssentials = model.prefs.separateEssentials,
         header = {
             RailToolbar(
                 right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
@@ -124,18 +125,23 @@ internal fun SidebarContent(
     actions: (String) -> Unit,
     newTab: () -> Unit,
     newSpace: () -> Unit,
+    separateEssentials: Boolean = true,
     header: @Composable () -> Unit,
 ) {
-    val top = remember(sidebar.items) { sidebar.essentials.chunked(3) }
+    val active = sidebar.active?.id
+    val top = remember(sidebar.items, sidebar.current, active, separateEssentials) {
+        sidebar.visibleEssentials(separateEssentials).chunked(3)
+    }
     val pins = remember(sidebar.items, sidebar.current, sidebar.collapsed) { sidebar.pins() }
     val tabs = remember(sidebar.items, sidebar.current) { sidebar.normal }
     val spaces = remember(sidebar.items) { sidebar.spaces }
-    val active = sidebar.active?.id
     val list = rememberLazyListState()
-    LaunchedEffect(sidebar.current, active) {
+    LaunchedEffect(sidebar.current, active, separateEssentials) {
+        val e = top.indexOfFirst { row -> row.any { it.id == active } }
         val n = tabs.indexOfFirst { it.id == active }
         val p = pins.indexOfFirst { it.item.id == active }
         val index = when {
+            e >= 0 -> e
             n >= 0 -> top.size + pins.size + 2 + n
             p >= 0 -> top.size + 1 + p
             else -> 0

@@ -95,6 +95,9 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         Line()
         Section("Sidebar")
         SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
+        SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
+            model.configure(prefs.copy(separateEssentials = it))
+        }
         SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.") {
             model.configure(prefs.copy(askForSpace = it))
         }

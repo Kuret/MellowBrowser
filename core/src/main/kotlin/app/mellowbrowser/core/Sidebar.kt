@@ -39,8 +39,17 @@ data class Sidebar(
         it.isTab && (it.essential || it.space == current) && Address.web(it.url) != null
     }
     val essentials: List<ZenRecord> get() {
-        val ids = layout.groups.values.flatMap { it.strings() }
+        val groups = layout.groups
+        val ids = groups["default"].strings() + (groups - "default").values.flatMap { it.strings() }
         return ordered(ids, items.values.filter { it.essential })
+    }
+
+    /** Keep an explicitly opened search result reachable even if its container has no space. */
+    fun visibleEssentials(separate: Boolean): List<ZenRecord> {
+        if (!separate) return essentials
+        val shown = active?.id
+        val container = space.container
+        return essentials.filter { it.container == container || it.id == shown }
     }
     val normal: List<ZenRecord> get() = ordered(space.children, items.values.filter {
         it.space == current && it.regular && it.folder == null

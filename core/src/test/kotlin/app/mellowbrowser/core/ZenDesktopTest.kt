@@ -32,6 +32,16 @@ class ZenDesktopTest {
         assertEquals(0, Reconcile.plan(s, restored.checkpoint, remote, "test", true).changes.size)
     }
 
+    @Test fun switchingSpacesShowsTheCurrentContainerWithoutChangingTheLayout() {
+        val home = start(false).sidebar
+        val studio = home.switch(home.spaces.last().id)
+        assertEquals("home-mail", home.visibleEssentials(true).single().id)
+        assertEquals("office-calendar", studio.visibleEssentials(true).single().id)
+        assertEquals(listOf("home-mail", "office-calendar"), studio.visibleEssentials(false).map { it.id })
+        assertEquals(2, studio.select("home-mail").visibleEssentials(true).size)
+        assertEquals(home.layout, studio.layout)
+    }
+
     @Test fun phoneSpaceEditsLeaveTheDesktopThemeAndHiddenTabsIntact() {
         val first = start(false)
         val home = first.sidebar.current
