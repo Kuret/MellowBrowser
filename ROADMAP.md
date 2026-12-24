@@ -42,19 +42,25 @@ A real sign-in needs a credential provider that recognizes Mellow Browser.
 
 ## 0.7.0 — Zen integration
 
-- [ ] **Space themes.** Create and edit synced colors and gradients on
+The desktop compatibility test now includes a saved split in a nested
+folder and a theme change. Android tests cover a public Atom feed,
+archiving, a Glance swipe with the keyboard open and undoing a preset.
+Device command tests simulate the other device. Live delivery between
+two signed-in devices still needs a check.
+
+- [x] **Space themes.** Create and edit synced colors and gradients on
   mobile. Keep desktop fields that Mellow doesn’t edit.
-- [ ] **Two-way splits.** Send intentional split changes to Zen. Keep
+- [x] **Two-way splits.** Send intentional split changes to Zen. Keep
   adjustments for the current screen local. Check conflicting changes.
-- [ ] **Live Folders.** Open and refresh Zen Live Folders. Keep their source
+- [x] **Live Folders.** Open and refresh Zen Live Folders. Keep their source
   and desktop settings intact. Handle offline and unavailable sources.
-- [ ] **Tab archive.** Archive and restore regular tabs and offer optional
-  automatic cleanup. Protect pins, unfinished work and private tabs.
-- [ ] **Send to device.** Send a tab directly to another signed-in device
+- [x] **Tab archive.** Archive and restore regular tabs and offer optional
+  automatic archiving. Protect pins, unfinished work and private tabs.
+- [x] **Send to device.** Send a tab directly to another signed-in device
   and receive tabs through the Mozilla account. Handle offline devices.
-- [ ] **Glance controls.** Let people choose how to open, dismiss and keep
+- [x] **Glance controls.** Let people choose how to open, dismiss and keep
   previews. Check gestures with the keyboard open.
-- [ ] **Shareable Mellow Mods.** Share, preview and import appearance
+- [x] **Shareable Mellow Mods.** Share, preview and import appearance
   presets. Reject invalid content and keep a way to undo the change.
 
 ## 0.8.0 — Personalization and organization

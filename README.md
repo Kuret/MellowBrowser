@@ -50,13 +50,19 @@ and settings.
   folder. Press and hold a folder to nest another. Tap a pin’s reset arrow
   to return to its original address.
 - Swipe across the sidebar to switch spaces. In **Settings → Appearance**,
-  use each space’s Zen colors or choose a local theme. Preview a Mellow Mod
-  to adjust tile height, text size and the position of Glance controls.
-  Customize the **Bottom toolbar** in Settings.
+  choose **Edit Zen theme** to set up to three colors and adjust opacity.
+  With two-way sync on, the changes reach desktop Zen. The other color choices
+  apply only on this device.
+- Preview a Mellow Mod to adjust tile height, text size and the position
+  of Glance controls. Share the values as text or export a JSON file.
+  Review a preset before choosing **Apply appearance**. Tap **Undo** to
+  restore the previous settings.
 - Enable **Preview links in Glance** in Settings to open links from other
   apps in a temporary window. Close it to return to the other app or choose
   a space or folder to keep the link. Mellow reopens the address in the
   destination container, so you may have to sign in again.
+  **Glance controls** let you preview links to other sites, change the
+  quick action and choose how to dismiss a preview.
 - Use the icons at the bottom of the sidebar to switch spaces. Set a space’s
   container to keep its cookies separate. Tabs keep their original container
   when you move them. To show every container’s Essentials in all spaces,
@@ -102,6 +108,24 @@ provider. The [provider must recognize the browser](https://developer.android.co
 Check the website before confirming a request. Android Autofill and
 passkeys work independently.
 
+## Archived tabs
+
+Hold a regular tab and choose **Archive tab**. Tap its title in **Menu →
+Archived tabs** to restore it. If the space no longer exists, choose another.
+The archive holds up to 500 tabs. Remove an entry by tapping its trash icon.
+
+**Auto-archive** starts off. It needs local history and pauses if you sync
+regular tabs with Zen or share open tabs with Firefox. It only archives pages you’ve
+visited on this device that have no unfinished forms. Selected tabs, open
+panes, pins, temporary tabs and private tabs stay open. Mellow checks when you return to the app.
+
+## Live Folders
+
+Open a Live Folder in the sidebar. Tap **Load feed** or **Refresh feed** for
+an HTTPS RSS or Atom source. You can reopen recent results offline until
+Mellow releases them from memory. GitHub folders open the saved filters on
+GitHub in the current space. Manage sources in desktop Zen.
+
 ## Private tabs and temporary containers
 
 Choose **Menu → New private tab** or press **Ctrl+Shift+P**. Use **Regular
@@ -128,6 +152,12 @@ to use its address and controls. Drag a divider to resize pages or drag a
 page’s top bar onto another page to swap them. Removing a pane keeps its
 tab open. Mellow remembers the tabs and divider positions for each space
 on this device. Choose **Use desktop split** to return to the layout from Zen.
+
+**Save split to Zen** groups two to four pins or regular tabs in the same
+space or folder. Regular tabs must be included in Zen Sync on both devices.
+**Remove split from Zen** keeps the tabs open. These changes reach other
+devices when two-way sync is on. Divider positions stay on this device.
+Desktop Zen may keep its existing pane order when you rearrange a group.
 
 Mellow uses the available space and memory to decide how many pages to
 display. It shows the focused page when the window gets too small. On
@@ -170,6 +200,17 @@ collections can still upload. **Pause all sync** stops both sync paths.
 Firefox collections. Restoring a sidebar backup pauses all sync. It leaves
 changes on other devices alone. To start over, choose **Import fresh sidebar**.
 
+## Send a tab
+
+With Mozilla signed in and sync running, choose **Menu → Send tab to device**.
+Check the title and address before tapping a device. You can send a tab
+without syncing your full list of open tabs. If delivery fails, check the
+other device before retrying.
+
+Open **Menu → Received tabs** to check for links. Tap a link to choose its
+space or dismiss it with **×**. Incoming links never open automatically.
+Mellow checks for new tabs during sync while you browse.
+
 ## Recovery
 
 Press and hold the app icon and choose **Recovery mode**, or open it in
@@ -182,8 +223,8 @@ tab. **Settings → Diagnostics** shows a local report you can review and copy.
 
 - Zen’s Spaces engine must already contain a version 3 sidebar. A plain Firefox
   account without Zen Spaces cannot initialize the sidebar here.
-- Manage Zen splits and live folders in desktop Zen. Mobile layouts
-  stay on this device. Mellow preserves desktop split and theme data.
+- Create Live Folders in desktop Zen. Mellow supports HTTPS RSS and Atom
+  feeds and GitHub issue and pull request filters.
 - Mellow uses available memory to decide how many tabs to keep live.
   Unloaded tabs can restore navigation history and scrolling. When that
   state is unavailable, the saved address opens instead. Save unfinished forms.

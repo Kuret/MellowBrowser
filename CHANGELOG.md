@@ -1,5 +1,17 @@
 # Releases
 
+## 0.7.0
+
+- Edit Zen space gradients, save split groups to Zen and open Live Folders.
+- Archive a tab from the sidebar and restore it from **Menu → Archived tabs**.
+  You can also archive idle local tabs automatically.
+- Send a tab to another device on your Mozilla account. Use **Received tabs**
+  to open or dismiss incoming links.
+- Choose which links open in Glance. Swipe down on the title to dismiss a
+  preview or keep it as a pin or background tab.
+- Customize a Mellow Mod, share it or review a preset before applying it.
+  Tap **Undo** to reverse a change.
+
 ## 0.6.0
 
 - Swipe along the bottom toolbar to switch tabs. Hold Back to choose

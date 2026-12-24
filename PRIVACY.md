@@ -73,6 +73,15 @@ requests. Mellow discards the preview’s cookies when you close it and leaves
 the preview out of history, sync and recently closed tabs. Keeping the page
 in a space or folder opens it again under that container’s normal settings.
 
+The tab archive stays encrypted on this device. Archiving a synced tab can
+close it on other devices through sync. Automatic archiving uses local
+timestamps and skips synced tabs. Sharing a Mellow Mod sends only its layout
+settings to the app you choose.
+
+Mellow requests a Live Folder’s feed when you choose to load or refresh it.
+The request goes to the feed provider without your browser cookies. Mellow
+holds recent results in memory. GitHub folders open on GitHub in your space.
+
 Private tabs use a separate in-memory profile. Mellow leaves them out of
 history, recently closed tabs, backups, diagnostics and sync. It turns off
 search suggestions, Autofill and user-installed extensions in these tabs.
@@ -105,6 +114,12 @@ structure, Essentials, pinned addresses, titles, icons, desktop metadata and
 any regular tabs you choose to sync. The first import replaces the local
 sidebar. Download-only mode keeps local sidebar changes on this device.
 Two-way sync can update or remove records on your other devices.
+
+**Send tab to device** sends the selected title and address through Mozilla’s
+device commands. Mellow checks for incoming tabs during sync while you browse or
+when you open **Received tabs**. It keeps up to 100 received links and their
+sender names in an encrypted inbox on this device. Disconnecting clears the
+inbox. Private and temporary tabs have no send action.
 
 You can also turn on Firefox Sync for bookmarks, history or open tabs.
 These choices can send data even when Zen Sync is in download-only mode. New

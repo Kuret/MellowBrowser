@@ -57,8 +57,9 @@ The [adaptive layout](../core/src/main/kotlin/app/mellowbrowser/core/BrowserLayo
 uses window bounds, text scale, memory headroom and [WindowManager folding
 features](https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware).
 Each visible pane has its own live Gecko session. The focused pane handles
-site prompts, Autofill and extension actions. Local split edits refer to tab
-IDs and never replace Zen’s split records. Tests move a real pair of Gecko
+site prompts, Autofill and extension actions. Resizing and hiding panes change only
+the local layout. Saving a split explicitly changes its Zen record and its
+parent’s ordered list of children. Tests move a real pair of Gecko
 sessions across simulated horizontal and vertical hinges.
 
 [Zen’s address bar styles](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/common/styles/zen-omnibox.css)
@@ -127,6 +128,18 @@ Subsequent syncs compare the last confirmed state with the local and remote
 records. A desktop edit wins if both sides changed the same property. Concurrent
 additions to lists are combined. Unknown fields, container definitions, live
 folder configuration and split records survive a round trip.
+
+Zen’s [splitter](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/split-view/ZenViewSplitter.mjs)
+accepts up to four members. Mellow checks the parent, pin status and membership
+of every tab before writing a split. When devices group the same tabs
+differently, Mellow keeps the desktop placement. The compatibility test passes
+a nested split and custom gradient through Zen’s applier and projects them
+again. It simulates the window and browser services.
+
+[Mozilla’s tab commands](https://mozilla.github.io/application-services/kotlin/kotlin-components-docs/mozilla.appservices.fxaclient/-firefox-account-interface/send-single-tab.html)
+run independently of Firefox’s open tabs collection. Mellow saves the inbox
+before persisting the command cursor. The inbox deduplicates entries by
+sender and URL. It never follows commands to close tabs.
 
 Zen Sync starts in download-only mode. A preview never uploads. Restoring a
 sidebar backup pauses both sync paths and requires a fresh import to resume.
