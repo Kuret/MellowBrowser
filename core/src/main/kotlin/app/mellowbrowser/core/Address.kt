@@ -2,17 +2,7 @@ package app.mellowbrowser.core
 
 import java.net.IDN
 import java.net.URI
-import java.net.URLEncoder
 import java.util.Locale
-
-enum class SearchEngine(val label: String, private val base: String) {
-    DUCK("DuckDuckGo", "https://duckduckgo.com/?q="),
-    GOOGLE("Google", "https://www.google.com/search?q="),
-    KAGI("Kagi", "https://kagi.com/search?q="),
-    BRAVE("Brave", "https://search.brave.com/search?q=");
-
-    fun search(query: String) = base + URLEncoder.encode(query, "UTF-8")
-}
 
 object Address {
     /** This boundary applies to external intents, history and synced records, too. */
@@ -68,12 +58,8 @@ object Address {
 
     private val explicit = Regex("^(?:[a-z][a-z0-9+.-]*://|https?:|file:|data:|javascript:|about:)", RegexOption.IGNORE_CASE)
 
-    fun resolve(text: String, engine: SearchEngine = SearchEngine.DUCK): String? {
-        val raw = text.trim()
-        if (raw.isBlank() || raw.length > 16_384) return null
-        typed(raw)?.let { return it }
-        // Never send rejected URLs, including credentials, to a search service.
-        if (explicit.containsMatchIn(raw)) return null
-        return web(engine.search(raw))
-    }
+    internal fun unsafeQuery(text: String) = explicit.containsMatchIn(text)
+
+    fun resolve(text: String, engine: SearchEngine = SearchEngine.DUCK) =
+        SearchInput(text, engine.engine, shortcut = false).resolve()
 }
