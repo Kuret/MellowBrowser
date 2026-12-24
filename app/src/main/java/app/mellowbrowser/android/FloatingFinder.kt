@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.*
+import androidx.compose.foundation.text.input.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -27,15 +28,16 @@ internal fun FloatingFinder(
     submit: (String) -> Unit,
     pick: (Suggestion) -> Unit,
 ) {
-    var entry by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val field = remember { TextFieldState(initial, TextRange(0, initial.length)) }
+    val text = field.text.toString()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val matches = remember(entry.text, profile) { profile.suggestions(entry.text) }
-    var cursor by remember(entry.text) { mutableIntStateOf(-1) }
+    val matches = remember(text, profile) { profile.suggestions(text) }
+    var cursor by remember(text) { mutableIntStateOf(-1) }
     val scroll = rememberLazyListState()
     fun go() {
         val choice = matches.getOrNull(cursor)
-        if (choice != null) pick(choice) else submit(entry.text)
+        if (choice != null) pick(choice) else submit(text)
     }
 
     LaunchedEffect(Unit) {
@@ -58,12 +60,12 @@ internal fun FloatingFinder(
             Column {
                 Row(Modifier.fillMaxWidth().height(62.dp).padding(start = 19.dp, end = 7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    val web = remember(entry.text) { Address.typed(entry.text) != null }
+                    val web = remember(text) { Address.typed(text) != null }
                     Symbol(if (web) Glyph.Globe else Glyph.Find, Soft, 22.dp)
                     Spacer(Modifier.width(13.dp))
                     BasicTextField(
-                        value = entry,
-                        onValueChange = { if (it.text.length <= 16_384) entry = it },
+                        state = field,
+                        inputTransformation = InputTransformation.maxLengthReject(16_384),
                         modifier = Modifier.weight(1f).focusRequester(focus).semantics {
                             contentDescription = "Search or enter address"
                         }.onPreviewKeyEvent {
@@ -76,20 +78,20 @@ internal fun FloatingFinder(
                                 else -> false
                             }
                         },
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = TextStyle(color = Bright, fontSize = 17.sp),
                         cursorBrush = SolidColor(Peach),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go,
                             autoCorrectEnabled = false),
-                        keyboardActions = KeyboardActions(onGo = { go() }),
-                        decorationBox = { input ->
+                        onKeyboardAction = { go() },
+                        decorator = { input ->
                             Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.heightIn(min = 46.dp)) {
-                                if (entry.text.isEmpty()) OneLine("Search or enter address", color = Muted, size = 17.sp)
+                                if (text.isEmpty()) OneLine("Search or enter address", color = Muted, size = 17.sp)
                                 input()
                             }
                         },
                     )
-                    if (entry.text.isNotEmpty()) ActionIcon(Glyph.Enter, "Go") { go() }
+                    if (text.isNotEmpty()) ActionIcon(Glyph.Enter, "Go") { go() }
                 }
                 if (matches.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(horizontal = 13.dp), color = Hairline)

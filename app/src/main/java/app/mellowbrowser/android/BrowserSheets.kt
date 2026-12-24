@@ -51,8 +51,8 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             val page = tab.page
             val saved = model.combinedLibrary.bookmarks.any { it.url == page.url }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ActionIcon(Glyph.Back, "Back", tab.back) { tab.session.goBack(); close() }
-                ActionIcon(Glyph.Forward, "Forward", tab.forward) { tab.session.goForward(); close() }
+                ActionIcon(Glyph.Back, "Back", enabled = tab.back) { tab.session.goBack(); close() }
+                ActionIcon(Glyph.Forward, "Forward", enabled = tab.forward) { tab.session.goForward(); close() }
                 ActionIcon(if (tab.progress < 100) Glyph.Close else Glyph.Reload, if (tab.progress < 100) "Stop" else "Reload") {
                     tab.refresh(model.pool)
                     close()
@@ -98,11 +98,10 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.") {
             model.configure(prefs.copy(askForSpace = it))
         }
-        var width by remember { mutableFloatStateOf(prefs.railWidth.toFloat()) }
-        Section("Width · ${width.roundToInt()} dp")
-        Slider(width, onValueChange = { width = it }, modifier = Modifier.padding(horizontal = 12.dp),
-            valueRange = 220f..320f, steps = 9,
-            onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.roundToInt())) })
+        val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 9, trackRange = 220f..320f)
+        Section("Width · ${width.value.roundToInt()} dp")
+        Slider(width, onValueChange = { width.value = it }, modifier = Modifier.padding(horizontal = 12.dp),
+            onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
         Line()
         Section("Search engine")
         for (engine in SearchEngine.entries) {

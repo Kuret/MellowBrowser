@@ -28,8 +28,8 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
                 if (meta.enabled && !meta.optionsPageUrl.isNullOrBlank()) {
                     ActionIcon(Glyph.Settings, "$name settings") { model.dismiss(); addons.onOpenOptionsPage(item) }
                 }
-                ActionIcon(Glyph.Reload, "Update $name", !addons.busy) { addons.update(item) }
-                ActionIcon(Glyph.Trash, "Remove $name", !addons.busy, color = Danger) {
+                ActionIcon(Glyph.Reload, "Update $name", enabled = !addons.busy) { addons.update(item) }
+                ActionIcon(Glyph.Trash, "Remove $name", enabled = !addons.busy, color = Danger) {
                     model.panel = Panel.Confirm("Remove $name and its local data?", "Remove") {
                         addons.remove(item)
                         model.panel = Panel.Extensions

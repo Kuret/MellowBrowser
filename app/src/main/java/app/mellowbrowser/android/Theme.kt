@@ -99,9 +99,9 @@ internal fun Symbol(glyph: Glyph, color: Color = Soft, size: Dp = 19.dp, label: 
 internal fun ActionIcon(
     icon: Glyph,
     label: String,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: Color = Soft,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(modifier.size(44.dp).clip(SmallCorner).clickable(enabled = enabled, role = Role.Button, onClick = onClick),

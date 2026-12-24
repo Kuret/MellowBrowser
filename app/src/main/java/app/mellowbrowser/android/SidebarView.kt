@@ -60,10 +60,10 @@ internal fun RailToolbar(
         ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft, "Hide sidebar",
             modifier = Modifier.weight(1f, fill = false), onClick = toggle)
         Spacer(Modifier.weight(.5f))
-        ActionIcon(Glyph.Back, "Back", back, modifier = Modifier.weight(1f, fill = false), onClick = goBack)
-        ActionIcon(Glyph.Forward, "Forward", forward, modifier = Modifier.weight(1f, fill = false), onClick = goForward)
+        ActionIcon(Glyph.Back, "Back", enabled = back, modifier = Modifier.weight(1f, fill = false), onClick = goBack)
+        ActionIcon(Glyph.Forward, "Forward", enabled = forward, modifier = Modifier.weight(1f, fill = false), onClick = goForward)
         ActionIcon(if (loading) Glyph.Close else Glyph.Reload, if (loading) "Stop" else "Reload",
-            hasTab, modifier = Modifier.weight(1f, fill = false), onClick = reload)
+            enabled = hasTab, modifier = Modifier.weight(1f, fill = false), onClick = reload)
     }
 }
 
@@ -252,7 +252,7 @@ internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 4.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (!right) ActionIcon(Glyph.RailLeft, "Show sidebar", onClick = toggle)
-        ActionIcon(Glyph.Back, "Back", tab?.back == true) { tab?.session?.goBack() }
+        ActionIcon(Glyph.Back, "Back", enabled = tab?.back == true) { tab?.session?.goBack() }
         AddressField(tab?.page?.url, tab?.secure == true, { model.showFinder(edit = true) },
             { model.panel = Panel.Protection }, Modifier.weight(1f))
         ActionIcon(Glyph.Plus, "New Tab") { model.showFinder() }
