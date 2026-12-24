@@ -103,10 +103,10 @@ internal fun FloatingFinder(
         Box(Modifier.matchParentSize().background(Color.Black.copy(.42f))
             .clickable(interactionSource = null, indication = null, onClickLabel = "Dismiss", onClick = dismiss))
         val top = if (maxHeight < 340.dp) 8.dp else (maxHeight * .17f).coerceAtMost(148.dp)
-        val narrow = maxWidth < 350.dp
+        val narrow = minOf(maxWidth.value * .93f, 640f) < 356 * LocalDensity.current.fontScale
         Surface(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = top, bottom = 8.dp)
-                .width((maxWidth * .93f).coerceAtMost(640.dp)).semantics { paneTitle = "Finder" },
+                .width((maxWidth * .93f).coerceAtMost(640.dp)).focusGroup().semantics { paneTitle = "Finder" },
             shape = RoundedCornerShape(18.dp), color = LocalAppearance.current.surface,
             border = BorderStroke(1.dp, Color.White.copy(.14f)), shadowElevation = 28.dp,
         ) {
@@ -125,6 +125,8 @@ internal fun FloatingFinder(
                         inputTransformation = InputTransformation.maxLengthReject(16_384),
                         modifier = Modifier.weight(1f).focusRequester(focus).semantics {
                             contentDescription = "Search or enter address"
+                            if (cursor >= 0) stateDescription = matches.getOrNull(cursor)?.page?.label
+                                ?: suggestions.getOrNull(cursor - matches.size).orEmpty()
                         }.onPreviewKeyEvent {
                             if (it.type != KeyEventType.KeyDown) false
                             else when (it.key) {
@@ -142,7 +144,7 @@ internal fun FloatingFinder(
                             autoCorrectEnabled = false),
                         onKeyboardAction = { go() },
                         decorator = { inner ->
-                            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.heightIn(min = 46.dp)) {
+                            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.heightIn(min = 48.dp)) {
                                 if (text.isEmpty()) OneLine(if (once != null) "Search ${input.engine.label}"
                                     else "Search or enter address", color = Muted, size = 17.sp)
                                 inner()
@@ -166,7 +168,8 @@ internal fun FloatingFinder(
                         itemsIndexed(suggestions, key = { _, value -> "suggest/$value" }) { index, value ->
                             Row(Modifier.fillMaxWidth().clip(SmallCorner)
                                 .background(if (index + matches.size == cursor) LocalAppearance.current.selected else Color.Transparent)
-                                .clickable { searchSuggestion(value) }.heightIn(min = 48.dp)
+                                .clickable(role = Role.Button) { searchSuggestion(value) }
+                                .semantics { selected = index + matches.size == cursor }.heightIn(min = 48.dp)
                                 .padding(horizontal = 13.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Symbol(Glyph.Find, Muted)
@@ -185,7 +188,7 @@ internal fun FloatingFinder(
 private fun EnginePicker(engines: List<Engine>, active: Engine, choose: (Engine) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }
             .clearAndSetSemantics {
                 contentDescription = "Search with ${active.label}"
                 role = Role.Button
@@ -218,7 +221,7 @@ private fun FinderActions(narrow: Boolean, url: String?, scan: (() -> Unit)?, pa
         fun Quick(label: String, icon: Glyph, click: () -> Unit) {
             if (narrow) ActionIcon(icon, label, onClick = click)
             else Row(Modifier.clip(SmallCorner).clickable(role = Role.Button, onClick = click)
-                .heightIn(min = 44.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically,
+                .heightIn(min = 48.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Symbol(icon, Muted, 16.dp)
                 OneLine(label, size = 13.sp)
@@ -242,7 +245,8 @@ private fun FinderResult(sidebar: Sidebar, match: Suggestion, selected: Boolean,
     val page = match.page
     Row(Modifier.fillMaxWidth().clip(SmallCorner)
         .background(if (selected) LocalAppearance.current.selected else Color.Transparent)
-        .clickable(onClick = click).padding(horizontal = 12.dp, vertical = 9.dp),
+        .clickable(role = Role.Button, onClick = click).semantics { this.selected = selected }
+        .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SiteMark(page.url, match.tabId?.let { sidebar.items[it]?.icon }.orEmpty())
         Column(Modifier.weight(1f)) {
