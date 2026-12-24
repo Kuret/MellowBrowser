@@ -86,7 +86,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val recovering get() = preserved != null || recoveryBusy
     val sidebarPositions = SidebarPositions()
     var drawer by mutableStateOf(false)
-    var compactRail by mutableStateOf(false)
+    var docked by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
     var pageSearch by mutableStateOf<PageSearch?>(null)
     var finder by mutableStateOf<Finder?>(null)

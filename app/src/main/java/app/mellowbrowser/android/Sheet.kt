@@ -23,8 +23,22 @@ internal fun Sheet(
     title: String, close: () -> Unit, scroll: Boolean = true, body: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-            Surface(Modifier.widthIn(max = 430.dp).fillMaxWidth().heightIn(max = maxHeight * .93f),
+        val frame = LocalViewport.current
+        val safe = frame?.safe
+        val hinged = safe != null && safe != frame.area
+        val position = when {
+            !hinged -> Alignment.Center
+            safe.x > 0 -> Alignment.CenterEnd
+            safe.y > 0 -> Alignment.BottomCenter
+            frame.fold?.vertical == true -> Alignment.CenterStart
+            else -> Alignment.TopCenter
+        }
+        val panel = if (hinged) Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { close() }
+            else Modifier.fillMaxWidth()
+        BoxWithConstraints(panel.padding(16.dp), contentAlignment = position) {
+            val width = if (hinged) (safe.width - 32).coerceIn(1, 430).dp else 430.dp
+            val height = if (hinged) minOf(maxHeight, (safe.height - 32).coerceAtLeast(1).dp) else maxHeight
+            Surface(Modifier.widthIn(max = width).fillMaxWidth().heightIn(max = height * .93f),
                 shape = RoundedCornerShape(20.dp), color = Paper, border = BorderStroke(1.dp, Hairline)) {
                 Column(Modifier.padding(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 11.dp, bottom = 5.dp),

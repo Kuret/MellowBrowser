@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -128,9 +127,9 @@ private fun BrowserWindow(model: BrowserModel) {
             }
             login != null -> SecondaryPage("accounts.firefox.com", login.session, model.sync::cancelLogin)
             popup != null -> SecondaryPage(popup.title, popup.session, model.addons::closePopup)
-            else -> {
+            else -> BrowserViewport {
                 Box(Modifier.fillMaxSize()) {
-                    BrowserLayout(model, tab, full)
+                    BrowserCanvas(model, tab, full)
                     val undo = model.undo
                     if (undo != null && finder == null && model.panel == null) {
                         LaunchedEffect(undo) {
@@ -155,7 +154,7 @@ private fun BrowserWindow(model: BrowserModel) {
                                 device.tabs.map { app.mellowbrowser.core.RemotePage(device.device, it) }
                             } else emptyList()
                         }
-                        FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit,
+                        SafeOverlay { FloatingFinder(finder.value, model.combinedLibrary, { model.finder = null }, model::submit,
                             pick = { match ->
                                 when {
                                     match.tabId != null -> model.select(requireNotNull(match.tabId))
@@ -165,9 +164,9 @@ private fun BrowserWindow(model: BrowserModel) {
                                     }
                                     else -> model.submit(match.page.url)
                                 }
-                            }, remote = remote, scan = { model.finder = null; model.panel = Panel.Scan() })
+                            }, remote = remote, scan = { model.finder = null; model.panel = Panel.Scan() }) }
                     }
-                    model.glances.current?.let { preview -> key(preview) { GlanceCard(model, preview) } }
+                    model.glances.current?.let { preview -> key(preview) { SafeOverlay { GlanceCard(model, preview) } } }
                 }
                 val panel = model.panel
                 val prompt = model.pool.prompts.current
@@ -182,57 +181,6 @@ private fun BrowserWindow(model: BrowserModel) {
                     finder == null -> SitePermissionDialog(model.pool.permissions)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun BrowserLayout(model: BrowserModel, tab: LiveTab?, full: Boolean) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val width = model.prefs.railWidth.coerceIn(220, 320).dp.coerceAtMost(maxWidth * .92f)
-        val wide = maxWidth >= 700.dp && maxHeight >= 390.dp && !full
-        val docked = wide && !model.compactRail
-        val right = model.prefs.rightSide
-        fun toggle() {
-            if (wide) {
-                model.compactRail = !model.compactRail
-                model.drawer = false
-            } else model.drawer = !model.drawer
-        }
-        LaunchedEffect(wide) { if (wide) model.drawer = false }
-        val drawer = !wide && !full && model.drawer
-        val motion = remember(right, wide, full) { SidebarMotion() }
-        val visible = motion.openFraction(drawer, model.prefs.reduceMotion)
-        val widthPx = with(LocalDensity.current) { width.toPx() }
-        Row(Modifier.fillMaxSize()) {
-            if (docked && !right) SidebarView(model, Modifier.width(width), ::toggle)
-            Column(Modifier.weight(1f).fillMaxHeight().then(
-                if (!wide && !full) Modifier.sidebarEdge(motion, model, false, widthPx) else Modifier,
-            )) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        tab == null -> Welcome(model.sync.connected, { model.showFinder() }, { model.panel = Panel.Sync })
-                        tab.failed -> ErrorPage(tab) { model.pool.retry(tab) }
-                        else -> WebSurface(tab.session, tab, model.prefs.autofill)
-                    }
-                    if (tab != null && tab.progress < 100) {
-                        LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth().height(2.dp))
-                    }
-                }
-                val search = model.pageSearch
-                if (search != null && search.tab === tab) {
-                    FindInPage(search) { model.pageSearch = null }
-                } else if (!docked && !full) MobileBar(model, ::toggle)
-            }
-            if (docked && right) SidebarView(model, Modifier.width(width), ::toggle)
-        }
-        if (!wide && !full && (drawer || visible > 0f)) {
-            Box(Modifier.matchParentSize().background(Color.Black.copy(.50f * visible))
-                .clickable(interactionSource = null, indication = null, onClickLabel = "Hide sidebar") { toggle() })
-            val align = if (right) Alignment.CenterEnd else Alignment.CenterStart
-            SidebarView(model, Modifier.align(align).width(width)
-                .offset { IntOffset(((1f - visible) * widthPx * if (right) 1 else -1).toInt(), 0) }
-                .shadow(22.dp).sidebarEdge(motion, model, true, widthPx), ::toggle)
         }
     }
 }
@@ -282,7 +230,7 @@ internal fun Welcome(connected: Boolean, open: () -> Unit, sync: () -> Unit) {
 }
 
 @Composable
-private fun ErrorPage(tab: LiveTab, retry: () -> Unit) {
+internal fun ErrorPage(tab: LiveTab, retry: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Symbol(Glyph.Globe, Muted, 36.dp)

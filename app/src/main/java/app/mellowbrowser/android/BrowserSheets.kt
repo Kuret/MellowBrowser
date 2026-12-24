@@ -95,9 +95,8 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             Option("Update to ${release.version}", Glyph.Reload, color = Peach) { model.panel = Panel.Updates }
         }
         Option("New Tab", Glyph.Plus) { model.showFinder() }
-        if (!model.drawer) Option("Show sidebar", Glyph.RailRight) {
+        if (!model.drawer && !model.docked) Option("Show sidebar", Glyph.RailRight) {
             close()
-            model.compactRail = false
             model.drawer = true
         }
         Option("Bookmarks", Glyph.Bookmark) { model.panel = Panel.Bookmarks }
@@ -140,10 +139,11 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             enabled = !prefs.glanceFirst) {
             model.configure(prefs.copy(askForSpace = it))
         }
-        val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 9, trackRange = 220f..320f)
+        val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 15, trackRange = 220f..380f)
         Section("Width · ${width.value.roundToInt()} dp")
         Slider(width, onValueChange = { width.value = it }, modifier = Modifier.padding(horizontal = 12.dp),
             onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
+        WideSidebarChoices(model)
         Line()
         Option("Search", Glyph.Find, prefs.defaultEngine.label) { model.panel = Panel.Search }
         Line()

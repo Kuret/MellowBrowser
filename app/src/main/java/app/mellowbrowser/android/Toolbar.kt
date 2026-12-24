@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import app.mellowbrowser.core.*
 
 @Composable
-internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
+internal fun MobileBar(model: BrowserModel, toggle: () -> Unit, rail: Boolean = false) {
     val tab = model.pool.active
     val prefs = model.prefs
     val context = LocalContext.current
@@ -24,7 +24,7 @@ internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
                         { model.showFinder(edit = true) }, { model.panel = Panel.Site }, Modifier.weight(1f))
                     BarAction.MENU -> ActionIcon(Glyph.More, item.label) { model.panel = Panel.Menu }
                     BarAction.NEW -> ActionIcon(Glyph.Plus, item.label) { model.showFinder() }
-                    BarAction.SIDEBAR -> ActionIcon(if (prefs.rightSide) Glyph.RailRight else Glyph.RailLeft,
+                    BarAction.SIDEBAR -> if (!rail) ActionIcon(if (prefs.rightSide) Glyph.RailRight else Glyph.RailLeft,
                         item.label, onClick = toggle)
                     BarAction.BACK -> ActionIcon(Glyph.Back, item.label, enabled = tab?.back == true) { tab?.session?.goBack() }
                     BarAction.FORWARD -> ActionIcon(Glyph.Forward, item.label, enabled = tab?.forward == true) {
