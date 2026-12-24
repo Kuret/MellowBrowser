@@ -55,6 +55,32 @@ class NavigationTest {
         }
     }
 
+    @Test fun pageSearchCountsAndCyclesInGecko() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>Fixture</title><p>Alpine</p><p>River</p><p>Alpine</p>" }.use { site ->
+            try {
+                ui.runOnIdle { model.open("${site.origin}/find") }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "Fixture" && model.pool.active?.progress == 100 }
+                ui.runOnIdle { model.findInPage() }
+                ui.onNodeWithContentDescription("Find in page").performTextInput("alpine")
+                ui.waitUntil(10_000) { model.pageSearch?.count == "1 / 2" }
+                ui.onNodeWithContentDescription("Next match").performClick()
+                ui.waitUntil(5_000) { model.pageSearch?.count == "2 / 2" }
+                ui.onNodeWithContentDescription("Previous match").performClick()
+                ui.waitUntil(5_000) { model.pageSearch?.count == "1 / 2" }
+                ui.onNodeWithContentDescription("Close find in page").performClick()
+                ui.runOnIdle {
+                    assertNull(model.pageSearch)
+                    assertEquals(0, model.pool.active!!.session.finder.displayFlags)
+                }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
     @Test fun undoAndShortcutReopenOnlyTheRequestedTab() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

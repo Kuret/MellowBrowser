@@ -75,6 +75,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
                 Option("Pin to space", Glyph.Pin) { model.move(current.id, Shelf.PINNED) }
             }
             Option("Tab actions", Glyph.Terminal, page.label) { model.panel = Panel.Actions(current.id) }
+            Option("Find in page", Glyph.Find, enabled = !tab.failed) { model.findInPage() }
             SwitchOption("Desktop site", tab.desktop) { tab.desktopMode(); close() }
             Line()
         }

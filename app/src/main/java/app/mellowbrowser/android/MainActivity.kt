@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
             model.addons.popup != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_T -> if (event.isShiftPressed) model.reopen() else model.showFinder()
+            KeyEvent.KEYCODE_F -> model.findInPage()
             KeyEvent.KEYCODE_L -> model.showFinder(edit = true)
             KeyEvent.KEYCODE_W -> model.sidebar.active?.let { model.pageClosed(it.id) }
             KeyEvent.KEYCODE_R -> model.pool.active?.refresh(model.pool)
@@ -93,11 +94,12 @@ private fun BrowserWindow(model: BrowserModel) {
     val popup = model.addons.popup
     val finder = model.finder
     val full = tab?.fullscreen == true
-    BackHandler(enabled = login != null || popup != null || finder != null || model.drawer || full || tab?.back == true) {
+    BackHandler(enabled = login != null || popup != null || finder != null || model.pageSearch != null || model.drawer || full || tab?.back == true) {
         when {
             login != null -> model.sync.cancelLogin()
             popup != null -> model.addons.closePopup()
             finder != null -> model.finder = null
+            model.pageSearch != null -> model.pageSearch = null
             model.drawer -> model.drawer = false
             full -> tab.session.exitFullScreen()
             tab?.back == true -> tab.session.goBack()
@@ -183,7 +185,10 @@ private fun BrowserLayout(model: BrowserModel, tab: LiveTab?, full: Boolean) {
                         LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth().height(2.dp))
                     }
                 }
-                if (!docked && !full) MobileBar(model, ::toggle)
+                val search = model.pageSearch
+                if (search != null && search.tab === tab) {
+                    FindInPage(search) { model.pageSearch = null }
+                } else if (!docked && !full) MobileBar(model, ::toggle)
             }
             if (docked && right) SidebarView(model, Modifier.width(width), ::toggle)
         }
