@@ -19,6 +19,8 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Search -> SearchSettings(model, close)
+        is Panel.Scan -> ScanQr(model, panel, close)
+        is Panel.Scanned -> ScannedLink(model, panel, close)
         is Panel.EngineEditor -> EngineEditor(model, panel.engine)
         Panel.Toolbar -> ToolbarEditor(model, close)
         is Panel.Appearance -> AppearanceSheet(model, panel.space, close)

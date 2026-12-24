@@ -22,6 +22,8 @@ internal sealed interface Panel {
     data object Updates : Panel
     data object Settings : Panel
     data object Search : Panel
+    class Scan : Panel
+    class Scanned(val url: String?) : Panel
     data class EngineEditor(val engine: Engine? = null) : Panel
     data object Toolbar : Panel
     data class Appearance(val space: String) : Panel
@@ -382,10 +384,15 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             if (intent.action != Intent.ACTION_VIEW) showFinder(initial = text)
             return
         }
+        incoming(url)
+    }
+
+    fun incoming(url: String, external: Boolean = true) {
+        val safe = Address.web(url) ?: return
         dismiss()
-        if (prefs.glanceFirst || glances.current != null) glances.show(url, external = true)
-        else if (prefs.askForSpace && sidebar.spaces.size > 1) panel = Panel.PickSpace(url)
-        else open(url)
+        if (prefs.glanceFirst || glances.current != null) glances.show(safe, external)
+        else if (prefs.askForSpace && sidebar.spaces.size > 1) panel = Panel.PickSpace(safe)
+        else open(safe)
     }
 
     fun pickSpace(request: Panel.PickSpace, id: String) {

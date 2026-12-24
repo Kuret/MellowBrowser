@@ -165,7 +165,7 @@ private fun BrowserWindow(model: BrowserModel) {
                                     }
                                     else -> model.submit(match.page.url)
                                 }
-                            }, remote = remote)
+                            }, remote = remote, scan = { model.finder = null; model.panel = Panel.Scan() })
                     }
                     model.glances.current?.let { preview -> key(preview) { GlanceCard(model, preview) } }
                 }
