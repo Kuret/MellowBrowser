@@ -34,6 +34,7 @@ data class Preferences(
     val askForSpace: Boolean = true,
     val glanceFirst: Boolean = false,
     val glance: GlanceOptions = GlanceOptions(),
+    val controls: Controls = Controls(),
     val separateEssentials: Boolean = true,
     val includeRegular: Boolean = false,
     val syncMode: SyncMode = SyncMode.DOWNLOAD,
