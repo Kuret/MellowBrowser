@@ -18,7 +18,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
@@ -156,15 +157,21 @@ private fun BrowserWindow(model: BrowserModel) {
             }
             else -> BrowserViewport {
                 Box(Modifier.fillMaxSize()) {
-                    BrowserCanvas(model, tab, full)
+                    val obscured = finder != null || model.glances.current != null || popup != null
+                    Box(Modifier.fillMaxSize().then(if (obscured) Modifier.semantics { hideFromAccessibility() } else Modifier)) {
+                        BrowserCanvas(model, tab, full)
+                    }
                     val undo = model.undo
                     if (undo != null && finder == null && model.panel == null) {
-                        LaunchedEffect(undo) {
-                            kotlinx.coroutines.delay(6000)
+                        val timeout = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+                            6_000L, containsText = true, containsControls = true,
+                        ) ?: 6_000L
+                        LaunchedEffect(undo, timeout) {
+                            kotlinx.coroutines.delay(timeout)
                             if (model.undo === undo) model.undo = null
                         }
                         Snackbar(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 68.dp)
-                            .widthIn(max = 430.dp),
+                            .widthIn(max = 430.dp).semantics { liveRegion = LiveRegionMode.Polite },
                             action = {
                                 TextButton(onClick = {
                                     if (model.undo === undo) {

@@ -16,9 +16,11 @@ internal class SidebarMotion {
 @Composable
 internal fun SidebarMotion.openFraction(open: Boolean, reduceMotion: Boolean): Float {
     val progress = fraction
+    val target = progress ?: if (open) 1f else 0f
+    if (reduceMotion) return target
     return animateFloatAsState(
-        targetValue = progress ?: if (open) 1f else 0f,
-        animationSpec = if (progress != null || reduceMotion) snap() else tween(195, easing = FastOutSlowInEasing),
+        targetValue = target,
+        animationSpec = if (progress != null) snap() else tween(195, easing = FastOutSlowInEasing),
         label = "Sidebar",
     ).value
 }
