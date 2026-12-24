@@ -104,6 +104,50 @@ class ReconcileTest {
         assertEquals(0, plan.changes.size)
     }
 
+    @Test fun aRemoteEditVetoesDeletionOfBothTabAndParentReference() {
+        val first = restore()
+        val id = pinned.active!!.id
+        val remote = desktop.rename(id, "Updated on desktop")
+        val plan = sync(first, first.sidebar.remove(id), snapshot(remote.items))
+        assertEquals(0, plan.changes.size)
+        assertEquals("Updated on desktop", plan.sidebar.items.getValue(id).label)
+        assertTrue(id in plan.sidebar.space.children)
+    }
+
+    @Test fun simultaneousMovesNeverLeaveATabInTwoFolders() {
+        val folders = desktop.addFolder("Other")
+        val first = restore(remote = snapshot(folders.items))
+        val id = pinned.active!!.id
+        val (left, right) = folders.pins().filter { it.item.kind == "folder" }.map { it.item.id }
+        val local = first.sidebar.move(id, Shelf.PINNED, folder = left)
+        val remote = folders.move(id, Shelf.PINNED, folder = right)
+        val plan = sync(first, local, snapshot(remote.items))
+        assertEquals(0, plan.changes.size)
+        assertEquals(right, plan.sidebar.items.getValue(id).folder)
+        assertFalse(id in plan.sidebar.items.getValue(left).children)
+    }
+
+    @Test fun deletingASpaceOnDesktopDoesNotDiscardLocalOnlyTabs() {
+        val other = desktop.createSpace("Temporarily here", "X")
+        val first = restore(remote = snapshot(other.items))
+        val local = first.sidebar.open("https://private.example", other.current)
+        val plan = sync(first, local, snapshot())
+        assertEquals(0, plan.changes.size)
+        assertEquals("https://private.example", plan.sidebar.normal.single().url)
+        assertEquals(desktop.current, plan.sidebar.normal.single().space)
+        assertEquals(0, sync(plan, plan.sidebar).changes.size)
+    }
+
+    @Test fun desktopFolderDeletionStopsAnOrphanedUpload() {
+        val first = restore()
+        val target = first.sidebar.pins().last().item.id
+        val added = first.sidebar.open("https://reading.example")
+        val moved = added.move(added.active!!.id, Shelf.PINNED, folder = target)
+        val remote = desktop.remove(target)
+        val error = assertFailsWith<SyncBlocked> { sync(first, moved, snapshot(remote.items)) }
+        assertEquals(SyncBlocked.Reason.PARENT, error.reason)
+    }
+
     @Test fun unknownRecordsRemainUnmodified() {
         val future = ZenRecord("extra", "nextFeature", buildJsonObject { put("x", 123) })
         val remote = snapshot(desktop.items + ("extra" to future))

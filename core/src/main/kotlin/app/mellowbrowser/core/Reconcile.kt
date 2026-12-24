@@ -22,7 +22,7 @@ data class Checkpoint(
 )
 
 class SyncBlocked(val reason: Reason) : Exception(reason.name) {
-    enum class Reason { SETUP, VERSION, RESET, DELETIONS, DAMAGED, RACE, BACKOFF, AUTH, NETWORK }
+    enum class Reason { SETUP, VERSION, RESET, DELETIONS, PARENT, DAMAGED, RACE, BACKOFF, AUTH, NETWORK }
 }
 
 data class Changes(val upserts: Records = emptyMap(), val deletions: Set<String> = emptySet()) {
@@ -96,6 +96,17 @@ object Reconcile {
             item.kind in writable && item.id !in blocked && (includeRegular || !item.regular) &&
                 (!item.isTab || Address.web(item.url) != null)
         }
+        // A remote edit can veto a requested removal or move. Keep the
+        // corresponding parent lists in step with the winning record, too.
+        val protected = (local.removed - deletedHere).filterTo(mutableSetOf()) { it in server }
+        for (item in granted) {
+            val was = old[item.id] ?: continue
+            val incoming = server[item.id] ?: continue
+            if (incoming.location() != was.location() && incoming.location() != item.location()) {
+                protected.add(item.id)
+            }
+        }
+        val omit = excluded + blocked
         val writes = linkedMapOf<String, ZenRecord>()
         for (candidate in granted) {
             val id = candidate.id
@@ -104,8 +115,9 @@ object Reconcile {
             if (candidate == was || candidate == incoming) continue
             if (was != null && (was.kind != candidate.kind || incoming?.kind != candidate.kind)) continue
             if (was == null && incoming != null) continue
-            val sanitized = candidate.withoutReferences(excluded + blocked)
-            val edit = if (was == null) sanitized else mergeFields(was, sanitized, incoming!!)
+            val sanitized = candidate.withoutReferences(omit)
+            val edits = if (was == null) sanitized else mergeFields(was, sanitized, incoming!!)
+            val edit = if (protected.isEmpty()) edits else edits.keepOrderFor(protected, incoming)
             if (edit == incoming) continue
             if (edit.kind == "layout" && edit.data["spaces"].strings().isEmpty()) {
                 throw SyncBlocked(SyncBlocked.Reason.DELETIONS)
@@ -115,16 +127,35 @@ object Reconcile {
         }
         merged.keys.removeAll(deletedHere)
         verifyLayout(merged)
+        // Do not upload a child into a folder or space that was deleted on
+        // another device between the edit and this sync.
+        for (item in writes.values) {
+            if (item.kind != "folder" && !item.isTab || item.essential) continue
+            if (merged[item.space]?.kind != "space") throw SyncBlocked(SyncBlocked.Reason.PARENT)
+            val folder = item.folder ?: continue
+            if (merged[folder]?.kind != "folder" || merged[folder]?.space != item.space) {
+                throw SyncBlocked(SyncBlocked.Reason.PARENT)
+            }
+        }
         // Local-only normal tabs are excluded from both the records and the
         // ordered child references we send. They keep working on the phone.
         if (!includeRegular) {
             merged.entries.removeAll { it.value.regular }
-            local.items.values.filter { it.regular }.forEach { tab ->
-                val owner = merged[tab.space] ?: return@forEach
-                merged[tab.id] = tab
-                if (tab.id !in owner.children) {
-                    merged[owner.id] = owner.patch("children" to (owner.children + tab.id).array())
-                }
+            val fallback = merged.getValue("layout").data["spaces"].strings().first { merged[it]?.kind == "space" }
+            val localChildren = mutableMapOf<String, MutableList<String>>()
+            for (tab in local.items.values) {
+                if (!tab.regular || tab.id in merged) continue
+                val owner = tab.space?.takeIf { merged[it]?.kind == "space" } ?: fallback
+                merged[tab.id] = if (owner == tab.space) tab else tab.patch(
+                    "workspaceUuid" to owner.json(), "folderId" to JsonNull,
+                )
+                localChildren.getOrPut(owner, ::mutableListOf).add(tab.id)
+            }
+            for ((id, tabs) in localChildren) {
+                val space = merged.getValue(id)
+                val visible = local.items[id]?.children.orEmpty().filter(tabs.toHashSet()::contains)
+                val ordered = (space.children + visible + tabs).distinct()
+                if (ordered != space.children) merged[id] = space.patch("children" to ordered.array())
             }
         }
         val visited = local.visitedPins.filter { (id, _) -> merged[id]?.url == local.items[id]?.url }
@@ -155,6 +186,37 @@ object Reconcile {
         )
     }
 
+    private fun ZenRecord.location() = listOf(kind, space, folder, essential, pinned, container)
+
+    private fun ZenRecord.keepOrderFor(ids: Set<String>, incoming: ZenRecord?): ZenRecord {
+        fun protect(current: List<String>, prior: List<String>): JsonArray {
+            val result = (current - ids).toMutableList()
+            var index = 0
+            for (id in prior) {
+                if (id in ids) result.add(index++, id)
+                else {
+                    val anchor = result.indexOf(id)
+                    if (anchor >= 0) index = anchor + 1
+                }
+            }
+            return result.array()
+        }
+        return when (kind) {
+            "space", "folder" -> patch("children" to protect(children, incoming?.children.orEmpty()))
+            "layout" -> {
+                val original = incoming?.groups.orEmpty()
+                val keys = groups.keys + original.keys
+                patch(
+                    "spaces" to protect(data["spaces"].strings(), incoming?.data?.get("spaces").strings()),
+                    "essentials" to JsonObject(keys.associateWith { key ->
+                        protect(groups[key].strings(), original[key].strings())
+                    }),
+                )
+            }
+            else -> this
+        }
+    }
+
     private fun ZenRecord.withoutReferences(ids: Set<String>): ZenRecord {
         if (ids.isEmpty()) return this
         return when (kind) {
@@ -174,7 +236,7 @@ object Reconcile {
     private fun mergeFields(base: ZenRecord, local: ZenRecord, remote: ZenRecord): ZenRecord {
         if (base == remote) return local
         val fields = remote.data.toMutableMap()
-        val location = setOf("workspaceUuid", "folderId", "parentFolderId", "essential", "pinned")
+        val location = setOf("workspaceUuid", "folderId", "parentFolderId", "essential", "pinned", "containerGuid")
         val moved = location.any { remote.data[it] != base.data[it] }
         for ((key, value) in local.data) {
             val before = base.data[key]

@@ -57,6 +57,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
                 Reason.VERSION -> "This version of Zen Sync is unsupported. Check for an update to Mellow Browser."
                 Reason.RESET -> "The sync account or collection changed. Disconnect and sign in again to import a fresh copy."
                 Reason.DELETIONS -> "Sync paused because many items would be removed. Check your desktop sidebar before reconnecting."
+                Reason.PARENT -> "A space or folder was removed elsewhere. Move new tabs to another space before syncing."
                 Reason.DAMAGED -> "Mellow Browser couldn’t read or verify the sync data. Try syncing from desktop Zen first."
                 Reason.RACE -> "The sidebar changed during sync. Try again."
                 Reason.BACKOFF -> "Mozilla asked us to wait. Try again later."
