@@ -73,7 +73,7 @@ data class PendingSidebar(
 
 object Reconcile {
     private const val HOLD_MS = 10 * 60 * 1000L
-    private val writable = setOf("tab", "folder", "space", "layout")
+    private val writable = setOf("tab", "folder", "space", "layout", "split")
 
     fun plan(
         local: Sidebar,
@@ -100,9 +100,10 @@ object Reconcile {
 
         val old = previous.records
         val removedRemotely = old.keys - server.keys
+        val conflicts = local.splitConflicts(old, server, includeRegular)
         val deletedHere = local.removed.filterTo(linkedSetOf()) { id ->
             val original = old[id]
-            original != null && id !in local.items && original == server[id] &&
+            id !in conflicts && original != null && id !in local.items && original == server[id] &&
                 original.kind in writable && id != ZenRecord.LAYOUT &&
                 (includeRegular || !original.regular) && !original.live
         }
@@ -124,12 +125,12 @@ object Reconcile {
             .filter { it.regular && it.id !in server }.mapTo(hashSetOf()) { it.id }
         val blocked = remote.deleted + removedRemotely + holds.keys + deletedHere
         val granted = local.items.values.filter { item ->
-            item.kind in writable && item.id !in blocked && (includeRegular || !item.regular) &&
+            item.kind in writable && item.id !in blocked && item.id !in conflicts && (includeRegular || !item.regular) &&
                 (!item.isTab || Address.web(item.url) != null)
         }
         // A remote edit can veto a requested removal or move. Keep the
         // corresponding parent lists in step with the winning record, too.
-        val protected = (local.removed - deletedHere).filterTo(mutableSetOf()) { it in server }
+        val protected = (local.removed - deletedHere).filterTo(conflicts.toMutableSet()) { it in server }
         for (item in granted) {
             val was = old[item.id] ?: continue
             val incoming = server[item.id] ?: continue
@@ -158,6 +159,7 @@ object Reconcile {
         }
         merged.keys.removeAll(deletedHere)
         verifyLayout(merged)
+        merged.verifySplitWrites(writes, includeRegular)
         // Do not upload a child into a folder or space that was deleted on
         // another device between the edit and this sync.
         for (item in writes.values) {
@@ -241,7 +243,7 @@ object Reconcile {
                     "spaces" to protect(data["spaces"].strings(), incoming?.data?.get("spaces").strings()),
                     "essentials" to JsonObject(keys.associateWith { key ->
                         protect(groups[key].strings(), original[key].strings())
-                    }),
+                    }.filter { (key, value) -> value.isNotEmpty() || key in original }),
                 )
             }
             else -> this
