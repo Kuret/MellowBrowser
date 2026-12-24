@@ -21,6 +21,12 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
         Note(if (tab.secure) "Secure connection" else "No verified secure connection", if (tab.secure) Soft else Peach)
         Note("Space · ${space.label}\nContainer · $context", Muted)
         Line()
+        if (model.privateMode) {
+            Note("Private browsing · Tracking protection is on", Soft)
+            SwitchOption("Desktop site", tab.desktop, "For this private session.") { model.desktopSite(tab, it) }
+            SitePermissionsList(permissions, tab)
+            return@Sheet
+        }
         SwitchOption("Block ads and trackers", tab.protected,
             if (site.protection == null) "Using your default setting." else "Saved for $host.") {
             model.setSite(host, site.copy(protection = it))
@@ -49,17 +55,7 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             model.setSite(host, site.copy(linkApp = null))
         }
         SiteRouting(model, tab, host)
-        Section("Permissions")
-        val blocked = permissions.blocked(tab)
-        val granted = tab.grants
-        if (blocked.isEmpty() && granted.isEmpty()) Note("Sites ask when they need access.", Muted)
-        for (access in (blocked + granted).distinct()) {
-            val label = access.label.replaceFirstChar(Char::uppercase)
-            Option(label, Glyph.Shield, if (access in granted) "Allowed for this page" else "Blocked",
-                trailing = {
-                    ActionIcon(Glyph.Close, "Reset $label") { permissions.revoke(tab, access) }
-                }) { permissions.revoke(tab, access) }
-        }
+        SitePermissionsList(permissions, tab)
         Option("Forget site settings", Glyph.Reload, "Keep link rules, cookies and site data.") {
             permissions.revoke(tab)
             tab.desktopOverride = null
@@ -73,6 +69,21 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
                 close()
             }
         }
+    }
+}
+
+@Composable
+private fun SitePermissionsList(permissions: SitePermissions, tab: LiveTab) {
+    Section("Permissions")
+    val blocked = permissions.blocked(tab)
+    val granted = tab.grants
+    if (blocked.isEmpty() && granted.isEmpty()) Note("Sites ask when they need access.", Muted)
+    for (access in (blocked + granted).distinct()) {
+        val label = access.label.replaceFirstChar(Char::uppercase)
+        Option(label, Glyph.Shield, if (access in granted) "Allowed for this page" else "Blocked",
+            trailing = {
+                ActionIcon(Glyph.Close, "Reset $label") { permissions.revoke(tab, access) }
+            }) { permissions.revoke(tab, access) }
     }
 }
 

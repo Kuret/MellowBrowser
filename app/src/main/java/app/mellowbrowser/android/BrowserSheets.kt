@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
-        Panel.Menu -> BrowserMenu(model, close)
+        Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
         Panel.Rules -> LinkRules(model, close)
         is Panel.RouteEditor -> RouteEditor(model, panel)
         Panel.Split -> SplitSheet(model, close)
@@ -104,6 +104,11 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
             Option("Update to ${release.version}", Glyph.Reload, color = Peach) { model.panel = Panel.Updates }
         }
         Option("New Tab", Glyph.Plus) { model.showFinder() }
+        Option("New private tab", Glyph.Locked) { model.privateTabs(newTab = true) }
+        if (model.hasPrivate) {
+            Option("Private tabs", Glyph.Locked, model.privateCount.toString()) { model.privateTabs() }
+            Option("Close all private tabs", Glyph.Trash, color = Danger) { model.closePrivate() }
+        }
         if (!model.drawer && !model.docked) Option("Show sidebar", Glyph.RailRight) {
             close()
             model.drawer = true

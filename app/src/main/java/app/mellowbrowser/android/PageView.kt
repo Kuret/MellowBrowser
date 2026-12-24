@@ -20,7 +20,16 @@ internal class PageView(context: Context) : GeckoView(context) {
 
     init { setViewBackend(BACKEND_TEXTURE_VIEW) }
 
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        val connection = super.onCreateInputConnection(outAttrs)
+        if (session?.settings?.usePrivateMode == true) {
+            outAttrs.imeOptions = outAttrs.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        return connection
+    }
+
     fun bind(page: GeckoSession, tab: LiveTab?, enabled: Boolean) {
+        isSaveEnabled = !page.settings.usePrivateMode
         val allow = enabled && !page.settings.usePrivateMode
         if (session !== page) unbind()
         if (autofillEnabled != allow) {

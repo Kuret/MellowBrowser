@@ -125,14 +125,14 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
     Sheet(item.label, close) {
         when (item.kind) {
             "space" -> {
-                Option("Appearance", Glyph.Grid) { model.panel = Panel.Appearance(id) }
+                if (!model.privateMode) Option("Appearance", Glyph.Grid) { model.panel = Panel.Appearance(id) }
                 Option("Edit space", Glyph.Edit) { model.panel = Panel.Space(id) }
                 Option("New folder", Glyph.Folder) {
                     model.change(state.switch(id))
                     model.panel = Panel.Label()
                 }
                 Option("New space", Glyph.Plus) { model.panel = Panel.Space() }
-                Option("Zen Sync", Glyph.Sync) { model.panel = Panel.Sync }
+                if (!model.privateMode) Option("Zen Sync", Glyph.Sync) { model.panel = Panel.Sync }
             }
             "folder" -> {
                 if (item.live) Note("Manage this live folder in desktop Zen.")
@@ -220,11 +220,12 @@ internal fun LinkSheet(model: BrowserModel, url: String, close: () -> Unit) {
         Option("Open in Glance", Glyph.Out) { model.glances.show(url) }
         Option("Open in new tab", Glyph.Plus) { model.open(url) }
         Option("Open in background", Glyph.Terminal) { model.open(url, background = true) }
-        Option("Open in app", Glyph.Out) {
+        if (!model.privateMode) Option("Open in app", Glyph.Out) {
             close()
             model.links.manual(url, model.pool.active?.persist == true)
         }
-        Option("Choose destination", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
+        if (!model.privateMode) Option("Open in private tab", Glyph.Locked) { model.privateTabs(url = url) }
+        if (!model.privateMode) Option("Choose destination", Glyph.Grid) { model.panel = Panel.PickSpace(url) }
         LinkActions(url, close)
     }
 }

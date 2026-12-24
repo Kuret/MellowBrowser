@@ -45,7 +45,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
                 edit = { model.showFinder(edit = true) },
                 details = { model.panel = if (current != null) Panel.Site else Panel.Menu },
             )
-            ExtensionStrip(model) { model.drawer = false }
+            if (!model.privateMode) ExtensionStrip(model) { model.drawer = false }
         },
     )
 }

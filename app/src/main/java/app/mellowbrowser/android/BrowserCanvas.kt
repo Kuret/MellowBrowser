@@ -79,7 +79,7 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
 internal fun PageContent(model: BrowserModel, tab: LiveTab?, focused: Boolean = true) {
     Box(Modifier.fillMaxSize()) {
         when {
-            tab == null -> Welcome(model.sync.connected, { model.showFinder() }, { model.panel = Panel.Sync })
+            tab == null -> Welcome(model.privateMode || model.sync.connected, { model.showFinder() }, { model.panel = Panel.Sync })
             tab.failed -> ErrorPage(tab) { model.pool.retry(tab) }
             else -> WebSurface(tab.session, tab, focused && model.prefs.autofill)
         }

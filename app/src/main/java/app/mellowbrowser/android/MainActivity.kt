@@ -38,22 +38,23 @@ class MainActivity : ComponentActivity() {
             val appearance = remember(space, prefs.tints, prefs.mod) { Appearance(prefs.colors(space), prefs.mod) }
             MellowTheme(appearance) {
                 val login = model.sync.signingIn != null
+                val secure = login || model.privateMode
                 val fullscreen = model.pool.active?.fullscreen == true && !login
                 val view = LocalView.current
-                DisposableEffect(login, fullscreen) {
+                DisposableEffect(secure, fullscreen) {
                     val systemBars = WindowInsetsCompat.Type.systemBars()
                     val controller = WindowCompat.getInsetsController(window, view)
-                    if (login) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     if (fullscreen) {
                         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                         controller.hide(systemBars)
                     }
                     onDispose {
-                        if (login) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        if (secure) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         if (fullscreen) controller.show(systemBars)
                     }
                 }
-                BrowserWindow(model)
+                if (model.privateMode) PrivateWindow { BrowserWindow(model) } else BrowserWindow(model)
             }
         }
     }
@@ -75,6 +76,8 @@ class MainActivity : ComponentActivity() {
         if (!event.isCtrlPressed || !model.ready || model.recovering || model.sync.signingIn != null ||
             model.addons.popup != null || model.glances.current != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
         when (keyCode) {
+            KeyEvent.KEYCODE_P -> if (event.isShiftPressed) model.privateTabs(newTab = true)
+                else return super.onKeyShortcut(keyCode, event)
             KeyEvent.KEYCODE_T -> if (event.isShiftPressed) model.reopen() else model.showFinder()
             KeyEvent.KEYCODE_F -> model.findInPage()
             KeyEvent.KEYCODE_L -> model.showFinder(edit = true)
@@ -118,6 +121,7 @@ private fun BrowserWindow(model: BrowserModel) {
         }
     }
     Column(Modifier.fillMaxSize().background(Ink).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        if (model.privateMode && !full) PrivateBar(model)
         if (model.storageError) {
             Note(if (model.ready) "Couldn’t save changes on this device." else "Couldn’t open the encrypted browser profile.", Danger)
         }
@@ -165,7 +169,7 @@ private fun BrowserWindow(model: BrowserModel) {
                                     }
                                     else -> model.submit(match.page.url)
                                 }
-                            }, remote = remote, scan = { model.finder = null; model.panel = Panel.Scan() }) }
+                            }, remote = remote, privateMode = model.privateMode, scan = { model.finder = null; model.panel = Panel.Scan() }) }
                     }
                     model.glances.current?.let { preview -> key(preview) { SafeOverlay { GlanceCard(model, preview) } } }
                     if (popup != null) key(popup) { ExtensionPopup(model, popup) }
