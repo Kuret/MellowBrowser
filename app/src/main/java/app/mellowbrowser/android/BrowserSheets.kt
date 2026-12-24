@@ -116,6 +116,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         Line()
         Section("Sidebar")
         Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }
+        SwitchOption("Reduce motion", prefs.reduceMotion) { model.configure(prefs.copy(reduceMotion = it)) }
         SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
         SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
             model.configure(prefs.copy(separateEssentials = it))

@@ -27,7 +27,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
         sidebar = model.sidebar, modifier = modifier, icons = model.pool.icons,
         select = model::select, close = model::remove, actions = { model.panel = Panel.Actions(it) },
         newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
-        separateEssentials = model.prefs.separateEssentials,
+        separateEssentials = model.prefs.separateEssentials, positions = model.sidebarPositions,
         header = {
             RailToolbar(
                 right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
@@ -126,6 +126,7 @@ internal fun SidebarContent(
     newTab: () -> Unit,
     newSpace: () -> Unit,
     separateEssentials: Boolean = true,
+    positions: SidebarPositions = remember { SidebarPositions() },
     header: @Composable () -> Unit,
 ) {
     val appearance = LocalAppearance.current
@@ -136,8 +137,20 @@ internal fun SidebarContent(
     val pins = remember(sidebar.items, sidebar.current, sidebar.collapsed) { sidebar.pins() }
     val tabs = remember(sidebar.items, sidebar.current) { sidebar.normal }
     val spaces = remember(sidebar.items) { sidebar.spaces }
-    val list = rememberLazyListState()
-    LaunchedEffect(sidebar.current, active, separateEssentials) {
+    val current = sidebar.current
+    val restored = remember(current) { positions.saved[current] }
+    val list = key(current) { rememberLazyListState(restored?.index ?: 0, restored?.offset ?: 0) }
+    val latestActive = key(current) { rememberUpdatedState(active) }
+    DisposableEffect(current, list) {
+        onDispose { positions.saved[current] = SidebarPositions.Saved(
+            list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, latestActive.value) }
+    }
+    SideEffect { positions.saved.keys.retainAll(spaces.map { it.id }.toSet()) }
+    var initial by remember(current) { mutableStateOf(true) }
+    LaunchedEffect(current, active, separateEssentials) {
+        val resume = initial && restored != null && restored.active == active
+        initial = false
+        if (resume) return@LaunchedEffect
         val e = top.indexOfFirst { row -> row.any { it.id == active } }
         val n = tabs.indexOfFirst { it.id == active }
         val p = pins.indexOfFirst { it.item.id == active }

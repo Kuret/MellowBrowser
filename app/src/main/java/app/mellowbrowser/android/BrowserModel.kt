@@ -78,6 +78,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     var recoveryFailed by mutableStateOf(false)
         private set
     val recovering get() = preserved != null || recoveryBusy
+    val sidebarPositions = SidebarPositions()
     var drawer by mutableStateOf(false)
     var compactRail by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)

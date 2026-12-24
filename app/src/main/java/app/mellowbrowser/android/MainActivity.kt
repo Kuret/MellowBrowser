@@ -7,7 +7,6 @@ import android.view.WindowManager
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -15,7 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -24,7 +23,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.*
 import app.mellowbrowser.core.Address
 import org.mozilla.geckoview.GeckoSession
-import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
@@ -187,10 +185,13 @@ private fun BrowserLayout(model: BrowserModel, tab: LiveTab?, full: Boolean) {
         }
         LaunchedEffect(wide) { if (wide) model.drawer = false }
         val drawer = !wide && !full && model.drawer
+        val motion = remember(right, wide, full) { SidebarMotion() }
+        val visible = motion.openFraction(drawer, model.prefs.reduceMotion)
+        val widthPx = with(LocalDensity.current) { width.toPx() }
         Row(Modifier.fillMaxSize()) {
             if (docked && !right) SidebarView(model, Modifier.width(width), ::toggle)
             Column(Modifier.weight(1f).fillMaxHeight().then(
-                if (!docked && !full && !drawer) Modifier.edgeSwipe(right) { toggle() } else Modifier,
+                if (!wide && !full) Modifier.sidebarEdge(motion, model, false, widthPx) else Modifier,
             )) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
@@ -209,37 +210,16 @@ private fun BrowserLayout(model: BrowserModel, tab: LiveTab?, full: Boolean) {
             }
             if (docked && right) SidebarView(model, Modifier.width(width), ::toggle)
         }
-        if (drawer) {
-            Box(Modifier.matchParentSize().background(Color.Black.copy(.50f))
+        if (!wide && !full && (drawer || visible > 0f)) {
+            Box(Modifier.matchParentSize().background(Color.Black.copy(.50f * visible))
                 .clickable(interactionSource = null, indication = null, onClickLabel = "Hide sidebar") { toggle() })
             val align = if (right) Alignment.CenterEnd else Alignment.CenterStart
-            SidebarView(model, Modifier.align(align).width(width).shadow(22.dp)
-                .edgeSwipe(!right, anywhere = true) { toggle() }, ::toggle)
+            SidebarView(model, Modifier.align(align).width(width)
+                .offset { IntOffset(((1f - visible) * widthPx * if (right) 1 else -1).toInt(), 0) }
+                .shadow(22.dp).sidebarEdge(motion, model, true, widthPx), ::toggle)
         }
     }
 }
-
-/** Detect an inward swipe without putting a touch-blocking view over the web page. */
-private fun Modifier.edgeSwipe(right: Boolean, anywhere: Boolean = false, action: () -> Unit) =
-    pointerInput(right, anywhere) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val edge = if (right) size.width - down.position.x else down.position.x
-            if (!anywhere && edge > 36.dp.toPx()) return@awaitEachGesture
-            while (true) {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
-                if (!change.pressed || change.id != down.id) break
-                val delta = change.position - down.position
-                val travel = delta.x * if (right) -1 else 1
-                if (abs(delta.y) > 24.dp.toPx() || travel < -12.dp.toPx()) break
-                if (travel > 42.dp.toPx()) {
-                    change.consume()
-                    action()
-                    break
-                }
-            }
-        }
-    }
 
 @Composable
 internal fun WebSurface(session: GeckoSession, tab: LiveTab? = null, autofill: Boolean = true) {
