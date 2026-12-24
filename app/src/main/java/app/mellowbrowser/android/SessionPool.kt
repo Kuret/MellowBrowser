@@ -129,6 +129,7 @@ internal class SessionPool(
         if (!privateMode) {
             protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
             protection.enabled = prefs.protect
+            protection.stripParameters = prefs.stripParameters
             val blocking = runtime.settings.contentBlocking
             if (blocking.queryParameterStrippingEnabled != prefs.stripParameters) {
                 blocking.setQueryParameterStrippingEnabled(prefs.stripParameters)

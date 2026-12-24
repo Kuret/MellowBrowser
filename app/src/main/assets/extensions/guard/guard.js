@@ -11,6 +11,7 @@ const hosts = [
 ];
 
 let enabled = true;
+let stripParameters = false;
 let overrides = new Map();
 
 function protects(request) {
@@ -32,9 +33,10 @@ function connect() {
   const config = browser.runtime.connectNative("mellowGuard");
   config.onMessage.addListener(value => {
     enabled = value.enabled === true;
+    stripParameters = value.strip === true;
     overrides = new Map(Object.entries(value.sites || {}).filter(([, flag]) => typeof flag === "boolean"));
     retry = 200;
-    config.postMessage({enabled});
+    config.postMessage({enabled, strip: stripParameters});
   });
   config.onDisconnect.addListener(() => {
     setTimeout(connect, retry);
@@ -45,5 +47,38 @@ connect();
 browser.webRequest.onBeforeRequest.addListener(
   request => ({cancel: request.type !== "main_frame" && protects(request)}),
   {urls: hosts.map(host => "*://*." + host + "/*")},
+  ["blocking"]
+);
+
+// Remote Settings loads asynchronously on cold startup. Cover common click IDs on
+// cross-site GETs while preserving the original encoding of all other parameters.
+const clickIds = ["fbclid", "msclkid", "gclid", "dclid"];
+function removeClickIds(request) {
+  if (!stripParameters || request.type !== "main_frame" || request.method !== "GET") return {};
+  const source = request.originUrl || request.documentUrl;
+  if (!source) return {};
+  const url = request.url;
+  try {
+    const origin = new URL(source);
+    const target = new URL(url);
+    if (!["http:", "https:"].includes(origin.protocol) || origin.hostname === target.hostname ||
+        target.username || target.password || !target.search) return {};
+    if (/(?:^|[.\/_-])(?:accounts?|oauth2?|auth|authorize|login|sign-?in|checkout|pay(?:ment)?s?)(?:$|[.\/_-])/i
+        .test(target.hostname + target.pathname)) return {};
+  } catch { return {}; }
+  const start = url.indexOf("?");
+  const fragment = url.indexOf("#");
+  const end = fragment < 0 ? url.length : fragment;
+  if (start < 0 || start >= end) return {};
+  const parts = url.slice(start + 1, end).split("&");
+  if (parts.some(part => /^(?:sig(?:nature)?|x-amz-.+|x-goog-.+|token|key|state|code|access_token|redirect_uri)=/i.test(part))) return {};
+  const kept = parts.filter(part => !clickIds.includes(part.split("=", 1)[0].toLowerCase()));
+  if (kept.length === parts.length) return {};
+  return {redirectUrl: url.slice(0, start) + (kept.length ? "?" + kept.join("&") : "") + url.slice(end)};
+}
+
+browser.webRequest.onBeforeRequest.addListener(
+  removeClickIds,
+  {urls: clickIds.map(key => "*://*/*" + key + "=*"), types: ["main_frame"]},
   ["blocking"]
 );

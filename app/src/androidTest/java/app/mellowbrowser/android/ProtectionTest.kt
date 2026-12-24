@@ -91,7 +91,7 @@ class ProtectionTest {
         val original = model.profile
         val settings = (ui.activity.application as MellowBrowser).runtime.settings.contentBlocking
         val requests = CopyOnWriteArrayList<String>()
-        val query = "?keep=one%20two&fbclid=sample&part=3"
+        val query = "?keep=one%20two&fbclid=sample&part=3&msclkid=gone"
         TestSite(inspect = { path, _ -> if (path.startsWith("/target")) requests += path }) {
             "<title>Arrived</title>"
         }.use { target ->
@@ -106,7 +106,8 @@ class ProtectionTest {
                             assertEquals(enabled, settings.queryParameterStrippingPrivateBrowsingEnabled)
                             model.open(source.origin.replace("127.0.0.1", "localhost") + "/start")
                         }
-                        ui.waitUntil(15_000) { model.pool.active?.let { it.progress == 100 && it.page.title == "Start" } == true }
+                        ui.waitUntil(15_000) { model.pool.active?.let { it.progress == 100 && it.page.title == "Start" &&
+                            model.pool.protection.strippingApplied == enabled } == true }
                         ui.onRoot().performTouchInput { click(center) }
                         ui.waitUntil(15_000) { model.pool.active?.page?.title == "Arrived" }
                         assertEquals("/target" + if (enabled) "?keep=one%20two&part=3" else query, requests.last())

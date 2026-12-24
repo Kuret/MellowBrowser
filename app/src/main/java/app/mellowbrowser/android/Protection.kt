@@ -16,6 +16,14 @@ internal class Protection(
         private set
     var applied by mutableStateOf<Boolean?>(null)
         private set
+    var strippingApplied by mutableStateOf<Boolean?>(null)
+        private set
+    var stripParameters = true
+        set(value) {
+            if (value == field) return
+            field = value
+            notifyBackground()
+        }
     private var released = false
     private var extension: WebExtension? = null
     private var port: WebExtension.Port? = null
@@ -48,12 +56,16 @@ internal class Protection(
         this.port = port
         port.setDelegate(object : WebExtension.PortDelegate {
             override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                if (port === this@Protection.port && message is JSONObject) applied = message.optBoolean("enabled")
+                if (port === this@Protection.port && message is JSONObject) {
+                    applied = message.optBoolean("enabled")
+                    strippingApplied = message.optBoolean("strip")
+                }
             }
 
             override fun onDisconnect(port: WebExtension.Port) {
                 if (port === this@Protection.port) {
                     applied = null
+                    strippingApplied = null
                     this@Protection.port = null
                 }
             }
@@ -62,7 +74,7 @@ internal class Protection(
     }
 
     private fun notifyBackground() {
-        port?.postMessage(JSONObject().put("enabled", enabled).put("sites", JSONObject(overrides)))
+        port?.postMessage(JSONObject().put("enabled", enabled).put("strip", stripParameters).put("sites", JSONObject(overrides)))
     }
 
     fun attach(session: GeckoSession, allowRejection: (String) -> Boolean, onIcon: (String, Bitmap, String) -> Unit) {

@@ -18,8 +18,10 @@ test("guard cancels subresources on ad hosts and respects the protection switch"
       onBeforeRequest: {
         addListener(callback, options, flags) {
           assert.ok(flags.includes("blocking"));
-          onRequest = callback;
-          urls = options.urls;
+          if (!options.types) {
+            onRequest = callback;
+            urls = options.urls;
+          }
         },
       },
     },
@@ -46,4 +48,33 @@ test("guard cancels subresources on ad hosts and respects the protection switch"
   assert.equal(onRequest(direct).cancel, true);
   receive({enabled: false});
   assert.equal(onRequest(direct).cancel, false);
+});
+
+test("cold-start click removal never re-encodes other query fields or touches POSTs and account flows", () => {
+  let navigate, receive;
+  const port = {
+    onMessage: { addListener(callback) { receive = callback; } },
+    onDisconnect: { addListener() {} }, postMessage() {},
+  };
+  const browser = {
+    runtime: {connectNative: () => port},
+    webRequest: {onBeforeRequest: {addListener(callback, options) {
+      if (options.types?.includes("main_frame")) navigate = callback;
+    }}},
+  };
+  runInNewContext(script, {browser, URL});
+  const go = {url: "https://news.example/read?k=a%20b&fbclid=123&q=1+2&msclkid=x#top",
+    originUrl: "https://other.example/", method: "GET", type: "main_frame"};
+  assert.equal(navigate(go).redirectUrl, undefined);
+  receive({strip: true});
+  assert.equal(navigate(go).redirectUrl, "https://news.example/read?k=a%20b&q=1+2#top");
+  assert.equal(navigate({...go, url: "https://news.example/?fbclid=1#more"}).redirectUrl, "https://news.example/#more");
+  for (const patch of [
+    {method: "POST"}, {type: "sub_frame"}, {originUrl: null}, {originUrl: "https://news.example/"},
+    {url: "https://accounts.example/login?fbclid=abc"}, {url: "https://shop.example/checkout?gclid=id"},
+    {url: "https://object.example/?signature=xyz&fbclid=1"}, {url: "https://example.org/?state=xyz&fbclid=1"},
+    {url: "https://news.example/?notfbclid=123"}, {url: "https://news.example/#?fbclid=123"},
+  ]) assert.equal(navigate({...go, ...patch}).redirectUrl, undefined);
+  receive({strip: false});
+  assert.equal(navigate(go).redirectUrl, undefined);
 });
