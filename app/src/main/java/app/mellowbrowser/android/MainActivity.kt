@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             model.receive(intent)
         }
-        setIntent(Intent(Intent.ACTION_MAIN))
+        if (intent.action != Intent.ACTION_MAIN) setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
         setContent {
             val ticket = model.locks.pending
             LaunchedEffect(ticket) { if (ticket != null) unlock.show(ticket) }
