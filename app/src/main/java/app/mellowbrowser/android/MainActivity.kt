@@ -94,16 +94,9 @@ class MainActivity : ComponentActivity() {
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         if (!event.isCtrlPressed || !model.ready || model.recovering || model.sync.signingIn != null ||
             model.addons.popup != null || model.glances.current != null || model.panel != null) return super.onKeyShortcut(keyCode, event)
-        when (keyCode) {
-            KeyEvent.KEYCODE_P -> if (event.isShiftPressed) model.privateTabs(newTab = true)
-                else return super.onKeyShortcut(keyCode, event)
-            KeyEvent.KEYCODE_T -> if (event.isShiftPressed) model.reopen() else model.showFinder()
-            KeyEvent.KEYCODE_F -> model.findInPage()
-            KeyEvent.KEYCODE_L -> model.showFinder(edit = true)
-            KeyEvent.KEYCODE_W -> model.sidebar.active?.let { model.pageClosed(it.id) }
-            KeyEvent.KEYCODE_R -> model.pool.active?.refresh(model.pool)
-            else -> return super.onKeyShortcut(keyCode, event)
-        }
+        val command = event.controlKey()?.let(model.prefs.controls::command)
+            ?: return super.onKeyShortcut(keyCode, event)
+        if (event.repeatCount == 0) model.shortcut(command)
         return true
     }
 }

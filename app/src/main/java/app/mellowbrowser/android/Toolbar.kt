@@ -12,7 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.mellowbrowser.core.*
 
-private fun Modifier.tabSwipes(model: BrowserModel) = pointerInput(model, model.sidebar.current, model.sidebar.active?.id) {
+private fun Modifier.tabSwipes(model: BrowserModel) = pointerInput(model, model.sidebar.current, model.sidebar.active?.id, model.prefs.controls) {
+    if (model.prefs.controls.toolbar == SwipeAction.OFF) return@pointerInput
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         var claimed = false
@@ -29,7 +30,7 @@ private fun Modifier.tabSwipes(model: BrowserModel) = pointerInput(model, model.
             move.consume()
             if (!move.pressed) {
                 if (abs(delta.x) >= 48.dp.toPx() && abs(delta.x) > abs(delta.y) * 2) {
-                    model.sidebar.adjacentTab(delta.x < 0, model.prefs.separateEssentials)?.let(model::select)
+                    model.swipe(model.prefs.controls.toolbar, delta.x < 0)
                 }
                 break
             }

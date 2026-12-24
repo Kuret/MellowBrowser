@@ -26,7 +26,7 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
         fold = frame.fold, fullscreen = full, find = search != null,
         openHeight = frame.openHeight, fontScale = LocalDensity.current.fontScale)
     val docked = layout.sidebar != null
-    SideEffect { model.docked = docked }
+    SideEffect { model.docked = docked; model.railVisible = layout.rail != null }
     LaunchedEffect(docked, full) { if (docked || full) model.drawer = false }
     val drawer = !docked && !full && model.drawer
     fun toggle() {

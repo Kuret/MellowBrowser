@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import app.mellowbrowser.core.Address
+import app.mellowbrowser.core.SwipeAction
 import app.mellowbrowser.core.Sidebar
 import app.mellowbrowser.core.shortcutOrder
 import app.mellowbrowser.core.ZenRecord
@@ -33,6 +34,8 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
         newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
         separateEssentials = model.prefs.separateEssentials, positions = model.sidebarPositions,
         outside = model.panes::drop, hover = model.panes::hover,
+        onSwipe = if (model.prefs.controls.sidebar == SwipeAction.OFF) null else
+            { left -> model.swipe(model.prefs.controls.sidebar, left) },
         header = {
             RailToolbar(
                 right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
@@ -147,6 +150,10 @@ internal fun SidebarContent(
     reset: (String) -> Unit = {},
     outside: (String, Offset) -> Unit = { _, _ -> },
     hover: (String?, Offset?) -> Unit = { _, _ -> },
+    onSwipe: ((Boolean) -> Unit)? = { next ->
+        val index = sidebar.spaces.indexOfFirst { it.id == sidebar.current }
+        sidebar.spaces.getOrNull(index + if (next) 1 else -1)?.let { select(it.id) }
+    },
     header: @Composable () -> Unit,
 ) {
     val appearance = LocalAppearance.current
@@ -188,7 +195,7 @@ internal fun SidebarContent(
     }
     val strip = rememberLazyListState()
     fun canReset(item: ZenRecord) = item.pinned && sidebar.page(item).url != item.url
-    GestureSidebar(sidebar, modifier, list, strip, select, actions, commit, outside, hover) { gestures ->
+    GestureSidebar(sidebar, modifier, list, strip, onSwipe, actions, commit, outside, hover) { gestures ->
         header()
         LazyColumn(Modifier.fillMaxWidth().weight(1f)
             .onGloballyPositioned { gestures.listBounds = it.boundsInRoot() }, state = list,

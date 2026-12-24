@@ -89,14 +89,14 @@ internal fun Modifier.dragTarget(gestures: SidebarGestures, id: String, area: Ar
 @Composable
 internal fun GestureSidebar(
     sidebar: Sidebar, modifier: Modifier, list: LazyListState, strip: LazyListState,
-    select: (String) -> Unit, actions: (String) -> Unit, commit: (Drop) -> Unit,
+    onSwipe: ((Boolean) -> Unit)?, actions: (String) -> Unit, commit: (Drop) -> Unit,
     outside: (String, Offset) -> Unit = { _, _ -> },
     hover: (String?, Offset?) -> Unit = { _, _ -> },
     content: @Composable ColumnScope.(SidebarGestures) -> Unit,
 ) {
     val gestures = remember { SidebarGestures() }
     val current by rememberUpdatedState(sidebar)
-    val choose by rememberUpdatedState(select)
+    val navigate by rememberUpdatedState(onSwipe)
     val openMenu by rememberUpdatedState(actions)
     val apply by rememberUpdatedState(commit)
     val across by rememberUpdatedState(outside)
@@ -150,16 +150,17 @@ internal fun GestureSidebar(
                                 gestures.source = id
                             } else if (!change.pressed) break
                             else if (abs(delta.y) >= viewConfiguration.touchSlop && abs(delta.y) >= abs(delta.x)) break
-                            else if (abs(delta.x) > viewConfiguration.touchSlop && abs(delta.x) > 1.4f * abs(delta.y)) swipe = true
+                            else if (abs(delta.x) > viewConfiguration.touchSlop && abs(delta.x) > 1.4f * abs(delta.y)) {
+                                if (navigate == null) break
+                                swipe = true
+                            }
                             else continue
                         }
                         change.consume()
                         if (swipe) {
                             if (change.pressed) continue
                             if (abs(delta.x) > 48.dp.toPx()) {
-                                val spaces = current.spaces
-                                val index = spaces.indexOfFirst { it.id == current.current }
-                                spaces.getOrNull(index + if (delta.x < 0) 1 else -1)?.let { choose(it.id) }
+                                navigate?.invoke(delta.x < 0)
                             }
                             break
                         }

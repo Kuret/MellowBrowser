@@ -26,6 +26,7 @@ internal sealed interface Panel {
     data object Settings : Panel
     data object Rules : Panel
     data object GlanceSettings : Panel
+    data object Controls : Panel
     data class RouteEditor(val domain: String = "", val old: String? = null, val url: String? = null) : Panel
     data object Search : Panel
     class Scan : Panel
@@ -125,6 +126,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val sidebarPositions get() = if (privateMode) privatePositions else regularPositions
     var drawer by mutableStateOf(false)
     var docked by mutableStateOf(false)
+    var railVisible = false
     var panel by mutableStateOf<Panel?>(null)
     var pageSearch by mutableStateOf<PageSearch?>(null)
     var finder by mutableStateOf<Finder?>(null)

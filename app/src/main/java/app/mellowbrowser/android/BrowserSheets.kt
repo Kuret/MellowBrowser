@@ -14,6 +14,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
         Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
+        Panel.Controls -> ControlSettings(model, close)
         Panel.GlanceSettings -> GlanceSettings(model, close)
         Panel.Rules -> LinkRules(model, close)
         is Panel.RouteEditor -> RouteEditor(model, panel)
@@ -181,6 +182,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         }
         Line()
         Option("Bottom toolbar", Glyph.Settings) { model.panel = Panel.Toolbar }
+        Option("Gestures and keyboard", Glyph.Settings) { model.panel = Panel.Controls }
         Section("Sidebar")
         Option("Space preferences", Glyph.Settings, model.sidebar.space.label) { model.panel = Panel.Defaults(model.sidebar.current) }
         Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }

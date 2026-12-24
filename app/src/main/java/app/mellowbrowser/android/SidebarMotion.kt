@@ -25,7 +25,8 @@ internal fun SidebarMotion.openFraction(open: Boolean, reduceMotion: Boolean): F
 
 internal fun Modifier.sidebarEdge(
     motion: SidebarMotion, model: BrowserModel, closing: Boolean, width: Float,
-) = pointerInput(motion, closing, width, model.prefs.rightSide) {
+) = pointerInput(motion, closing, width, model.prefs.rightSide, model.prefs.controls.edge) {
+    if (!model.prefs.controls.edge) return@pointerInput
     val right = model.prefs.rightSide
     val direction = if (right == closing) 1f else -1f
     awaitEachGesture {
