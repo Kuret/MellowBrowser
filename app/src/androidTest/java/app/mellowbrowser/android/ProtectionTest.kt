@@ -95,8 +95,8 @@ class ProtectionTest {
         TestSite(inspect = { path, _ -> if (path.startsWith("/target")) requests += path }) {
             "<title>Arrived</title>"
         }.use { target ->
-            TestSite {
-                """<title>Start</title><a style="position:fixed;inset:0" href="${target.origin}/target$query">Next</a>"""
+            TestSite { step ->
+                """<title>Start</title><a style="position:fixed;inset:0" href="${target.origin}/target$step$query">Next</a>"""
             }.use { source ->
                 try {
                     for (enabled in listOf(true, false)) {
@@ -104,13 +104,15 @@ class ProtectionTest {
                             model.configure(model.prefs.copy(stripParameters = enabled))
                             assertEquals(enabled, settings.queryParameterStrippingEnabled)
                             assertEquals(enabled, settings.queryParameterStrippingPrivateBrowsingEnabled)
-                            model.open(source.origin.replace("127.0.0.1", "localhost") + "/start")
+                            model.open(source.origin.replace("127.0.0.1", "localhost") + "/start$enabled")
                         }
                         ui.waitUntil(15_000) { model.pool.active?.let { it.progress == 100 && it.page.title == "Start" &&
                             model.pool.protection.strippingApplied == enabled } == true }
                         ui.onRoot().performTouchInput { click(center) }
                         ui.waitUntil(15_000) { model.pool.active?.page?.title == "Arrived" }
-                        assertEquals("/target" + if (enabled) "?keep=one%20two&part=3" else query, requests.last())
+                        val expected = if (enabled) "?keep=one%20two&part=3" else query
+                        assertEquals("Observed $requests, extensions=${model.addons.installed.size}",
+                            "/target/start$enabled$expected", requests.last())
                     }
                 } finally {
                     ui.runOnIdle {
