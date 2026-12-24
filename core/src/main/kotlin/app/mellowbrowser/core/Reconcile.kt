@@ -19,6 +19,7 @@ data class Checkpoint(
     val includeRegular: Boolean,
     val modified: String?,
     val heldDeletes: Map<String, Long> = emptyMap(),
+    val unconfirmedDeletes: Set<String> = emptySet(),
 )
 
 enum class SyncMode { DOWNLOAD, TWO_WAY, PAUSED }
@@ -56,6 +57,24 @@ data class Plan(
         syncedAt = now,
         retryAfter = 0,
     )
+
+    // An interrupted POST may already have reached the server. Always fetch a complete
+    // snapshot on retry, and don't reuse the identity of a possibly deleted tab.
+    private fun staged() = beforeUpload.copy(modified = null, unconfirmedDeletes = changes.deletions)
+
+    fun stageUpload(profile: Profile): Profile {
+        require(changes.size > 0 && profile.preferences.syncMode == SyncMode.TWO_WAY)
+        return profile.copy(sidebar = sidebar, checkpoint = staged(), retryAfter = 0)
+    }
+
+    /** Keep any new edits made while the server was processing the previous ones. */
+    fun acknowledge(live: Profile, now: Long): Profile {
+        if (live.checkpoint != staged()) throw SyncBlocked(SyncBlocked.Reason.RACE)
+        return live.copy(
+            sidebar = live.sidebar.copy(removed = live.sidebar.removed - changes.deletions),
+            checkpoint = confirmed(now), syncedAt = now,
+        )
+    }
 
     /** Advance only after the server acknowledges every change. */
     fun confirmed(now: Long): Checkpoint = if (changes.size == 0) beforeUpload else beforeUpload.copy(

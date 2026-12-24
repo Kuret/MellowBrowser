@@ -42,7 +42,7 @@ fun Profile.reopen(entry: ClosedTab, destination: String? = null, newIdentity: B
     val original = entry.tab
     if (Address.web(original.url) == null) return null
     val id = if (newIdentity || original.id in sidebar.items ||
-        (checkpoint != null && original.id !in sidebar.removed)) newId() else original.id
+        (checkpoint != null && (original.id !in sidebar.removed || original.id in checkpoint.unconfirmedDeletes))) newId() else original.id
     val tab = original.copy(id = id).patch(
         "tabId" to id.json(),
         "workspaceUuid" to (if (original.essential) null else owner).json(),
