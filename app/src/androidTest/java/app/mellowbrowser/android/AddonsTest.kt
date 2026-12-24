@@ -7,6 +7,7 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mozilla.geckoview.GeckoSession
 
 @RunWith(AndroidJUnit4::class)
 class AddonsTest {
@@ -16,6 +17,11 @@ class AddonsTest {
         runBlocking(Dispatchers.Main) {
             val addons = Addons(app.runtime, this)
             val ubo = "uBlock0@raymondhill.net"
+            val page = GeckoSession()
+            page.open(app.runtime)
+            page.loadUri("https://example.com/")
+            page.setActive(true)
+            app.runtime.webExtensionController.setTabActive(page, true)
             try {
                 withTimeout(60_000) {
                     while (addons.busy) delay(100)
@@ -29,6 +35,10 @@ class AddonsTest {
                     val extension = addons.installed.single { it.id == ubo }
                     assertTrue(extension.metaData.enabled)
                     while (addons.buttons[ubo] == null) delay(100)
+                    addons.buttons.getValue(ubo).click()
+                    while (addons.popup == null) delay(100)
+                    assertTrue(addons.popup!!.session.isOpen)
+                    addons.closePopup()
                     addons.setEnabled(extension, false)
                     while (addons.busy) delay(100)
                     val disabled = addons.installed.single { it.id == ubo }
@@ -39,6 +49,7 @@ class AddonsTest {
                 }
             } finally {
                 addons.close()
+                page.close()
             }
         }
     }
