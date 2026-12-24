@@ -220,7 +220,8 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
 /** A URL can contain a sign-in code even outside a private tab. */
 internal fun linkClip(url: String) = ClipData.newPlainText("Link", url).apply {
     description.extras = android.os.PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        // ClipDescription.EXTRA_IS_SENSITIVE has a public constant from API 33.
+        putBoolean("android.content.extra.IS_SENSITIVE", true)
     }
 }
 
