@@ -12,6 +12,40 @@ import org.junit.runner.RunWith
 class SiteTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @Test fun locationRequiresExplicitApprovalAndDenialCanBeReset() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { """<title>Request</title><script>
+            window.onload = () => navigator.geolocation.getCurrentPosition(
+                () => document.title = "unexpected", () => document.title = "declined");
+            </script>""" }.use { site ->
+            try {
+                ui.runOnIdle { model.open("${site.origin}/location") }
+                ui.waitUntil(15_000) { model.pool.permissions.request != null }
+                ui.onNodeWithText(site.origin).assertIsDisplayed()
+                ui.onNodeWithText("Don’t allow").performClick()
+                ui.waitUntil(10_000) { model.pool.active?.page?.title == "declined" }
+                ui.onNodeWithContentDescription("Site settings").performClick()
+                ui.waitUntil(5000) { Access.LOCATION in model.pool.permissions.blocked(model.pool.active!!) }
+                ui.onNodeWithContentDescription("Reset Location").performScrollTo().performClick()
+                ui.onNodeWithContentDescription("Dismiss").performClick()
+                ui.runOnIdle { model.pool.active!!.session.reload() }
+                ui.waitUntil(10_000) { model.pool.permissions.request != null }
+                val request = model.pool.permissions.request!!
+                ui.runOnIdle {
+                    model.open("${site.origin}/another")
+                    assertNotSame(request, model.pool.permissions.request)
+                    var launched = false
+                    model.pool.permissions.answer(request, true) { launched = true }
+                    assertFalse(launched)
+                }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
+
     @Test fun siteChoicesOverrideTheDefaultAndCanBeForgottenWithoutClearingCookies() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

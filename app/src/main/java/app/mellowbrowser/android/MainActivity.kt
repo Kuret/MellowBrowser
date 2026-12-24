@@ -149,6 +149,7 @@ private fun BrowserWindow(model: BrowserModel) {
                     panel != null -> key(panel) { BrowserSheets(model, panel) }
                     model.file != null -> key(model.file) { DownloadSheet(model) }
                     prompt != null && finder == null -> key(prompt) { PromptSheet(model, prompt) }
+                    finder == null -> SitePermissionDialog(model.pool.permissions)
                 }
             }
         }

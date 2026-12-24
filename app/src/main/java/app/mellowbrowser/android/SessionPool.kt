@@ -20,6 +20,9 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var fullscreen by mutableStateOf(false)
     var crashed by mutableStateOf(false)
 
+    var grants by mutableStateOf<Set<Access>>(emptySet())
+    var temporaryPermissions = emptyList<GeckoSession.PermissionDelegate.ContentPermission>()
+    var permissions by mutableStateOf<List<GeckoSession.PermissionDelegate.ContentPermission>>(emptyList())
     var desktopOverride: Pair<String, Boolean>? = null
     var protected by mutableStateOf(session.settings.useTrackingProtection)
         private set
@@ -56,12 +59,19 @@ internal class SessionPool(
     private val events: BrowserEvents,
     val prompts: WebPrompts,
     private val journal: SessionJournal,
+    private val application: MellowBrowser,
 ) {
     private val sessions = linkedMapOf<String, LiveTab>()
     private val main = Handler(Looper.getMainLooper())
     private var foreground = true
     var active by mutableStateOf<LiveTab?>(null)
         private set
+    val permissions = SitePermissions(application, runtime) { active?.takeIf { foreground } }
+    init {
+        application.alerts.allowed = { origin ->
+            sessions.values.any { it.persist && Access.NOTIFICATIONS in it.grants && Address.origin(it.page.url) == origin }
+        }
+    }
     val icons = mutableStateMapOf<String, Bitmap>()
     val protection = Protection(runtime) {
         for (tab in sessions.values) attach(tab)
@@ -106,6 +116,7 @@ internal class SessionPool(
 
     private fun activate(tab: LiveTab, value: Boolean) {
         if (!tab.session.isOpen) return
+        if (!value) permissions.cancel(tab)
         tab.session.setActive(value)
         runtime.webExtensionController.setTabActive(tab.session, value)
     }
@@ -167,6 +178,7 @@ internal class SessionPool(
 
     private fun release(tab: LiveTab) {
         sessions.remove(tab.id)
+        permissions.leave(tab)
         if (active === tab) {
             prompts.dismiss()
             prompts.owner = null
@@ -178,6 +190,7 @@ internal class SessionPool(
     fun close() {
         prompts.dismiss()
         sessions.values.toList().forEach(::release)
+        application.alerts.allowed = null
         protection.release()
         main.removeCallbacksAndMessages(null)
     }
@@ -196,6 +209,7 @@ internal class SessionPool(
         session.contentDelegate = delegate
         session.contentBlockingDelegate = delegate
         session.promptDelegate = prompts
+        session.permissionDelegate = permissions
         attach(tab)
         return tab
     }
@@ -270,6 +284,7 @@ internal class SessionPool(
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
+            permissions.leave(tab)
             tab.secure = false
             tab.progress = 1
             tab.blocked = 0

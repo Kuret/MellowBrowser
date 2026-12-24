@@ -54,7 +54,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val sidebar get() = profile.sidebar
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
-    val pool = SessionPool(runtime, this, WebPrompts(), journal)
+    val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
     val addons = Addons(runtime, viewModelScope)
     val library = (application as MellowBrowser).library
     val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
@@ -263,6 +263,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun receive(intent: Intent) {
+        if (intent.action == WebAlerts.OPEN) {
+            getApplication<MellowBrowser>().alerts.consume(intent, clicked = true)
+            return
+        }
         if (!ready) {
             pendingIntent = intent
             return

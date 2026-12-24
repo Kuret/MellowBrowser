@@ -11,6 +11,8 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
         LaunchedEffect(Unit) { close() }
         return
     }
+    val permissions = model.pool.permissions
+    LaunchedEffect(tab, tab.page.url) { permissions.refresh(tab) }
     val space = model.sidebar.space
     val site = model.profile.site(tab.page.url)
     val context = containerOptions(model.sidebar)[tab.container] ?: tab.container ?: "Default"
@@ -35,7 +37,19 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             close()
         }
         Line()
+        Section("Permissions for this origin")
+        val blocked = permissions.blocked(tab)
+        val granted = tab.grants
+        if (blocked.isEmpty() && granted.isEmpty()) Note("Sites must ask for access.", Muted)
+        for (access in (blocked + granted).distinct()) {
+            val label = access.label.replaceFirstChar(Char::uppercase)
+            Option(label, Glyph.Shield, if (access in granted) "Allowed for this page" else "Blocked",
+                trailing = {
+                    ActionIcon(Glyph.Close, "Reset $label") { permissions.revoke(tab, access) }
+                }) { permissions.revoke(tab, access) }
+        }
         Option("Forget site settings", Glyph.Reload, "Keep cookies and site data.") {
+            permissions.revoke(tab)
             tab.desktopOverride = null
             model.setSite(host, SiteSettings())
             model.pool.desktopOnce(tab, null)

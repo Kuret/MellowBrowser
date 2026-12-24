@@ -4,10 +4,13 @@ import android.app.Application
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate as Permission
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission as Grant
 
 class MellowBrowser : Application() {
     // Gecko also creates the Application in child processes. Only an actual
     // browser window needs the runtime, and all windows must share one.
+    internal val alerts by lazy { WebAlerts(this) }
     internal val journal by lazy { SessionJournal(this) }
     internal val library by lazy { FirefoxLibrary(this) }
 
@@ -22,6 +25,17 @@ class MellowBrowser : Application() {
         GeckoRuntime.create(this, GeckoRuntimeSettings.Builder()
             .contentBlocking(protection)
             .consoleOutput(false)
-            .build())
+            .build()).also { engine ->
+            engine.webNotificationDelegate = alerts
+            // A process can die before a one-time grant is returned to prompt.
+            val storage = engine.storageController
+            storage.allPermissions.accept({ list ->
+                list.orEmpty().filter {
+                    it.permission in setOf(Permission.PERMISSION_GEOLOCATION,
+                        Permission.PERMISSION_DESKTOP_NOTIFICATION) &&
+                        it.value == Grant.VALUE_ALLOW
+                }.forEach { storage.setPermission(it, Grant.VALUE_PROMPT) }
+            }, {})
+        }
     }
 }
