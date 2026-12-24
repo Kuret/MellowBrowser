@@ -3,6 +3,7 @@ package app.mellowbrowser.android
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.edit
 import app.mellowbrowser.core.*
 import java.util.UUID
 
@@ -19,6 +20,7 @@ internal class TemporaryContexts(context: Context, private val clear: (String) -
         ledger.all.keys.filter(safe::matches).forEach { retire(TemporaryContext(it)) }
     }
 
+    @android.annotation.SuppressLint("UseKtx") // Need commit's result before creating the GeckoSession.
     fun issue(): TemporaryContext {
         val id = "temporary-" + UUID.randomUUID()
         // The orphan marker must predate the first request. If disk is full, stay entirely in PB.
@@ -29,7 +31,7 @@ internal class TemporaryContexts(context: Context, private val clear: (String) -
     fun retire(context: TemporaryContext) {
         clear(context.id)
         // Gecko dispatches the clear asynchronously. Retry after a crash during shutdown.
-        main.postDelayed({ ledger.edit().remove(context.id).apply() }, 60_000L)
+        main.postDelayed({ ledger.edit { remove(context.id) } }, 60_000L)
     }
 }
 
