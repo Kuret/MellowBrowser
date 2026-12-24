@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.*
 import app.mellowbrowser.core.*
+import kotlinx.coroutines.*
 import org.mozilla.geckoview.*
 
 internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page,
@@ -28,8 +29,8 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var playing by mutableStateOf(false)
     var inPicture by mutableStateOf(false)
     var onScreen = false
-    var editedForm = false
-    var unloading = false
+    var keepForm = false
+    var eviction: Job? = null
     var crashed by mutableStateOf(false)
 
     var grants by mutableStateOf<Set<Access>>(emptySet())
@@ -64,6 +65,7 @@ internal interface BrowserEvents {
     fun iconArrived(host: String, data: String)
     fun openWindow(opener: String, url: String, container: String?): String?
     fun pageClosed(id: String)
+    val trackIdle: Boolean
     fun archiveIdle(id: String, clean: Boolean)
     fun linkRequest(tab: LiveTab, url: String): GeckoResult<AllowOrDeny>?
     fun cancelLink()
@@ -78,6 +80,7 @@ internal class SessionPool(
     val prompts: WebPrompts,
     private val journal: SessionJournal,
     private val application: MellowBrowser,
+    private val scope: CoroutineScope,
 ) {
     val containers = TabContainers(application.temporary::issue, application.temporary::retire)
     private val regular = linkedMapOf<String, LiveTab>()
@@ -94,6 +97,8 @@ internal class SessionPool(
     var limit by mutableIntStateOf(1)
         private set
     val liveCount get() = sessions.size
+    var formChecks = 0
+        private set
     private val main = Handler(Looper.getMainLooper())
     private var foreground = true
     var active by mutableStateOf<LiveTab?>(null)
@@ -226,17 +231,21 @@ internal class SessionPool(
     private fun activate(tab: LiveTab, value: Boolean) {
         if (!tab.session.isOpen || value && events.hiddenTab(tab.id)) return
         if (value) {
-            tab.unloading = false
+            tab.eviction?.cancel()
+            tab.keepForm = false
             if (tab.durable) events.archiveIdle(tab.id, false)
         } else {
             permissions.cancel(tab)
-            val source = tab.document
-            tab.session.containsFormData().accept({
-                if (tab.document !== source || !owns(tab)) return@accept
-                tab.editedForm = it == true
-                if (!tab.onScreen && tab.durable && tab.progress == 100 && !tab.playing &&
-                    !tab.inPicture && !tab.fullscreen && tab.grants.isEmpty()) events.archiveIdle(tab.id, it == false)
-            }, {})
+            if (events.trackIdle && tab.durable && !tab.playing && tab.progress == 100 && !tab.inPicture) {
+                val source = tab.document
+                formChecks++
+                tab.session.containsFormData().accept({
+                    if (tab.document !== source || !owns(tab) || tab.onScreen) return@accept
+                    if (!tab.playing && !tab.inPicture && !tab.fullscreen && tab.grants.isEmpty()) {
+                        events.archiveIdle(tab.id, it == false)
+                    }
+                }, {})
+            }
         }
         tab.onScreen = value
         tab.session.setActive(value || tab.inPicture)
@@ -331,25 +340,34 @@ internal class SessionPool(
     fun trim(target: Int = 1) {
         limit = target
         val all = parked.values + sessions.values
-        val remaining = all.count { !it.unloading } - target
+        val remaining = all.count { it.eviction?.isActive != true } - target
         if (remaining <= 0) return
-        val candidates = all.filter { !it.unloading && canUnload(it) }
-            .sortedBy { it.editedForm }.take(remaining)
+        val candidates = all.filter { it.eviction?.isActive != true && !it.keepForm && canUnload(it) }.take(remaining)
         for (tab in candidates) {
             if (!tab.session.isOpen || tab.crashed) {
                 release(tab)
                 continue
             }
-            tab.unloading = true
             tab.session.flushSessionState()
-            // Give Gecko time to report final scroll state and outstanding edits.
-            main.postDelayed({
-                if (tab.unloading && owns(tab)) {
-                    tab.unloading = false
-                    val count = sessions.size + parked.size
-                    if (canUnload(tab) && count > limit && (!tab.editedForm || count > limit + 2)) release(tab)
-                }
-            }, 400)
+            tab.eviction = scope.launch {
+                // Capture the last scroll update before asking about edits in this exact document.
+                delay(400)
+                if (!owns(tab) || !canUnload(tab) || sessions.size + parked.size <= limit) return@launch
+                val source = tab.document
+                formChecks++
+                val clean = withTimeoutOrNull(2500) {
+                    try { tab.session.containsFormData().value() == false }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { false }
+                } == true
+                if (!owns(tab) || !canUnload(tab)) return@launch
+                tab.eviction = null
+                if (source !== tab.document) return@launch
+                // The budget is soft. Never discard edits or assume a failed query means a blank page.
+                tab.keepForm = !clean
+                if (clean && sessions.size + parked.size > limit) release(tab)
+                if (sessions.size + parked.size > limit) trim(limit)
+            }
         }
     }
 
@@ -358,6 +376,7 @@ internal class SessionPool(
     }
 
     private fun release(tab: LiveTab) {
+        tab.eviction?.cancel()
         application.video.release(tab)
         application.playback.detach(tab)
         if (regular[tab.id] === tab) regular.remove(tab.id)
@@ -625,7 +644,7 @@ internal class SessionPool(
             application.video.release(tab)
             stopMedia()
             tab.loadStarted = android.os.SystemClock.elapsedRealtime()
-            tab.editedForm = false
+            tab.keepForm = false
             tab.document = Any()
             tab.readerPosition = 0 to 0
             permissions.leave(tab)

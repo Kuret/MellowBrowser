@@ -117,7 +117,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val publicLibrary by derivedStateOf { profile.publicSearch(locks.spaces) }
 
     private val journal = (application as MellowBrowser).journal
-    val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser)
+    val pool = SessionPool(runtime, this, WebPrompts(), journal, application as MellowBrowser, viewModelScope)
     val feeds = FeedCache()
     val glances = Glances(this)
     val panes = Panes(this)
@@ -505,6 +505,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         undo = null
         save(profile.copy(closed = emptyList()), false)
     }
+
+    override val trackIdle get() = ready && !privateMode && !recovering && prefs.archiveLocalTabs
 
     override fun archiveIdle(id: String, clean: Boolean) {
         if (!ready || privateMode || recovering || (id !in profile.idleTabs && !prefs.archiveLocalTabs)) return
