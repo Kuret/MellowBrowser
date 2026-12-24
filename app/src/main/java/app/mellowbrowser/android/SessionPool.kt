@@ -25,7 +25,7 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var failed by mutableStateOf(false)
     var blocked by mutableIntStateOf(0)
     var fullscreen by mutableStateOf(false)
-    var playing = false
+    var playing by mutableStateOf(false)
     var editedForm = false
     var unloading = false
     var crashed by mutableStateOf(false)
@@ -164,6 +164,7 @@ internal class SessionPool(
         visibleTabs.values.forEach { activate(it, false) }
         active = null
         visibleTabs = emptyMap()
+        application.playback.owner?.tab?.let(application.playback::detach)
         // Stop capture, playback and any fullscreen documents before switching windows.
         sessions.values.filter { it.grants.isNotEmpty() || it.playing || it.fullscreen }.forEach(::release)
         if (value && privateContext == null) privateContext = "private-" + java.util.UUID.randomUUID()
@@ -306,6 +307,7 @@ internal class SessionPool(
     }
 
     private fun release(tab: LiveTab) {
+        application.playback.detach(tab)
         if (regular[tab.id] === tab) regular.remove(tab.id)
         if (privateTabs[tab.id] === tab) privateTabs.remove(tab.id)
         if (visibleTabs[tab.id] === tab) visibleTabs = visibleTabs - tab.id
@@ -449,10 +451,24 @@ internal class SessionPool(
             if (live && preview !== tab) events.pageChanged(tab.id, tab.page, finished)
         }
 
-        override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { tab.playing = true }
-        override fun onPause(session: GeckoSession, mediaSession: MediaSession) { tab.playing = false }
-        override fun onStop(session: GeckoSession, mediaSession: MediaSession) { tab.playing = false }
-        override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) { tab.playing = false }
+        override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+            if (!live) return
+            tab.playing = true
+            if (foreground || application.playback.owner?.tab === tab) application.playback.playing(tab, mediaSession)
+        }
+
+        override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+            tab.playing = false
+            application.playback.paused(tab)
+        }
+
+        private fun stopMedia() {
+            tab.playing = false
+            application.playback.detach(tab)
+        }
+
+        override fun onStop(session: GeckoSession, mediaSession: MediaSession) = stopMedia()
+        override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) = stopMedia()
 
         override fun onLocationChange(
             session: GeckoSession,
@@ -600,6 +616,7 @@ internal class SessionPool(
         }
 
         override fun onCrash(session: GeckoSession) {
+            stopMedia()
             tab.crashed = true
             tab.failed = true
             tab.fullscreen = false

@@ -510,6 +510,13 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             if (pendingIntents.size < 24) pendingIntents.addLast(intent)
             return
         }
+        if (intent.action == OPEN_PLAYER) {
+            val owner = getApplication<MellowBrowser>().playback.owner
+            if (owner != null && !privateMode && sync.signingIn == null && owner.token == intent.getStringExtra("owner")) {
+                select(owner.tab.id)
+            }
+            return
+        }
         if (intent.action == OPEN_DOWNLOADS) {
             if (sync.signingIn == null) panel = Panel.Downloads
             return

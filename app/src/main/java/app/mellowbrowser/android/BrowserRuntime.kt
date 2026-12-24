@@ -10,6 +10,7 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission a
 class MellowBrowser : Application() {
     // Gecko also creates the Application in child processes. Only an actual
     // browser window needs the runtime, and all windows must share one.
+    internal val playback by lazy { Playback(this) }
     internal val downloads by lazy { Downloads(this) }
     internal val metrics by lazy { Metrics() }
     internal val updates by lazy { BrowserUpdates(this) }
