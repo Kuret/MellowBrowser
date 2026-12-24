@@ -1,0 +1,210 @@
+# Mellow Browser roadmap
+
+Start from [0.1.0](CHANGELOG.md). The six phases below follow the order
+we plan to build and test them. Maintenance runs throughout. Check off
+an item after testing its behavior and, where applicable, recovery.
+
+**First milestone** — import a Zen sidebar, inspect pending changes and
+restore the previous sidebar without sending any edits to the desktop.
+Then verify two-way sync with a disposable profile.
+
+See [research and design decisions](docs/roadmap-notes.md) for Zen themes,
+Mods, desktop tabs, 1Password and updates.
+
+## Phase 1 — Everyday browsing and recovery
+
+- [ ] **Sync safety.** Add a download-only mode for Zen Sync, a preview
+  of pending changes and rotating encrypted sidebar snapshots. Pause
+  batches above the proportional limit or 25 removals, whichever is lower.
+  Show affected items and allow a fresh import. Keep Firefox Sync choices
+  separate and explain which collections can still upload.
+- [ ] **Session persistence.** Restore back and forward history and scroll
+  position after a tab unloads or Android stops the process. Store supported
+  session state locally under encryption. Fall back to the saved URL when
+  state is missing or incompatible. Preserve the original pinned address.
+- [ ] **Recently closed tabs.** Offer Undo, a bounded local list and
+  Ctrl+Shift+T. Restore the original space, folder and container where
+  possible. Ask for a destination if one disappeared. Respect history
+  clearing and keep private sessions out of the list.
+- [ ] **Site permissions.** Handle camera, microphone, location and
+  notification requests with the requesting origin visible. Coordinate
+  Android and site permissions. Allow one-time access, denial and revocation.
+- [ ] **Password managers.** Prioritize [1Password](docs/roadmap-notes.md#1password)
+  with Android Autofill. Test filling and saving on unrelated sites with
+  the signed app. Verify that suggestions follow the website after a tab
+  switch. Keep password storage in the chosen manager.
+- [ ] **Find in page.** Add Ctrl+F and a menu action, match highlighting,
+  a match count and previous and next controls. Clear highlights on close.
+- [ ] **App links.** Support opening eligible links in installed apps,
+  staying in Mellow and remembering a site choice. Handle missing apps,
+  redirects and links that bounce back to the browser.
+- [ ] **Per-site protections.** Add site exceptions to tracking protection
+  and the built-in ad filter. Show what is disabled and let the user
+  restore defaults or clear site data with the affected scope visible.
+- [ ] **Automatic updates.** Check GitHub Releases, offer automatic downloads
+  and verify the signed APK before invoking Android’s installer. Handle
+  confirmation, cancellation, interrupted downloads and failed verification.
+  Keep existing profiles intact when upgrading.
+
+**Test before moving on.** Exercise offline edits on both devices, conflicting
+moves, a server reset, a bulk removal and a restore with uploads paused.
+Verify a real signed-in round trip on a test profile. Reopen an unloaded
+tab after process death. Upgrade from the previous signed APK and check that
+spaces, extensions and settings survive.
+
+## Phase 2 — Sidebar and Glance
+
+- [ ] **Drag and drop.** Reorder tabs, folders, Essentials and spaces.
+  Drop tabs into folders or another space, with edge scrolling, cancellation,
+  Undo and accessible menu actions. Preserve container identity.
+- [ ] **Zen Glance.** Preview links over the current page. For incoming
+  links, offer Glance first, then dismiss back to the source app or promote
+  to a tab in a chosen space or a pin in a folder. Keep previews out of
+  sync, history and recently closed tabs until promoted. Reopen the URL
+  when changing containers so cookies stay separate.
+- [ ] **Swipe between spaces.** Swipe across the sidebar or its row of space
+  icons. Keep page gestures, drag and drop and Android Back distinct.
+  Remember the active tab and sidebar position for each space.
+- [ ] **Space themes.** Render [synced Zen colors and gradients](docs/roadmap-notes.md#space-themes).
+  Provide a neutral option and local overrides. Preserve desktop theme
+  fields even when the phone cannot render them.
+- [ ] **Animated sidebar.** Follow the finger as the sidebar opens and
+  closes. Support gesture cancellation and reduced motion.
+- [ ] **Pinned tab reset.** Add a direct reset gesture alongside the
+  existing menu action. Return to the original address without removing
+  the pin or changing its position.
+- [ ] **Configurable toolbar.** Show, hide and reorder actions. Keep an
+  accessible way to reach hidden actions and restore the default layout.
+- [x] **Research Zen Mods.** [Catalog and implementation review](docs/roadmap-notes.md#zen-mods)
+  completed. Zen’s styles depend on desktop UI elements that Compose
+  does not expose.
+- [ ] **Evaluate Mellow Mods.** Prototype a few reversible appearance
+  presets. Test whether a restricted, shareable mobile format adds enough
+  value beyond ordinary settings before committing to a catalog.
+
+**Test before moving on.** Move a pin between nested folders and verify the
+order on desktop. Cancel a drag without creating a sync edit. Open two
+external links in quick succession and verify that each Glance can be
+dismissed or promoted exactly once. Switch themes with large text enabled.
+
+## Phase 3 — Finder and the search toolbar
+
+- [ ] **Fuzzy matching.** Rank title and host matches, tolerate small
+  typos and keep exact matches easy to reach. Preserve direct URL entry.
+- [ ] **Search across spaces.** Show the space icon, folder and container
+  when needed. Selecting a result switches to that tab and reveals its
+  folder. Keep identical URLs in different spaces distinguishable.
+- [ ] **Custom search engines.** Support URL templates, typed shortcuts
+  and a tappable engine icon. Let a one-off choice leave the default intact.
+- [ ] **Suggestions.** Let people turn suggestions off, use the selected
+  engine or choose a separate [suggestions provider](docs/roadmap-notes.md#search-and-suggestions).
+  Show local matches immediately and discard late responses.
+- [ ] **Quick actions.** Add Paste and go, Copy URL and QR code scanning.
+  Read the clipboard on request. Show a scanned destination before opening.
+- [ ] **Desktop tabs.** Search the synced sidebar first. When **Tabs on
+  other devices** is enabled, include [remote-only results](docs/roadmap-notes.md#what-finder-should-show)
+  with a device label. Avoid offering a second copy of an existing tab.
+
+**Test before moving on.** Search for a site open in two containers and a
+tab available only through Firefox Sync. Test **Sync regular tabs** in
+Mellow and the matching option in desktop Zen, both on and off. Verify
+that disabling suggestions stops all suggestion requests and that the
+selected search engine receives the submitted query.
+
+## Phase 4 — Phones, foldables and tablets
+
+Use [available window size](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes)
+and hinge position to choose a layout. Support resizing, split-screen use,
+rotation and transitions between cover and inner displays.
+
+- [ ] **Navigation.** Refine the compact bottom toolbar on narrow screens.
+  Allow the permanent sidebar on wide screens to collapse to an icon rail.
+- [ ] **Sidebar sizing.** Keep swipe-in access on narrow screens. Add a
+  draggable resize handle on wide screens and remember layout preferences.
+- [ ] **Page layout.** Keep one page on small screens. Start with two
+  live panes on larger displays and test a responsive grid. **Leave the
+  maximum undecided** until we measure memory use, legibility, keyboard
+  space and interaction latency on a foldable and a tablet.
+- [ ] **Previews and splits.** Float previews on narrow screens. Allow
+  dragging Glance or a tab into a split, moving dividers and swapping
+  panes. Preserve desktop split records when a layout cannot be displayed.
+- [ ] **Extension popups.** Use full-screen popups on phones and anchor
+  them to their toolbar buttons when space allows. Preserve focus on resize.
+
+**Test before moving on.** Fold, unfold, rotate and resize during navigation,
+text entry, playback and an extension popup. Verify that focus follows the
+active pane, tabs keep their sessions and controls stay clear of the hinge.
+
+## Phase 5 — Smarter links and spaces
+
+- [ ] **Routing rules.** Map a domain to a space, a folder, Glance, an
+  external app or the space picker. Offer “Remember for this site” alongside
+  a one-time destination. Make subdomain matching explicit.
+- [ ] **Rule management.** List, edit, test and forget rules. Use the most
+  specific matching rule. Show why a link opened there and offer a way to
+  reopen elsewhere. Fall back to the picker if a destination disappears.
+- [ ] **Incoming links.** Route shared, tapped and scanned links through
+  the same decision logic. Honor an explicit one-time choice first. Keep
+  app handoff and private or temporary storage choices independent.
+
+**Test before moving on.** Cover similar-looking domains, subdomains,
+redirects, stale folders, app loops and repeated Android intents. Verify
+that a link opens once and the picker closes after selection.
+
+## Phase 6 — Extensions and privacy
+
+- [ ] **Extension updates.** Check automatically, install compatible
+  updates and ask before granting additional permissions. Retain manual
+  update, disable and remove controls.
+- [ ] **Extension catalog.** Browse Android-compatible Mozilla Add-ons in
+  Mellow. Show publisher, permissions and compatibility before installation.
+- [ ] **Extension shortcuts.** Choose which buttons appear in the sidebar
+  and reorder them. Keep all enabled extensions reachable from the menu.
+- [ ] **Private browsing.** Isolate private sessions. Exclude them from
+  history, sync, suggestions, backups, diagnostics and recently closed tabs.
+  Close all private tabs in one action.
+- [ ] **Temporary containers.** Give a temporary session its own cookies
+  and site storage. Clear them when the last related tab closes and clean
+  up orphaned contexts after an interrupted shutdown. Support both rule
+  modes below and an explicit one-time override.
+- [ ] **Per-site desktop mode.** Automatically remember the **Desktop
+  site** toggle for the current domain. In Settings, let people add
+  domains or forget remembered choices. Keep private overrides temporary.
+- [ ] **Tracking parameters and cookie banners.** Expose a switch for
+  Gecko’s existing parameter stripping. Offer separate, optional banner
+  handling that rejects nonessential cookies where supported. Leave
+  ambiguous choices to the user and test sign-in and checkout flows.
+
+| Temporary container policy | Listed sites | Other sites |
+| --- | --- | --- |
+| Allowlist of sites that may keep data | Persistent | Temporary |
+| Blocklist of sites that must forget data | Temporary | Persistent |
+
+**Test before moving on.** Check both policies across redirects, popups,
+restarts and the last tab closing. Confirm private browsing always wins over
+a persistent rule. Test an extension update with new permissions and a
+desktop-mode exception that is later removed.
+
+## Maintenance throughout
+
+- [ ] **GeckoView updates.** Check stable releases automatically. Allow a
+  [dedicated engine maintenance release](docs/roadmap-notes.md#engine-and-application-updates)
+  between feature releases. Test the Mozilla dependencies together and
+  keep the source notices current.
+- [ ] **Emulator tests in GitHub Actions.** Run repeatable phone and
+  wide-screen tests, including checks on an optimized build, before
+  publishing. Keep signing secrets in the separate release job. Run
+  external-service checks separately.
+- [ ] **Desktop compatibility.** Run the [Zen round trip](tools/zen_roundtrip.mjs)
+  against the pinned revision and check newer Zen releases automatically.
+  Isolate upstream code from credentials. Flag changes to the protocol,
+  ordering, themes, containers or split records.
+- [ ] **Adaptive memory use.** Replace the fixed six-session limit with
+  a budget based on available RAM and memory pressure. Give visible panes,
+  active playback and unfinished work priority. Save state before unloading.
+- [ ] **Size and speed.** Track signed APK size, cold startup, time to
+  first usable page and tab-switch latency on consistent devices. Record a
+  baseline before setting regression thresholds.
+- [ ] **Local diagnostics.** Show app and engine versions, sync status,
+  reasons for paused uploads and extension errors. Exclude URLs, titles, credentials
+  and account identifiers. Let the user inspect any report before sharing.

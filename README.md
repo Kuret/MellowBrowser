@@ -80,7 +80,8 @@ that have already reached your other devices.
   browsing UI, folder upload or background sync service in this release.
 
 Read the [implementation notes](docs/architecture.md) for the research,
-protocol details and remaining verification work.
+protocol details and remaining verification work. The [roadmap](ROADMAP.md)
+covers planned features and how to test them.
 
 ## Build and test
 
