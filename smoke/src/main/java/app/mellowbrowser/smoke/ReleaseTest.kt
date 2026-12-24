@@ -1,6 +1,8 @@
 package app.mellowbrowser.smoke
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -46,6 +48,29 @@ class ReleaseTest {
         find(By.desc("Show sidebar")).click()
         find(By.text("Home"))
         find(By.desc("Hide sidebar")).click()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun manifestExposesOnlyReviewedEntryPoints() {
+        val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or
+            PackageManager.GET_RECEIVERS or PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS
+        val info = runner.context.packageManager.getPackageInfo(app, flags)
+        val application = requireNotNull(info.applicationInfo)
+        val forbidden = ApplicationInfo.FLAG_DEBUGGABLE or ApplicationInfo.FLAG_ALLOW_BACKUP or
+            ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC
+        Assert.assertEquals(0, application.flags and forbidden)
+        Assert.assertEquals(setOf("app.mellowbrowser.android.MainActivity", "app.mellowbrowser.android.RecoveryActivity"),
+            info.activities.orEmpty().filter { it.exported }.map { it.name }.toSet())
+        Assert.assertTrue(info.providers.orEmpty().none { it.exported })
+        for (service in info.services.orEmpty().filter { it.exported }) {
+            Assert.assertEquals(service.name, "android.permission.BIND_JOB_SERVICE", service.permission)
+        }
+        for (receiver in info.receivers.orEmpty().filter { it.exported }) {
+            Assert.assertEquals(receiver.name, "android.permission.DUMP", receiver.permission)
+        }
+        val wideAccess = setOf("MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
+            "QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_BACKGROUND_LOCATION")
+        Assert.assertTrue(info.requestedPermissions.orEmpty().none { it.substringAfterLast('.') in wideAccess })
     }
 
     @androidx.test.filters.LargeTest
