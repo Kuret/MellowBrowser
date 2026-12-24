@@ -40,7 +40,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           python3 -m unittest discover -s tools
-          node --test tools/guard.test.mjs
+          node --test tools/*.test.mjs
           python3 tools/release_version.py
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

@@ -113,7 +113,7 @@ Use JDK 17 with the Android SDK, platform `android-37.2` and Build Tools
 ./gradlew :core:test :app:testDebugUnitTest :app:lintRelease
 ./gradlew :app:assembleDebug :app:assembleRelease
 python3 -m unittest discover -s tools
-node --test tools/guard.test.mjs
+node --test tools/*.test.mjs
 ```
 
 Debug builds use `app.mellowbrowser.android.debug`. The release task produces
