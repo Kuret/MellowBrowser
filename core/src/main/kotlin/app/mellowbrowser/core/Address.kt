@@ -1,0 +1,51 @@
+package app.mellowbrowser.core
+
+import java.net.IDN
+import java.net.URI
+import java.net.URLEncoder
+import java.util.Locale
+
+enum class SearchEngine(val label: String, private val base: String) {
+    DUCK("DuckDuckGo", "https://duckduckgo.com/?q="),
+    GOOGLE("Google", "https://www.google.com/search?q="),
+    KAGI("Kagi", "https://kagi.com/search?q="),
+    BRAVE("Brave", "https://search.brave.com/search?q=");
+
+    fun search(query: String) = base + URLEncoder.encode(query, "UTF-8")
+}
+
+object Address {
+    /** This boundary applies to external intents, history and synced records, too. */
+    fun web(raw: String): String? {
+        if (raw.length !in 1..16_384 || raw.any { it.isISOControl() || it == '\\' }) return null
+        return runCatching {
+            val url = URI(raw.trim().replace(" ", "%20"))
+            if (!url.scheme.equals("https", true) && !url.scheme.equals("http", true)) return null
+            val authority = url.rawAuthority ?: return null
+            if (authority.contains('@') || authority.contains('%')) return null
+            val ascii = if (url.host != null) authority else {
+                val host = authority.substringBefore(':')
+                IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES) + authority.removePrefix(host)
+            }
+            val safe = URI(url.toString().replaceFirst("//$authority", "//$ascii"))
+            if (safe.host.isNullOrEmpty() || safe.port !in -1..65535 || safe.rawUserInfo != null) return null
+            safe.toASCIIString()
+        }.getOrNull()
+    }
+
+    fun host(url: String): String = runCatching { URI(url).rawAuthority.orEmpty() }
+        .getOrDefault("").substringAfterLast('@').lowercase(Locale.ROOT)
+
+    fun typed(text: String): String? {
+        val raw = text.trim()
+        web(raw)?.let { return it }
+        if (raw.any { it.isWhitespace() } || raw.startsWith("/") || "://" in raw) return null
+        val authority = raw.takeWhile { it !in "/?#" }
+        val host = authority.substringBefore(':')
+        if ('.' !in host && host != "localhost" && !authority.startsWith("[")) return null
+        return web("https://$raw")
+    }
+
+    fun resolve(text: String, engine: SearchEngine = SearchEngine.DUCK): String? =
+        text.trim().takeIf { it.isNotBlank() }?.let { typed(it) ?: engine.search(it) }
+}
