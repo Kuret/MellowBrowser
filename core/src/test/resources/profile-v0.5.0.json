@@ -1,0 +1,307 @@
+{
+  "sidebar": {
+    "items": {
+      "{c12217ce-7d08-4814-b665-d708094a4e2e}": {
+        "id": "{c12217ce-7d08-4814-b665-d708094a4e2e}",
+        "kind": "space",
+        "data": {
+          "uuid": "{c12217ce-7d08-4814-b665-d708094a4e2e}",
+          "name": "Home",
+          "icon": "🏠",
+          "containerGuid": null,
+          "theme": null,
+          "children": []
+        },
+        "extra": {}
+      },
+      "layout": {
+        "id": "layout",
+        "kind": "layout",
+        "data": {
+          "spaces": [
+            "{c12217ce-7d08-4814-b665-d708094a4e2e}",
+            "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}"
+          ],
+          "essentials": {}
+        },
+        "extra": {}
+      },
+      "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}": {
+        "id": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+        "kind": "space",
+        "data": {
+          "uuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "name": "Test projects",
+          "icon": null,
+          "containerGuid": null,
+          "theme": null,
+          "children": [
+            "d7f21843-a145-43dd-89d2-a1b82a706faa",
+            "372c1abb-c20f-45d6-8808-06b68d034027"
+          ]
+        },
+        "extra": {}
+      },
+      "d7f21843-a145-43dd-89d2-a1b82a706faa": {
+        "id": "d7f21843-a145-43dd-89d2-a1b82a706faa",
+        "kind": "folder",
+        "data": {
+          "folderId": "d7f21843-a145-43dd-89d2-a1b82a706faa",
+          "name": "Web",
+          "icon": null,
+          "workspaceUuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "parentFolderId": null,
+          "live": null,
+          "children": [
+            "64fdd026-ec48-4557-a606-214bc4d2c878"
+          ]
+        },
+        "extra": {}
+      },
+      "64fdd026-ec48-4557-a606-214bc4d2c878": {
+        "id": "64fdd026-ec48-4557-a606-214bc4d2c878",
+        "kind": "tab",
+        "data": {
+          "tabId": "64fdd026-ec48-4557-a606-214bc4d2c878",
+          "url": "https://example.org/",
+          "title": "",
+          "icon": "",
+          "workspaceUuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "containerGuid": null,
+          "essential": false,
+          "pinned": true,
+          "folderId": "d7f21843-a145-43dd-89d2-a1b82a706faa",
+          "staticLabel": "Offline change",
+          "hasStaticIcon": false,
+          "defaultContainer": false
+        },
+        "extra": {}
+      },
+      "372c1abb-c20f-45d6-8808-06b68d034027": {
+        "id": "372c1abb-c20f-45d6-8808-06b68d034027",
+        "kind": "tab",
+        "data": {
+          "tabId": "372c1abb-c20f-45d6-8808-06b68d034027",
+          "url": "https://example.net/private-container",
+          "title": "",
+          "icon": "",
+          "workspaceUuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "containerGuid": null,
+          "essential": false,
+          "pinned": false,
+          "folderId": null,
+          "staticLabel": null,
+          "hasStaticIcon": false,
+          "defaultContainer": false
+        },
+        "extra": {}
+      }
+    },
+    "current": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+    "selected": {
+      "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}": "372c1abb-c20f-45d6-8808-06b68d034027"
+    },
+    "collapsed": [],
+    "visitedPins": {
+      "64fdd026-ec48-4557-a606-214bc4d2c878": {
+        "url": "https://example.org/travel",
+        "title": "Unshared"
+      }
+    },
+    "removed": [
+      "a999d4ad-8de8-4533-baf1-2f3e429ccf75"
+    ]
+  },
+  "preferences": {
+    "rightSide": false,
+    "reduceMotion": false,
+    "toolbar": [
+      "ADDRESS",
+      "SIDEBAR",
+      "RELOAD",
+      "MENU"
+    ],
+    "railWidth": 260,
+    "wideSidebar": "OPEN",
+    "extensionShortcuts": null,
+    "search": "DUCK",
+    "engineKey": null,
+    "customEngines": [],
+    "suggestKey": null,
+    "autofill": true,
+    "rememberHistory": true,
+    "askForSpace": true,
+    "glanceFirst": false,
+    "separateEssentials": true,
+    "includeRegular": false,
+    "syncMode": "TWO_WAY",
+    "syncBookmarks": false,
+    "syncHistory": false,
+    "syncTabs": true,
+    "protect": true,
+    "stripParameters": true,
+    "rejectCookies": true,
+    "containers": {
+      "mode": "OFF",
+      "allowed": [],
+      "blocked": []
+    },
+    "tints": {},
+    "mod": {
+      "version": 1,
+      "tileHeight": 48,
+      "tabSize": 14,
+      "controlsLeft": false
+    }
+  },
+  "sites": {
+    "example.net": {
+      "linkApp": null,
+      "protection": null,
+      "desktop": true,
+      "keepBanners": false
+    }
+  },
+  "routes": {
+    "example.com": {
+      "domain": "example.com",
+      "subdomains": true,
+      "destination": {
+        "kind": "FOLDER",
+        "id": "d7f21843-a145-43dd-89d2-a1b82a706faa"
+      }
+    }
+  },
+  "history": [
+    {
+      "url": "https://example.net/",
+      "title": "Previous"
+    }
+  ],
+  "bookmarks": [
+    {
+      "url": "https://example.com/",
+      "title": "Saved"
+    }
+  ],
+  "closed": [
+    {
+      "tab": {
+        "id": "a999d4ad-8de8-4533-baf1-2f3e429ccf75",
+        "kind": "tab",
+        "data": {
+          "tabId": "a999d4ad-8de8-4533-baf1-2f3e429ccf75",
+          "url": "https://example.net/closed",
+          "title": "",
+          "icon": "",
+          "workspaceUuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "containerGuid": null,
+          "essential": false,
+          "pinned": false,
+          "folderId": null,
+          "staticLabel": null,
+          "hasStaticIcon": false,
+          "defaultContainer": false
+        },
+        "extra": {}
+      },
+      "page": {
+        "url": "https://example.net/closed",
+        "title": "example.net"
+      },
+      "owner": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+      "index": 2,
+      "temporary": false
+    }
+  ],
+  "temporaryTabs": [
+    "372c1abb-c20f-45d6-8808-06b68d034027"
+  ],
+  "icons": {},
+  "checkpoint": {
+    "engine": "spaces-sync",
+    "account": "fixture",
+    "records": {
+      "{c12217ce-7d08-4814-b665-d708094a4e2e}": {
+        "id": "{c12217ce-7d08-4814-b665-d708094a4e2e}",
+        "kind": "space",
+        "data": {
+          "uuid": "{c12217ce-7d08-4814-b665-d708094a4e2e}",
+          "name": "Home",
+          "icon": "🏠",
+          "containerGuid": null,
+          "theme": null,
+          "children": []
+        },
+        "extra": {}
+      },
+      "layout": {
+        "id": "layout",
+        "kind": "layout",
+        "data": {
+          "spaces": [
+            "{c12217ce-7d08-4814-b665-d708094a4e2e}",
+            "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}"
+          ],
+          "essentials": {}
+        },
+        "extra": {}
+      },
+      "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}": {
+        "id": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+        "kind": "space",
+        "data": {
+          "uuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "name": "Test projects",
+          "icon": null,
+          "containerGuid": null,
+          "theme": null,
+          "children": [
+            "d7f21843-a145-43dd-89d2-a1b82a706faa"
+          ]
+        },
+        "extra": {}
+      },
+      "d7f21843-a145-43dd-89d2-a1b82a706faa": {
+        "id": "d7f21843-a145-43dd-89d2-a1b82a706faa",
+        "kind": "folder",
+        "data": {
+          "folderId": "d7f21843-a145-43dd-89d2-a1b82a706faa",
+          "name": "Web",
+          "icon": null,
+          "workspaceUuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "parentFolderId": null,
+          "live": null,
+          "children": [
+            "64fdd026-ec48-4557-a606-214bc4d2c878"
+          ]
+        },
+        "extra": {}
+      },
+      "64fdd026-ec48-4557-a606-214bc4d2c878": {
+        "id": "64fdd026-ec48-4557-a606-214bc4d2c878",
+        "kind": "tab",
+        "data": {
+          "tabId": "64fdd026-ec48-4557-a606-214bc4d2c878",
+          "url": "https://example.org/",
+          "title": "",
+          "icon": "",
+          "workspaceUuid": "{27a43d23-3cac-4e1f-b66b-0b2738354a0b}",
+          "containerGuid": null,
+          "essential": false,
+          "pinned": true,
+          "folderId": "d7f21843-a145-43dd-89d2-a1b82a706faa",
+          "staticLabel": null,
+          "hasStaticIcon": false,
+          "defaultContainer": false
+        },
+        "extra": {}
+      }
+    },
+    "includeRegular": false,
+    "modified": "28.00",
+    "heldDeletes": {}
+  },
+  "syncedAt": 24,
+  "retryAfter": 0
+}
