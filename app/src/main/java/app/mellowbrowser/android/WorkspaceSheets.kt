@@ -119,6 +119,7 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
     Sheet(item.label, close) {
         when (item.kind) {
             "space" -> {
+                Option("Appearance", Glyph.Grid) { model.panel = Panel.Appearance(id) }
                 Option("Edit space", Glyph.Edit) { model.panel = Panel.Space(id) }
                 Option("New folder", Glyph.Folder) {
                     model.change(state.switch(id))

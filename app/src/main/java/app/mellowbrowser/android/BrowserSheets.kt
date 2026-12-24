@@ -18,6 +18,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Diagnostics -> Diagnostics(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
+        is Panel.Appearance -> AppearanceSheet(model, panel.space, close)
         Panel.Sync -> SyncSheet(model, close)
         Panel.SyncPreview -> SyncPreview(model)
         Panel.Site -> SiteSheet(model, close)
@@ -114,6 +115,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
         }
         Line()
         Section("Sidebar")
+        Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }
         SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
         SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
             model.configure(prefs.copy(separateEssentials = it))

@@ -128,6 +128,7 @@ internal fun SidebarContent(
     separateEssentials: Boolean = true,
     header: @Composable () -> Unit,
 ) {
+    val appearance = LocalAppearance.current
     val active = sidebar.active?.id
     val top = remember(sidebar.items, sidebar.current, active, separateEssentials) {
         sidebar.visibleEssentials(separateEssentials).chunked(3)
@@ -152,7 +153,7 @@ internal fun SidebarContent(
             list.scrollToItem(index.coerceAtLeast(0))
         }
     }
-    Column(modifier.fillMaxHeight().background(Rail).padding(horizontal = 8.dp)) {
+    Column(modifier.fillMaxHeight().background(LocalAppearance.current.rail).padding(horizontal = 8.dp)) {
         header()
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list,
             contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)) {
@@ -160,14 +161,14 @@ internal fun SidebarContent(
                 Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (tab in entries) {
                         val picked = tab.id == active
-                        val background = if (picked) Color(0xFF343436) else Tile
-                        Box(Modifier.weight(1f).height(48.dp).clip(SmallCorner).background(background)
+                        val background = if (picked) appearance.selected else Tile
+                        Box(Modifier.weight(1f).height(appearance.mod.tileHeight.dp).clip(SmallCorner).background(background)
                             .then(if (picked) Modifier.border(1.dp, Hairline, SmallCorner) else Modifier)
                             .combinedClickable(role = Role.Tab, onClick = { select(tab.id) },
                                 onLongClick = { actions(tab.id) }, onLongClickLabel = "Tab actions")
                             .semantics { contentDescription = tab.label; selected = picked },
                             contentAlignment = Alignment.Center) {
-                            SiteMark(tab.url, tab.icon, icons[Address.host(tab.url)], 20.dp)
+                            SiteMark(tab.url, tab.icon, icons[Address.host(tab.url)], (appearance.mod.tileHeight * .42f).dp)
                         }
                     }
                     repeat(3 - entries.size) { Spacer(Modifier.weight(1f)) }
@@ -222,7 +223,7 @@ internal fun SidebarContent(
             LazyRow(Modifier.weight(1f, fill = false), state = strip, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 items(spaces, key = { it.id }) { space ->
                     val picked = space.id == sidebar.current
-                    Box(Modifier.size(44.dp).clip(SmallCorner).background(if (picked) Selected else Color.Transparent)
+                    Box(Modifier.size(44.dp).clip(SmallCorner).background(if (picked) LocalAppearance.current.selected else Color.Transparent)
                         .combinedClickable(role = Role.Tab, onClick = { select(space.id) },
                             onLongClick = { actions(space.id) }, onLongClickLabel = "Space actions")
                         .semantics { selected = picked; contentDescription = space.label },
@@ -240,7 +241,7 @@ private fun RailRow(
     click: () -> Unit, hold: () -> Unit, remove: (() -> Unit)? = null, icon: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(SmallCorner)
-        .background(if (picked) Selected else Color.Transparent)
+        .background(if (picked) LocalAppearance.current.selected else Color.Transparent)
         .combinedClickable(role = if (strong) Role.Button else Role.Tab, onClick = click,
             onLongClick = hold, onLongClickLabel = "More actions")
         .semantics { selected = picked; if (state != null) stateDescription = state }
@@ -248,7 +249,7 @@ private fun RailRow(
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), Alignment.Center) { icon() }
         OneLine(title, Modifier.padding(start = 10.dp, end = 3.dp).weight(1f),
-            color = if (picked) Bright else Soft, weight = if (strong) FontWeight.Medium else FontWeight.Normal)
+            size = LocalAppearance.current.mod.tabSize.sp, color = if (picked) Bright else Soft, weight = if (strong) FontWeight.Medium else FontWeight.Normal)
         if (remove != null) ActionIcon(Glyph.Close, "Close tab", color = Muted, modifier = Modifier.width(38.dp),
             onClick = remove)
     }
@@ -258,7 +259,7 @@ private fun RailRow(
 internal fun MobileBar(model: BrowserModel, toggle: () -> Unit) {
     val tab = model.pool.active
     val right = model.prefs.rightSide
-    Row(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 4.dp).height(56.dp),
+    Row(Modifier.fillMaxWidth().background(LocalAppearance.current.rail).padding(horizontal = 4.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (!right) ActionIcon(Glyph.RailLeft, "Show sidebar", onClick = toggle)
         ActionIcon(Glyph.Back, "Back", enabled = tab?.back == true) { tab?.session?.goBack() }

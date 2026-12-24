@@ -54,7 +54,7 @@ internal fun FloatingFinder(
         Surface(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = top, bottom = 8.dp)
                 .width((maxWidth * .91f).coerceAtMost(640.dp)).semantics { paneTitle = "Address search" },
-            shape = RoundedCornerShape(15.dp), color = Color(0xFF1A1A1B),
+            shape = RoundedCornerShape(15.dp), color = LocalAppearance.current.surface,
             border = BorderStroke(1.dp, Color.White.copy(.12f)), shadowElevation = 28.dp,
         ) {
             Column {
@@ -80,7 +80,7 @@ internal fun FloatingFinder(
                         },
                         lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = TextStyle(color = Bright, fontSize = 17.sp),
-                        cursorBrush = SolidColor(Peach),
+                        cursorBrush = SolidColor(LocalAppearance.current.accent),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go,
                             autoCorrectEnabled = false),
                         onKeyboardAction = { go() },
@@ -100,7 +100,7 @@ internal fun FloatingFinder(
                         itemsIndexed(matches, key = { _, match -> match.page.url }) { index, match ->
                             val page = match.page
                             Row(Modifier.fillMaxWidth().clip(SmallCorner)
-                                .background(if (index == cursor) Selected else Color.Transparent)
+                                .background(if (index == cursor) LocalAppearance.current.selected else Color.Transparent)
                                 .clickable { pick(match) }.padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {

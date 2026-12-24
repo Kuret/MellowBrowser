@@ -40,9 +40,9 @@ private val scheme = darkColorScheme(
 )
 
 @Composable
-internal fun MellowTheme(content: @Composable () -> Unit) {
+internal fun MellowTheme(appearance: Appearance = LocalAppearance.current, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides Bright, content = content)
+        CompositionLocalProvider(LocalContentColor provides Bright, LocalAppearance provides appearance, content = content)
     }
 }
 

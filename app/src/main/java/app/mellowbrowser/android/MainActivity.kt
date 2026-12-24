@@ -36,7 +36,10 @@ class MainActivity : ComponentActivity() {
             model.receive(intent)
         }
         setContent {
-            MellowTheme {
+            val space = model.sidebar.space
+            val prefs = model.prefs
+            val appearance = remember(space, prefs.tints, prefs.mod) { Appearance(prefs.colors(space), prefs.mod) }
+            MellowTheme(appearance) {
                 val login = model.sync.signingIn != null
                 val fullscreen = model.pool.active?.fullscreen == true && !login
                 val view = LocalView.current
