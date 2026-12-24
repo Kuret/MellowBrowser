@@ -69,7 +69,13 @@ internal class SessionPool(
     private val journal: SessionJournal,
     private val application: MellowBrowser,
 ) {
-    private val sessions = linkedMapOf<String, LiveTab>()
+    private val regular = linkedMapOf<String, LiveTab>()
+    private val privateTabs = linkedMapOf<String, LiveTab>()
+    private var privateContext: String? = null
+    private var privateMode by mutableStateOf(false)
+    private val sessions get() = if (privateMode) privateTabs else regular
+    private val parked get() = if (privateMode) regular else privateTabs
+    private fun owns(tab: LiveTab) = sessions[tab.id] === tab || parked[tab.id] === tab
     var recovery = false
     var preview by mutableStateOf<LiveTab?>(null)
         private set
@@ -89,9 +95,11 @@ internal class SessionPool(
             sessions.values.any { it.persist && Access.NOTIFICATIONS in it.grants && Address.origin(it.page.url) == origin }
         }
     }
-    val icons = mutableStateMapOf<String, Bitmap>()
+    private val regularIcons = mutableStateMapOf<String, Bitmap>()
+    private val privateIcons = mutableStateMapOf<String, Bitmap>()
+    val icons get() = if (privateMode) privateIcons else regularIcons
     val protection = Protection(runtime) {
-        for (tab in sessions.values) attach(tab)
+        for (tab in regular.values) attach(tab)
     }.apply { start() }
 
     private fun attach(tab: LiveTab) {
@@ -109,22 +117,47 @@ internal class SessionPool(
     private var sites: Map<String, SiteSettings> = emptyMap()
 
     fun configure(enabled: Boolean, choices: Map<String, SiteSettings>) {
-        if (choices == sites && protection.enabled == enabled) return
         sites = choices
-        protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
-        protection.enabled = enabled
+        if (!privateMode) {
+            protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
+            protection.enabled = enabled
+        }
         sessions.values.forEach { tab ->
             if (applySite(tab, tab.page.url) && tab.id in visibleTabs && tab.session.isOpen) tab.session.reload()
         }
     }
 
     private fun applySite(tab: LiveTab, url: String): Boolean =
-        tab.applySite(url, sites[Address.domain(url)] ?: SiteSettings(), protection.enabled)
+        tab.applySite(url, sites[Address.domain(url)] ?: SiteSettings(), privateMode || protection.enabled)
 
     fun desktopOnce(tab: LiveTab, value: Boolean?) {
         val host = Address.domain(tab.page.url) ?: return
         tab.desktopOverride = value?.let { host to it }
         if (applySite(tab, tab.page.url) && tab.session.isOpen) tab.session.reload()
+    }
+
+    /** Park the previous window without sharing its active document or prompt delegates. */
+    fun usePrivate(value: Boolean) {
+        if (privateMode == value) return
+        closePreview()
+        prompts.dismiss()
+        prompts.owner = null
+        events.cancelLink()
+        visibleTabs.values.forEach { activate(it, false) }
+        active = null
+        visibleTabs = emptyMap()
+        // Stop capture, playback and any fullscreen documents before switching windows.
+        sessions.values.filter { it.grants.isNotEmpty() || it.playing || it.fullscreen }.forEach(::release)
+        if (value && privateContext == null) privateContext = "private-" + java.util.UUID.randomUUID()
+        privateMode = value
+    }
+
+    fun discardPrivate() {
+        check(!privateMode)
+        privateTabs.values.toList().forEach(::release)
+        privateIcons.clear()
+        privateContext?.let(runtime.storageController::clearDataForSessionContext)
+        privateContext = null
     }
 
     fun foreground(value: Boolean) {
@@ -142,7 +175,7 @@ internal class SessionPool(
             tab.session.containsFormData().accept({ tab.editedForm = it == true }, {})
         }
         tab.session.setActive(value)
-        runtime.webExtensionController.setTabActive(tab.session, value && (tab === active || tab === preview))
+        runtime.webExtensionController.setTabActive(tab.session, value && tab === active && tab.persist)
     }
 
     fun reconcile(sidebar: Sidebar) {
@@ -226,9 +259,10 @@ internal class SessionPool(
 
     fun trim(target: Int = 1) {
         limit = target
-        val remaining = sessions.values.count { !it.unloading } - target
+        val all = parked.values + sessions.values
+        val remaining = all.count { !it.unloading } - target
         if (remaining <= 0) return
-        val candidates = sessions.values.filter { !it.unloading && canUnload(it) }
+        val candidates = all.filter { !it.unloading && canUnload(it) }
             .sortedBy { it.editedForm }.take(remaining)
         for (tab in candidates) {
             if (!tab.session.isOpen || tab.crashed) {
@@ -239,10 +273,10 @@ internal class SessionPool(
             tab.session.flushSessionState()
             // Give Gecko time to report final scroll state and outstanding edits.
             main.postDelayed({
-                if (tab.unloading && sessions[tab.id] === tab) {
+                if (tab.unloading && owns(tab)) {
                     tab.unloading = false
-                    if (canUnload(tab) && sessions.size > limit &&
-                        (!tab.editedForm || sessions.size > limit + 2)) release(tab)
+                    val count = sessions.size + parked.size
+                    if (canUnload(tab) && count > limit && (!tab.editedForm || count > limit + 2)) release(tab)
                 }
             }, 400)
         }
@@ -253,7 +287,8 @@ internal class SessionPool(
     }
 
     private fun release(tab: LiveTab) {
-        sessions.remove(tab.id)
+        if (regular[tab.id] === tab) regular.remove(tab.id)
+        if (privateTabs[tab.id] === tab) privateTabs.remove(tab.id)
         if (visibleTabs[tab.id] === tab) visibleTabs = visibleTabs - tab.id
         permissions.leave(tab)
         if (active === tab) {
@@ -295,6 +330,8 @@ internal class SessionPool(
     }
 
     fun close() {
+        if (privateMode) usePrivate(false)
+        discardPrivate()
         unloadAll()
         application.alerts.allowed = null
         protection.release()
@@ -303,12 +340,16 @@ internal class SessionPool(
 
     private fun create(id: String, container: String?, page: Page, glance: Boolean = false): LiveTab {
         val settings = GeckoSessionSettings.Builder()
-            .usePrivateMode(recovery || glance)
-            .contextId(if (glance) id else container?.let { "zen-$it" })
-            .useTrackingProtection(protection.enabled)
+            .usePrivateMode(recovery || glance || privateMode)
+            .contextId(when {
+                glance -> id
+                privateMode -> checkNotNull(privateContext)
+                else -> container?.let { "zen-$it" }
+            })
+            .useTrackingProtection(privateMode || protection.enabled)
             .build()
         val session = GeckoSession(settings)
-        val tab = LiveTab(id, container, session, page, persist = !recovery && !glance)
+        val tab = LiveTab(id, container, session, page, persist = !recovery && !glance && !privateMode)
         applySite(tab, page.url)
         val delegate = Delegates(tab)
         session.navigationDelegate = delegate
@@ -349,7 +390,7 @@ internal class SessionPool(
         private val visible get() = live && preview == null && active === tab
 
         private fun changed(finished: Boolean = false) {
-            if (preview !== tab) events.pageChanged(tab.id, tab.page, finished)
+            if (live && preview !== tab) events.pageChanged(tab.id, tab.page, finished)
         }
 
         override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { tab.playing = true }
@@ -364,7 +405,11 @@ internal class SessionPool(
             hasUserGesture: Boolean,
         ) {
             val location = url?.let(Address::web) ?: return
-            if (!live) return
+            if (!live) {
+                // A background redirect cannot leave an address bar showing a different origin.
+                if (owns(tab) && location != tab.page.url) release(tab)
+                return
+            }
             applySite(tab, location)
             if (location == tab.page.url) return
             tab.page = Page(location)
@@ -373,6 +418,7 @@ internal class SessionPool(
 
         override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest):
             GeckoResult<AllowOrDeny>? {
+            if (!live) return GeckoResult.deny()
             val uri = request.uri
             if (uri == "about:blank" || uri.startsWith("blob:")) return null
             val url = Address.web(uri) ?: return GeckoResult.deny()
@@ -402,8 +448,13 @@ internal class SessionPool(
             // in the result. Attach its surface only on the following loop.
             val result = GeckoResult<GeckoSession>()
             main.post {
-                result.complete(child.session)
-                main.post { attachWindow(child, tab) }
+                if (sessions[id] !== child || !live) {
+                    if (owns(child)) release(child)
+                    result.complete(null)
+                } else {
+                    result.complete(child.session)
+                    main.post { attachWindow(child, tab) }
+                }
             }
             return result
         }
@@ -412,7 +463,7 @@ internal class SessionPool(
         override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { tab.forward = canGoForward }
 
         override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) {
-            if (live && tab.persist) journal.capture(tab, sessionState)
+            if (owns(tab) && tab.persist) journal.capture(tab, sessionState)
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {

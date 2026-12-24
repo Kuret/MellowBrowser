@@ -27,6 +27,7 @@ internal class Protection(
         }
     var enabled = true
         set(value) {
+            if (value == field) return
             field = value
             notifyBackground()
         }

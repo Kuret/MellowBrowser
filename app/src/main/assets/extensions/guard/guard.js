@@ -14,6 +14,7 @@ let enabled = true;
 let overrides = new Map();
 
 function protects(request) {
+  if (request.incognito) return true;
   // A nested frame must not be able to opt its embedding site out of filtering.
   const top = request.frameAncestors?.find(frame => frame.frameId === 0)?.url;
   const source = top || (request.frameId > 0 && request.parentFrameId !== 0

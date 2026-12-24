@@ -1,5 +1,6 @@
 // Keep site artwork local. Never query a third-party favicon service.
 (async () => {
+  if (browser.extension.inIncognitoContext) return;
   const links = Array.from(document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]'));
   const sources = [...links.map(link => link.href), new URL("/favicon.ico", location.origin).href];
   for (const source of [...new Set(sources)].slice(0, 5)) {

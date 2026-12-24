@@ -39,7 +39,17 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
     val postponed = mutableStateMapOf<String, String>()
     private var expected: Addon? = null
     private var closed = false
-    private var blocked = false
+    private var privateMode = false
+    private var disabled = false
+    private val blocked get() = disabled || privateMode
+
+    fun usePrivate(private: Boolean) {
+        privateMode = private
+        if (private) {
+            closePopup()
+            prompt?.answer?.invoke(false)
+        }
+    }
     val buttons = mutableStateMapOf<String, WebExtension.Action>()
     val anchors = mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
 
@@ -74,7 +84,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
 
     /** APP and USER are distinct Gecko flags. Recovery never enables a user-disabled extension. */
     suspend fun recovery(disable: Boolean, keepOff: Set<String> = emptySet()): Boolean {
-        blocked = true
+        disabled = true
         closePopup()
         prompt?.answer?.invoke(false)
         while (busy) delay(50)
@@ -94,7 +104,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
             val after = checkNotNull(controller.list().value()).filterNot { it.isBuiltIn }
             if (disable) check(after.none { it.metaData.enabled })
             else check(after.none { it.id in keepOff && it.metaData.enabled })
-            blocked = disable
+            disabled = disable
             refresh()
             true
         } catch (e: Exception) {
@@ -247,17 +257,18 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         return session
     }
 
-    override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession> =
-        GeckoResult.fromValue(makePage(extension, true, action = true))
+    override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
+        if (blocked || closed) null else GeckoResult.fromValue(makePage(extension, true, action = true))
 
     override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action) = onTogglePopup(extension, action)
 
     override fun onNewTab(source: WebExtension, createDetails: WebExtension.CreateTabDetails): GeckoResult<GeckoSession>? {
-        if (createDetails.url?.startsWith("moz-extension://") != true) return null
+        if (blocked || closed || createDetails.url?.startsWith("moz-extension://") != true) return null
         return GeckoResult.fromValue(makePage(source, false))
     }
 
     override fun onOpenOptionsPage(source: WebExtension) {
+        if (blocked || closed) return
         val uri = source.metaData.optionsPageUrl ?: return
         if (uri.startsWith("moz-extension://")) makePage(source, true).loadUri(uri)
     }

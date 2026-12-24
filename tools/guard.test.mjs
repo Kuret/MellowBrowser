@@ -32,6 +32,7 @@ test("guard cancels subresources on ad hosts and respects the protection switch"
   assert.equal(onRequest({type: "image"}).cancel, true);
   receive({enabled: false});
   assert.equal(onRequest({type: "script"}).cancel, false);
+  assert.equal(onRequest({type: "script", incognito: true}).cancel, true);
   receive({enabled: true});
   assert.equal(onRequest({type: "xmlhttprequest"}).cancel, true);
   receive({enabled: true, sites: {"news.example": false}});

@@ -38,12 +38,13 @@ internal fun BrowserModel.diagnosticText(): String = buildString {
     appendLine("Mellow Browser ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
     appendLine("Android API ${Build.VERSION.SDK_INT} · GeckoView $ENGINE_VERSION")
     appendLine("Profile · " + if (storageError) "Save failed" else "OK")
-    appendLine("Live tabs · ${pool.liveCount} · Target ${pool.limit}")
+    if (!privateMode) appendLine("Live tabs · ${pool.liveCount} · Target ${pool.limit}")
     appendLine("Startup · ${timing(metrics.startup)}")
     appendLine("First page paint · ${timing(metrics.firstPaint)}")
     appendLine("Last tab switch · ${timing(metrics.switch)}")
     appendLine("Zen Sync · " + when {
-        sync.suspended -> "Recovery mode"
+        recovering -> "Recovery mode"
+        sync.suspended -> "Paused"
         !sync.connected -> "Disconnected"
         sync.busy -> "Syncing"
         prefs.syncMode == SyncMode.PAUSED -> "Paused"

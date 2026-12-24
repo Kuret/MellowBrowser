@@ -66,8 +66,17 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         private set
     var storageError by mutableStateOf(false)
         private set
-    var profile by mutableStateOf(Profile())
+    private var regular by mutableStateOf(Profile())
+    private var ephemeral by mutableStateOf<Profile?>(null)
+    var privateMode by mutableStateOf(false)
         private set
+    val hasPrivate get() = ephemeral != null
+    val privateCount get() = ephemeral?.sidebar?.items?.values?.count { it.isTab } ?: 0
+    var profile: Profile
+        get() = if (privateMode) checkNotNull(ephemeral) else regular
+        private set(value) {
+            if (privateMode) ephemeral = value else regular = value
+        }
     val sidebar get() = profile.sidebar
     val prefs get() = profile.preferences
     private val journal = (application as MellowBrowser).journal
@@ -85,7 +94,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val catalog = ExtensionCatalog(viewModelScope)
     val addonUpdates = AddonUpdates(application, addons, viewModelScope)
     val library = (application as MellowBrowser).library
-    val sync = SyncCoordinator(application, viewModelScope, runtime, library, { profile }, { save(it) })
+    val sync = SyncCoordinator(application, viewModelScope, runtime, library, { regular }, ::saveSynced)
     var undo by mutableStateOf<Undo?>(null)
     var preserved by mutableStateOf<Profile?>(null)
         private set
@@ -94,7 +103,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     var recoveryFailed by mutableStateOf(false)
         private set
     val recovering get() = preserved != null || recoveryBusy
-    val sidebarPositions = SidebarPositions()
+    private val regularPositions = SidebarPositions()
+    private var privatePositions = SidebarPositions()
+    val sidebarPositions get() = if (privateMode) privatePositions else regularPositions
     var drawer by mutableStateOf(false)
     var docked by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
@@ -136,8 +147,70 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    // An in-flight sync may finish after changing windows. It only ever sees the regular profile.
+    private fun saveSynced(next: Profile) {
+        if (!privateMode) return save(next)
+        if (next != regular) {
+            regular = next
+            journal.retain(next)
+            store.write(next)
+        }
+    }
+
+    fun privateTabs(newTab: Boolean = false, url: String? = null) {
+        if (!ready || recovering || sync.signingIn != null) return
+        if (!privateMode) {
+            if (ephemeral == null) ephemeral = regular.preferences.privateSession()
+            switchWindow(true)
+        }
+        if (url != null) open(url)
+        else if (newTab || sidebar.active == null) showFinder()
+    }
+
+    fun regularTabs() {
+        if (!privateMode) return
+        switchWindow(false)
+        if (privateCount == 0) closePrivate()
+    }
+
+    fun closePrivate() {
+        if (privateMode) switchWindow(false)
+        pool.discardPrivate()
+        ephemeral = null
+        privatePositions = SidebarPositions()
+        dismiss()
+    }
+
+    private fun switchWindow(private: Boolean, resume: Boolean = true) {
+        sync.suspendSync(true)
+        sync.setForeground(false)
+        addonUpdates.foreground(false)
+        addons.usePrivate(private)
+        glances.clear()
+        panes.reset()
+        catalog.reset()
+        routing.clear()
+        dismiss()
+        undo = null
+        file?.body?.close()
+        file = null
+        switchStarted = 0L
+        pool.usePrivate(private)
+        privateMode = private
+        if (!resume) return
+        pool.configure(prefs.protect, profile.sites)
+        pool.reconcile(sidebar)
+        if (!private) {
+            sync.suspendSync(false)
+            sync.setForeground(foreground)
+            addonUpdates.foreground(foreground)
+        }
+    }
+
     fun enterRecovery() {
         if (recoveryBusy || !ready) return
+        if (privateMode) switchWindow(false, resume = false)
+        if (hasPrivate) closePrivate()
         val app = getApplication<MellowBrowser>()
         app.recoveryRequested = true
         recoveryBusy = true
@@ -200,9 +273,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     private fun save(next: Profile, reconcile: Boolean = true) {
         if (!ready || next == profile) return
-        if (preserved != null) {
+        if (preserved != null || privateMode) {
             profile = next
             if (reconcile) pool.reconcile(next.sidebar)
+            if (pageSearch?.tab !== pool.active) pageSearch = null
             return
         }
         if (profile.sidebar.items !== next.sidebar.items || profile.closed !== next.closed ||
@@ -219,10 +293,12 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         val updated = if (profile.checkpoint == null && next.removed.isNotEmpty())
             next.copy(removed = emptySet()) else next
         save(profile.copy(sidebar = updated), reconcile)
-        if (recordsChanged) sync.edited()
+        if (recordsChanged && !privateMode && !recovering) sync.edited()
     }
 
     fun configure(value: Preferences) {
+        if (privateMode && (value.rememberHistory || value.autofill || value.suggestKey != null ||
+            value.syncMode != SyncMode.PAUSED || value.syncTabs || value.syncHistory || value.syncBookmarks)) return
         if (sync.connected && (value.includeRegular != prefs.includeRegular ||
             value.firefoxEngines() != prefs.firefoxEngines())) return
         save(profile.copy(preferences = value), false)
@@ -250,6 +326,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun clearHost(host: String) {
+        if (privateMode) return
         val key = Address.siteKey(host) ?: return
         pool.icons.remove(key)
         save(profile.copy(icons = profile.icons - key), false)
@@ -259,7 +336,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     val combinedLibrary: Profile
         get() {
-            if (!sync.connected || profile.checkpoint == null) return profile
+            if (privateMode || !sync.connected || profile.checkpoint == null) return profile
             val remote = library.snapshot
             return profile.copy(
                 history = (remote.history + profile.history).distinctBy { it.url },
@@ -277,6 +354,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun bookmark(page: Page) {
+        if (privateMode) return
         val own = profile.bookmarks.any { it.url == page.url }
         val remote = library.snapshot.bookmarks.firstOrNull { it.page.url == page.url }
         when {
@@ -299,6 +377,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun forget(page: Page? = null) {
+        if (privateMode) return
         undo = null
         if (page == null) pool.clearHistory()
         save(profile.copy(
@@ -318,6 +397,11 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         val next = profile.closeTab(id)
         if (next == profile) return
         save(next)
+        if (privateMode) {
+            undo = null
+            if (privateCount == 0) closePrivate()
+            return
+        }
         sync.edited()
         val entry = next.closed.firstOrNull()?.takeIf { it.tab.id == id } ?: return
         undo = Undo("Tab closed") { reopen(entry) }
@@ -337,6 +421,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     fun clearSiteData() {
+        if (privateMode) return
         pool.icons.clear()
         save(profile.copy(icons = emptyMap()), false)
         runtime.storageController.clearData(StorageController.ClearFlags.SITE_DATA or
@@ -348,6 +433,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun foreground(value: Boolean) {
         foreground = value
         pool.foreground(value)
+        if (privateMode) return
         if (ready && !recovering) sync.setForeground(value)
         addonUpdates.foreground(ready && !recovering && value)
         if (ready && value && !recovering) updates.foreground()
@@ -392,6 +478,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
         if (recovering) return
         if (intent.action == WebAlerts.OPEN) {
+            if (privateMode) regularTabs()
             getApplication<MellowBrowser>().alerts.consume(intent, clicked = true)
             return
         }
@@ -452,7 +539,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun resetPin(id: String) {
         if (sidebar.items[id]?.pinned != true) return
         dismiss()
-        journal.forget(id)
+        if (!privateMode) journal.forget(id)
         change(sidebar.resetPin(id).select(id))
     }
 
