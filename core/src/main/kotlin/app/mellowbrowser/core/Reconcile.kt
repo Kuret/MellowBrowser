@@ -29,7 +29,7 @@ class SyncBlocked(
     val incoming: List<ZenRecord> = emptyList(),
     val outgoing: List<ZenRecord> = emptyList(),
 ) : Exception(reason.name) {
-    enum class Reason { SETUP, VERSION, RESET, DELETIONS, PARENT, DAMAGED, RACE, BACKOFF, AUTH, NETWORK }
+    enum class Reason { SETUP, VERSION, RESET, DELETIONS, PARENT, DAMAGED, RACE, BACKOFF, AUTH, NETWORK, STORAGE }
 }
 
 data class Changes(val upserts: Records = emptyMap(), val deletions: Set<String> = emptySet()) {

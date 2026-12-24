@@ -190,5 +190,6 @@ internal fun Reason.explanation() = when (this) {
     Reason.RACE -> "The sidebar changed during sync. Try again."
     Reason.BACKOFF -> "Mozilla asked us to wait. Try again later."
     Reason.AUTH -> "Mozilla couldn’t authorize this session. Try signing in again."
+    Reason.STORAGE -> "Couldn’t save your sidebar on this device. Check available storage before syncing again."
     Reason.NETWORK -> "Couldn’t reach the sync service. Check your connection and try again."
 }

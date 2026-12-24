@@ -135,7 +135,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val addonUpdates = AddonUpdates(application, addons, viewModelScope)
     val library = (application as MellowBrowser).library
     val passkeys = PasskeyRequest(::credentialDocument)
-    val sync = SyncCoordinator(application, viewModelScope, runtime, library, { regular }, ::saveSynced)
+    val sync = SyncCoordinator(application, viewModelScope, runtime, library, { regular }, ::saveSynced, store::awaitSaved)
     var undo by mutableStateOf<Undo?>(null)
     var preserved by mutableStateOf<Profile?>(null)
         private set

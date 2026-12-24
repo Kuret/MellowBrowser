@@ -17,6 +17,7 @@ internal class SyncCoordinator(
     val library: FirefoxLibrary,
     private val read: () -> Profile,
     private val save: (Profile) -> Unit,
+    private val awaitSaved: suspend () -> Unit,
 ) {
     private val account = MozillaAccount(context)
     var connected by mutableStateOf(account.connected())
@@ -30,6 +31,8 @@ internal class SyncCoordinator(
     var problem by mutableStateOf<SyncBlocked.Reason?>(null)
         private set
     private val archive = SidebarArchive(context)
+    private val exchange = SidebarExchange(read, save, awaitSaved, archive::remember)
+    @Volatile private var interruptions = 0L
     var snapshots by mutableStateOf(archive.list())
         private set
     var pending by mutableStateOf<PendingSidebar?>(null)
@@ -44,6 +47,7 @@ internal class SyncCoordinator(
     val delivery = TabDelivery(account, scope) { canDeliver }
 
     fun suspendSync(value: Boolean) {
+        if (value && !suspended) interruptions++
         suspended = value
         if (value) { queued?.cancel(); timer?.cancel(); delivery.reset() }
         else if (foreground) schedule(resumed = true)
@@ -239,47 +243,20 @@ internal class SyncCoordinator(
     }
 
     private suspend fun synchronize(refresh: Boolean, review: Boolean, fresh: Boolean): SyncCredentials {
+        val turn = interruptions
+        if (suspended) throw CancellationException()
         val prior = if (fresh) null else read().checkpoint
         val (client, remote, credentials) = withContext(Dispatchers.IO) {
             val credentials = account.credentials(refresh)
             val client = Storage.connect(Https, credentials)
             Triple(client, client.download(prior), credentials)
         }
-        val state = read()
-        val plan = withContext(Dispatchers.Default) {
-            Reconcile.plan(state.sidebar, prior, remote, credentials.keyId, state.preferences.includeRegular)
-        }
-        val outgoing = plan.outgoing(state.preferences.syncMode, preview = review || prior == null)
-        withContext(Dispatchers.IO) {
-            if (prior == null) {
-                archive.remember(state.sidebar, beforeImport = true)
-            } else if (plan.sidebar.items != state.sidebar.items || outgoing.size > 0) {
-                if (plan.changes.deletions.isNotEmpty()) {
-                    val last = Reconcile.plan(state.sidebar, null, RemoteSidebar(prior.engine,
-                        prior.records, emptySet(), "0"), prior.account, prior.includeRegular)
-                    archive.remember(last.sidebar)
-                }
-                archive.remember(state.sidebar)
-            }
-        }
-        // Never overwrite an edit made while merging a large desktop collection.
-        if (read().sidebar != state.sidebar) throw SyncBlocked(SyncBlocked.Reason.RACE)
-        if (suspended) throw CancellationException()
-        val now = System.currentTimeMillis()
-        val local = read()
-        val prefs = if (prior == null) local.preferences.copy(syncMode = SyncMode.DOWNLOAD) else local.preferences
-        save(plan.applyTo(local.copy(preferences = prefs), false, now))
+        val plan = exchange.apply(prior, remote, credentials.keyId, review, {
+            if (turn != interruptions) throw CancellationException()
+        }, client::upload)
         if (review) {
             reviewed = plan.sidebar
             pending = plan.pending()
-        }
-        if (outgoing.size > 0) {
-            withContext(Dispatchers.IO) { client.upload(outgoing) }
-            val live = read()
-            save(live.copy(
-                sidebar = live.sidebar.copy(removed = live.sidebar.removed - plan.changes.deletions),
-                checkpoint = plan.confirmed(now),
-            ))
         }
         return credentials
     }
@@ -320,12 +297,14 @@ internal class SyncCoordinator(
     private fun failure(e: Exception) = when (e) {
         is CancellationException -> throw e
         is SyncBlocked -> e.reason
+        is ProfileWriteFailure -> SyncBlocked.Reason.STORAGE
         is FxaException -> SyncBlocked.Reason.AUTH
         is IOException -> SyncBlocked.Reason.NETWORK
         else -> SyncBlocked.Reason.DAMAGED
     }
 
     fun close() {
+        interruptions++
         foreground = false
         cancelLogin()
         timer?.cancel()
