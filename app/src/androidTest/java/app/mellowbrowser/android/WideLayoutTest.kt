@@ -5,13 +5,61 @@ import androidx.compose.ui.geometry.Offset
 import app.mellowbrowser.core.WideSidebar
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.window.layout.FoldingFeature.Orientation
+import androidx.window.testing.layout.FoldingFeature
+import androidx.window.testing.layout.TestWindowLayoutInfo
+import androidx.window.testing.layout.WindowLayoutInfoPublisherRule
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class WideLayoutTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val posture = WindowLayoutInfoPublisherRule()
+    @get:Rule(order = 1) val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun changingHingeDirectionKeepsBothSessionsAndFinderInput() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>${it.drop(1)}</title>" }.use { site ->
+            try {
+                val a = ui.runOnIdle { model.open(site.origin + "/Left"); model.pool.active!! }
+                val b = ui.runOnIdle { model.open(site.origin + "/Right"); model.pool.active!! }
+                ui.runOnIdle { model.panes.add(a.id) }
+                ui.waitUntil(15_000) { model.pool.visibleTabs.size == 2 && a.page.title == "Left" && b.page.title == "Right" }
+                val vertical = ui.runOnIdle { FoldingFeature(ui.activity, size = 36, orientation = Orientation.VERTICAL) }
+                posture.overrideWindowLayoutInfo(TestWindowLayoutInfo(listOf(vertical)))
+                ui.waitForIdle()
+                ui.waitUntil(5000) { !model.docked }
+                ui.runOnIdle {
+                    val bounds = model.panes.bounds
+                    assertTrue(bounds.getValue(b.id).right <= vertical.bounds.left + 2)
+                    assertTrue(bounds.getValue(a.id).left >= vertical.bounds.right - 2)
+                }
+                ui.onNodeWithContentDescription("Address").performClick()
+                val finder = ui.onNodeWithContentDescription("Search or enter address")
+                finder.performTextReplacement("still typing")
+                val horizontal = ui.runOnIdle { FoldingFeature(ui.activity, size = 36, orientation = Orientation.HORIZONTAL) }
+                posture.overrideWindowLayoutInfo(TestWindowLayoutInfo(listOf(horizontal)))
+                ui.waitForIdle()
+                finder.assertIsFocused().assertTextContains("still typing")
+                ui.runOnIdle { model.dismiss() }
+                ui.waitForIdle()
+                ui.waitUntil(5000) { model.panes.bounds[a.id]?.top?.let { it >= horizontal.bounds.bottom - 2 } == true }
+                ui.runOnIdle { assertTrue(model.panes.bounds.getValue(b.id).bottom <= horizontal.bounds.top + 2) }
+                posture.overrideWindowLayoutInfo(TestWindowLayoutInfo())
+                ui.waitUntil(5000) { model.docked }
+                ui.runOnIdle {
+                    assertSame(a, model.pool.active)
+                    assertSame(b, model.pool.visibleTabs[b.id])
+                    assertTrue(a.session.isOpen && b.session.isOpen)
+                }
+            } finally {
+                ui.runOnIdle { model.panes.reset(); model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
 
     @androidx.test.filters.LargeTest
     @Test fun extensionActionsFollowTheAnchor() {
