@@ -12,6 +12,9 @@ data class Preferences(
     val rememberHistory: Boolean = true,
     val askForSpace: Boolean = true,
     val includeRegular: Boolean = false,
+    val syncBookmarks: Boolean = false,
+    val syncHistory: Boolean = false,
+    val syncTabs: Boolean = false,
     val protect: Boolean = true,
 )
 

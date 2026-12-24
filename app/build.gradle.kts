@@ -73,6 +73,9 @@ dependencies {
     implementation("org.mozilla.appservices:init_rust_components:162.0")
     implementation("org.mozilla.appservices:fxaclient:162.0")
     implementation("org.mozilla.appservices:viaduct:162.0")
+    implementation("org.mozilla.appservices:places:162.0")
+    implementation("org.mozilla.appservices:tabs:162.0")
+    implementation("org.mozilla.appservices:syncmanager:162.0")
     implementation("org.mozilla.components:lib-fetch-httpurlconnection:162.0.2")
 
     testImplementation("junit:junit:4.13.2")

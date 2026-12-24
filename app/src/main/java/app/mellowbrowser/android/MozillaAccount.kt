@@ -52,6 +52,9 @@ internal class MozillaAccount(context: Context) {
         return SyncCredentials(account.getTokenServerEndpointURL(), key.kid, token.token, key.k)
     }
 
+    @Synchronized
+    fun deviceId(): String = restore().getCurrentDeviceId()
+
     private fun restore(): FxaClient {
         client?.let { return it }
         initServices()
@@ -81,11 +84,11 @@ internal class MozillaAccount(context: Context) {
         client = null
     }
 
-    private companion object {
+    companion object {
         // Firefox for Android's public WebChannel OAuth configuration.
-        const val CLIENT_ID = "a2270f727f45f648"
-        const val REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob:oauth-redirect-webchannel"
-        const val SCOPE = "https://identity.mozilla.com/apps/oldsync"
+        private const val CLIENT_ID = "a2270f727f45f648"
+        private const val REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob:oauth-redirect-webchannel"
+        private const val SCOPE = "https://identity.mozilla.com/apps/oldsync"
 
         private val services by lazy {
             RustComponentsInitializer.init()
