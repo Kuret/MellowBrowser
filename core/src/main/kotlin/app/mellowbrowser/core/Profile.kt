@@ -105,18 +105,5 @@ data class Profile(
         else listOf(page) + bookmarks,
     )
 
-    fun suggestions(text: String): List<Suggestion> {
-        val query = text.trim()
-        if (query.isBlank()) return emptyList()
-        fun Page.matches() = title.contains(query, true) || url.contains(query, true)
-        val tabs = sidebar.items.values.asSequence().filter { it.isTab }.map {
-            Suggestion(sidebar.page(it), tabId = it.id)
-        }
-        val saved = bookmarks.asSequence().map { Suggestion(it, bookmark = true) }
-        val recent = history.asSequence().map { Suggestion(it) }
-        return (tabs + saved + recent).filter { it.page.matches() && Address.web(it.page.url) != null }
-            .distinctBy { it.page.url }.take(10).toList()
-    }
+    fun suggestions(text: String) = FinderIndex(this).search(text)
 }
-
-data class Suggestion(val page: Page, val tabId: String? = null, val bookmark: Boolean = false)
