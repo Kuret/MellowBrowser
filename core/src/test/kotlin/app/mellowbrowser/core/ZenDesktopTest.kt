@@ -55,6 +55,18 @@ class ZenDesktopTest {
         assertEquals(listOf("welcome", "guides", "routes", "today"), space.children)
         assertEquals(changed.spaces.map { it.id }, changes.upserts.getValue("layout").data["spaces"].strings())
         assertFalse("local.example" in changes.toString())
+    }
+
+    @Test fun desktopAppliesMobileDropsInsideNestedFolders() {
+        val first = start(false)
+        val home = first.sidebar.current
+        val changed = first.sidebar.editSpace(home, "Reading", "📚", null)
+            .drop(Drop(home, first.sidebar.spaces.last().id, Placement.AFTER))
+            .drop(Drop("welcome", "map", Placement.BEFORE))
+        val changes = Reconcile.plan(changed, first.beforeUpload, remote, "test", false).changes
+        assertEquals(setOf(home, "layout", "welcome", "cities"), changes.upserts.keys)
+        assertEquals(listOf("welcome", "map"), changes.upserts.getValue("cities").children)
+        assertEquals(listOf("guides", "routes", "today"), changes.upserts.getValue(home).children)
         // The optional desktop module test passes these records to Zen's actual applier.
         java.io.File("build/zen-apply.json").writeText(
             JsonArray(changes.upserts.values.map { it.wire() }).toString(),

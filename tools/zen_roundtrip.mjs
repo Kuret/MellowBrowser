@@ -34,6 +34,41 @@ const sidebar = {
 };
 const identities = [{name: "Studio", userContextId: 2, icon: "briefcase", color: "orange"}];
 const setSpaces = list => { sidebar.spaces = list; };
+
+// Represent just enough of a desktop window to exercise existing tabs moving
+// between folders. Append first, leaving the final order to Zen's applier.
+const elements = new Map();
+for (const folder of sidebar.folders) {
+  elements.set(folder.id, {
+    id: folder.id, label: folder.name, isZenFolder: true,
+    get group() { return elements.get(folder.parentId); },
+    get tabs() { return sidebar.tabs.filter(t => t.groupId === folder.id).map(t => elements.get(t.zenSyncId)); },
+    getAttribute: name => name === "zen-workspace-id" ? folder.workspaceId : null,
+    hasAttribute: () => false,
+    addTabs(incoming) {
+      for (const {tab} of incoming) {
+        const last = sidebar.tabs.findLast(t => t.groupId === folder.id);
+        tab.groupId = folder.id;
+        if (last) elements.get(last.zenSyncId).after(elements.get(tab.zenSyncId));
+      }
+    },
+  });
+}
+for (const tab of sidebar.tabs) {
+  elements.set(tab.zenSyncId, {
+    tab, id: tab.zenSyncId, pinned: tab.pinned, _zenPinnedInitialState: {entry: tab.entries[0]},
+    get group() { return elements.get(tab.groupId); },
+    get parentNode() { return this.group; },
+    hasAttribute: name => name === "zen-essential" && tab.zenEssential,
+    getAttribute: name => name === "zen-workspace-id" ? tab.zenWorkspace : null,
+    removeAttribute: name => assert.equal(name, "zenDefaultUserContextId"),
+    compareDocumentPosition(other) { return sidebar.tabs.indexOf(tab) > sidebar.tabs.indexOf(other.tab) ? 2 : 4; },
+    after(other) {
+      sidebar.tabs.splice(sidebar.tabs.indexOf(other.tab), 1);
+      sidebar.tabs.splice(sidebar.tabs.indexOf(tab) + 1, 0, other.tab);
+    },
+  });
+}
 const services = {
   ZenSessionStore: {getSidebarData: () => sidebar},
   ContextualIdentityService: {
@@ -46,7 +81,9 @@ const services = {
       gZenWindowSync: {propagateWorkspacesToAllWindows: setSpaces},
       gZenThemePicker: {onWorkspaceChange() {}},
       gZenFolders: {},
-      document: {getElementById: () => null},
+      document: {getElementById: id => elements.get(id)},
+      Node: {DOCUMENT_POSITION_PRECEDING: 2},
+      gBrowser: {isTab: item => !!item?.tab, zenHandleTabMove: (_, apply) => apply()},
     },
   },
   SessionSaver: {runDelayed() { sidebar.lastCollected++; }},
@@ -114,5 +151,7 @@ const after = new Map(project().map(entry => [entry.id, entry]));
 assert.deepEqual(after.get("layout").data.spaces, [studio, home]);
 assert.equal(after.get(home).data.name, "Reading");
 assert.equal(after.get(home).data.icon, "📚");
+assert.deepEqual(after.get("cities").data.children, ["welcome", "map"]);
+assert.equal(after.get("welcome").data.folderId, "cities");
 assert.deepEqual(after, expected);
 console.log("Zen round trip passed for %d records.", after.size);
