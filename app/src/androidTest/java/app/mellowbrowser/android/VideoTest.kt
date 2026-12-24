@@ -17,7 +17,7 @@ class VideoTest {
         ui.waitUntil(20_000) { model.ready }
         val original = model.sidebar
         TestSite {
-            """<title>Preparing</title><meta name="viewport" content="width=device-width">
+            """<title>Loading</title><meta name="viewport" content="width=device-width">
             <body style="height:100vh"><video id="screen" muted playsinline></video><script>
             const canvas = document.createElement('canvas');
             canvas.width = 320; canvas.height = 180;
@@ -27,6 +27,11 @@ class VideoTest {
             window.addEventListener("click", () => player.play());
             player.onplaying = () => document.title = "Silent test clip";
             player.srcObject = canvas.captureStream(12);
+            function ready() {
+                if (document.hidden || !document.hasFocus()) requestAnimationFrame(ready);
+                else requestAnimationFrame(() => { document.title = "Preparing"; });
+            }
+            requestAnimationFrame(ready);
             setInterval(() => {
                ctx.fillStyle = "#32465e"; ctx.fillRect(0,0,320,180);
                ctx.fillStyle = "#ffffff"; ctx.fillText("Frame " + Date.now(), 50, 80);
@@ -36,7 +41,7 @@ class VideoTest {
             try {
                 val tab = ui.runOnIdle { model.open(site.origin + "/movie"); model.pool.active!! }
                 ui.waitUntil(15_000) { tab.page.title == "Preparing" && tab.progress == 100 }
-                ui.onRoot().performTouchInput { click(center) }
+                tapWebPage()
                 ui.waitUntil(15_000) { tab.page.title == "Silent test clip" }
                 ui.onNodeWithContentDescription("Menu").performClick()
                 if (!video.supported) {
