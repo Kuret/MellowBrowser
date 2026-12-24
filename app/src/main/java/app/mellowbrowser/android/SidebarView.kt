@@ -184,7 +184,7 @@ internal fun SidebarContent(
                         val background = if (picked) appearance.selected else Tile
                         Box(Modifier.weight(1f).height(appearance.mod.tileHeight.dp).clip(SmallCorner).background(background)
                             .then(if (picked) Modifier.border(1.dp, Hairline, SmallCorner) else Modifier)
-                            .then(gestures.target(tab.id, Area.TILE) { actions(tab.id) })
+                            .dragTarget(gestures, tab.id, Area.TILE) { actions(tab.id) }
                             .clickable(role = Role.Tab) { select(tab.id) }
                             .semantics { contentDescription = tab.label; selected = picked },
                             contentAlignment = Alignment.Center) {
@@ -202,7 +202,7 @@ internal fun SidebarContent(
             }
             item {
                 Row(Modifier.fillMaxWidth().heightIn(min = 45.dp).clip(SmallCorner)
-                    .then(gestures.target(current, Area.HEADER))
+                    .dragTarget(gestures, current, Area.HEADER)
                     .clickable { actions(sidebar.current) }.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SpaceMark(sidebar.space)
@@ -217,7 +217,7 @@ internal fun SidebarContent(
                 RailRow(
                     title = item.label, picked = picked, strong = isFolder, depth = row.depth,
                     state = if (isFolder) (if (expanded) "Expanded" else "Collapsed") else null,
-                    click = { select(item.id) }, target = gestures.target(item.id, Area.ROW) { actions(item.id) },
+                    click = { select(item.id) }, modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
                     reset = if (canReset(item)) ({ reset(item.id) }) else null,
                 ) {
                     if (isFolder) Symbol(if (expanded) Glyph.OpenFolder else Glyph.Folder, Soft, 20.dp)
@@ -236,7 +236,7 @@ internal fun SidebarContent(
             items(tabs, key = { "tab-" + it.id }) { item ->
                 RailRow(
                     title = item.label, picked = item.id == active, click = { select(item.id) },
-                    target = gestures.target(item.id, Area.ROW) { actions(item.id) },
+                    modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
                     remove = if (item.id == active && sidebar.canRemove(item.id)) ({ close(item.id) }) else null,
                 ) { SiteMark(item.url, item.icon, icons[Address.host(item.url)]) }
             }
@@ -252,7 +252,7 @@ internal fun SidebarContent(
                 items(spaces, key = { it.id }) { space ->
                     val picked = space.id == sidebar.current
                     Box(Modifier.size(44.dp).clip(SmallCorner).background(if (picked) LocalAppearance.current.selected else Color.Transparent)
-                        .then(gestures.target(space.id, Area.SPACE) { actions(space.id) })
+                        .dragTarget(gestures, space.id, Area.SPACE) { actions(space.id) }
                         .clickable(role = Role.Tab) { select(space.id) }
                         .semantics { selected = picked; contentDescription = space.label },
                         contentAlignment = Alignment.Center) { SpaceMark(space) }
@@ -266,11 +266,11 @@ internal fun SidebarContent(
 @Composable
 private fun RailRow(
     title: String, picked: Boolean, strong: Boolean = false, depth: Int = 0, state: String? = null,
-    click: () -> Unit, target: Modifier, reset: (() -> Unit)? = null, remove: (() -> Unit)? = null, icon: @Composable () -> Unit,
+    click: () -> Unit, modifier: Modifier, reset: (() -> Unit)? = null, remove: (() -> Unit)? = null, icon: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(SmallCorner)
         .background(if (picked) LocalAppearance.current.selected else Color.Transparent)
-        .then(target).clickable(role = if (strong) Role.Button else Role.Tab, onClick = click)
+        .then(modifier).clickable(role = if (strong) Role.Button else Role.Tab, onClick = click)
         .semantics { selected = picked; if (state != null) stateDescription = state }
         .heightIn(min = 44.dp).padding(start = (10 + 16 * depth.coerceAtMost(5)).dp),
         verticalAlignment = Alignment.CenterVertically) {

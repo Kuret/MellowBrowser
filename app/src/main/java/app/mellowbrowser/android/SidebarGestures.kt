@@ -22,11 +22,11 @@ import kotlin.math.roundToInt
 
 internal enum class Area { SPACE, TILE, ROW, HEADER }
 
-private data class Target(val id: String, val area: Area)
+internal data class Target(val id: String, val area: Area)
 
 /** Hit test the currently laid-out rows. The drag survives recycling of its original LazyColumn item. */
 internal class SidebarGestures {
-    private val bounds = mutableMapOf<Target, Rect>()
+    val bounds = mutableMapOf<Target, Rect>()
     var origin = Offset.Zero
     var listBounds = Rect.Zero
     var stripBounds = Rect.Zero
@@ -63,27 +63,27 @@ internal class SidebarGestures {
         val candidate = Drop(from, key.id, placement)
         if (preview != candidate) preview = candidate.takeIf { sidebar.drop(it) !== sidebar }
     }
+}
 
-    @Composable
-    fun target(id: String, area: Area, hold: (() -> Unit)? = null): Modifier {
-        val key = remember(id, area) { Target(id, area) }
-        DisposableEffect(key) { onDispose { bounds.remove(key) } }
-        return Modifier.onGloballyPositioned { bounds[key] = it.boundsInRoot() }
-            .semantics { if (hold != null) onLongClick("More actions") { hold(); true } }
-            .drawWithContent {
-                drawContent()
-                val drop = preview
-                if (source == id && area != Area.HEADER) drawRect(Color.White.copy(alpha = .09f))
-                if (drop?.target == id && (area != Area.HEADER || drop.placement == Placement.INSIDE)) {
-                    val stroke = 3.dp.toPx()
-                    val atEnd = drop.placement == Placement.AFTER
-                    if (drop.placement == Placement.INSIDE) drawRect(Peach.copy(alpha = .25f))
-                    else if (area == Area.SPACE || area == Area.TILE) {
-                        drawRect(Peach, Offset(if (atEnd) size.width - stroke else 0f, 0f), Size(stroke, size.height))
-                    } else drawRect(Peach, Offset(0f, if (atEnd) size.height - stroke else 0f), Size(size.width, stroke))
-                }
+@Composable
+internal fun Modifier.dragTarget(gestures: SidebarGestures, id: String, area: Area, hold: (() -> Unit)? = null): Modifier {
+    val key = remember(id, area) { Target(id, area) }
+    DisposableEffect(gestures, key) { onDispose { gestures.bounds.remove(key) } }
+    return onGloballyPositioned { gestures.bounds[key] = it.boundsInRoot() }
+        .semantics { if (hold != null) onLongClick("More actions") { hold(); true } }
+        .drawWithContent {
+            drawContent()
+            val drop = gestures.preview
+            if (gestures.source == id && area != Area.HEADER) drawRect(Color.White.copy(alpha = .09f))
+            if (drop?.target == id && (area != Area.HEADER || drop.placement == Placement.INSIDE)) {
+                val stroke = 3.dp.toPx()
+                val atEnd = drop.placement == Placement.AFTER
+                if (drop.placement == Placement.INSIDE) drawRect(Peach.copy(alpha = .25f))
+                else if (area == Area.SPACE || area == Area.TILE) {
+                    drawRect(Peach, Offset(if (atEnd) size.width - stroke else 0f, 0f), Size(stroke, size.height))
+                } else drawRect(Peach, Offset(0f, if (atEnd) size.height - stroke else 0f), Size(size.width, stroke))
             }
-    }
+        }
 }
 
 @Composable
