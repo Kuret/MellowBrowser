@@ -9,6 +9,7 @@ import org.mozilla.geckoview.*
 
 internal class LiveTab(val id: String, val container: String?, val session: GeckoSession, initial: Page,
     val persist: Boolean = true) {
+    var document = Any()
     var page by mutableStateOf(initial)
     var progress by mutableIntStateOf(100)
     var secure by mutableStateOf(false)
@@ -284,6 +285,7 @@ internal class SessionPool(
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
+            tab.document = Any()
             permissions.leave(tab)
             tab.secure = false
             tab.progress = 1

@@ -24,7 +24,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.*
 import app.mellowbrowser.core.Address
 import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoView
 import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
@@ -180,7 +179,7 @@ private fun BrowserLayout(model: BrowserModel, tab: LiveTab?, full: Boolean) {
                     when {
                         tab == null -> Welcome(model.sync.connected, { model.showFinder() }, { model.panel = Panel.Sync })
                         tab.failed -> ErrorPage(tab) { model.pool.retry(tab) }
-                        else -> WebSurface(tab.session)
+                        else -> WebSurface(tab.session, tab, model.prefs.autofill)
                     }
                     if (tab != null && tab.progress < 100) {
                         LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth().height(2.dp))
@@ -226,17 +225,12 @@ private fun Modifier.edgeSwipe(right: Boolean, anywhere: Boolean = false, action
     }
 
 @Composable
-private fun WebSurface(session: GeckoSession) {
+internal fun WebSurface(session: GeckoSession, tab: LiveTab? = null, autofill: Boolean = true) {
     AndroidView(
         modifier = Modifier.fillMaxSize(),
-        factory = { context -> GeckoView(context).apply { setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) } },
-        update = { view ->
-            if (view.session !== session) {
-                view.releaseSession()
-                view.setSession(session)
-            }
-        },
-        onRelease = { it.releaseSession() },
+        factory = ::PageView,
+        update = { it.bind(session, tab, autofill) },
+        onRelease = PageView::unbind,
     )
 }
 

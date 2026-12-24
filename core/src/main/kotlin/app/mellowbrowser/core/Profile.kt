@@ -9,6 +9,7 @@ data class Preferences(
     val rightSide: Boolean = true,
     val railWidth: Int = 260,
     val search: SearchEngine = SearchEngine.DUCK,
+    val autofill: Boolean = true,
     val rememberHistory: Boolean = true,
     val askForSpace: Boolean = true,
     val separateEssentials: Boolean = true,

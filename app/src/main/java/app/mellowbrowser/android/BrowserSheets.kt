@@ -14,6 +14,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
     val close = { model.panel = null }
     when (panel) {
         Panel.Menu -> BrowserMenu(model, close)
+        Panel.Passwords -> PasswordManagers(model, close)
         Panel.Settings -> SettingsSheet(model, close)
         Panel.Sync -> SyncSheet(model, close)
         Panel.SyncPreview -> SyncPreview(model)
@@ -125,6 +126,7 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             ChoiceLine(engine.label, engine == prefs.search) { model.configure(prefs.copy(search = engine)) }
         }
         Line()
+        Option("Password managers", Glyph.Locked) { model.panel = Panel.Passwords }
         Option("Desktop sites", Glyph.Terminal) { model.panel = Panel.DesktopSites }
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }

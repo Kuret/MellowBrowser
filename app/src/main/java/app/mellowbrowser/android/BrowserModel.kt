@@ -17,6 +17,7 @@ internal sealed interface Panel {
     data object Sync : Panel
     data object SyncPreview : Panel
     data object Settings : Panel
+    data object Passwords : Panel
     data object Protection : Panel
     data object Site : Panel
     data object DesktopSites : Panel
