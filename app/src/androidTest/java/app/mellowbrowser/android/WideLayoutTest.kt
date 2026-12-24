@@ -13,6 +13,11 @@ import org.junit.runner.RunWith
 class WideLayoutTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @androidx.test.filters.LargeTest
+    @Test fun extensionActionsFollowTheAnchor() {
+        checkPopup(ui, ui.activity.model, wide = true) { ui.activityRule.scenario.recreate() }
+    }
+
     @Test fun resizingAndCollapsingTheSidebarSurvivesRecreation() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

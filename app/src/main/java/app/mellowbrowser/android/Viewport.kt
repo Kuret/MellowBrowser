@@ -15,7 +15,7 @@ import androidx.window.layout.WindowInfoTracker
 import app.mellowbrowser.core.*
 import kotlin.math.roundToInt
 
-internal data class Viewport(val area: AreaDp, val openHeight: Int, val fold: Fold?) {
+internal data class Viewport(val area: AreaDp, val openHeight: Int, val fold: Fold?, val origin: Offset) {
     val safe = fold?.regions(area)?.maxBy { it.area } ?: area
 }
 
@@ -48,7 +48,7 @@ internal fun BrowserViewport(content: @Composable BoxScope.() -> Unit) {
             (WindowInsets.ime.getBottom(density) - WindowInsets.navigationBars.getBottom(density))
                 .coerceAtLeast(0).toDp().value.roundToInt()
         }
-        CompositionLocalProvider(LocalViewport provides Viewport(screen, screen.height + keyboard, fold)) { content() }
+        CompositionLocalProvider(LocalViewport provides Viewport(screen, screen.height + keyboard, fold, offset)) { content() }
     }
 }
 

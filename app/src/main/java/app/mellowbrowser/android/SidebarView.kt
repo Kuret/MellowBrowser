@@ -98,9 +98,12 @@ private fun ExtensionStrip(addons: Addons, onOpen: () -> Unit) {
     if (active.isEmpty()) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        for (extension in active) {
-            val action = addons.buttons[extension.id] ?: continue
-            Box(Modifier.size(48.dp, 36.dp).clip(SmallCorner).background(Tile)
+        for (extension in active) key(extension.id) {
+            val action = addons.buttons.getValue(extension.id)
+            DisposableEffect(extension.id) { onDispose { addons.anchors.remove(extension.id) } }
+            Box(Modifier.size(48.dp, 36.dp).onGloballyPositioned {
+                addons.anchors[extension.id] = it.boundsInWindow()
+            }.clip(SmallCorner).background(Tile)
                 .clickable(onClickLabel = extension.metaData.name) { onOpen(); action.click() },
                 Alignment.Center) {
                 ExtensionMark(extension, action)

@@ -7,7 +7,7 @@ import org.json.JSONObject
 import org.mozilla.geckoview.*
 
 internal class ExtensionPrompt(val name: String, val permissions: List<String>, val answer: (Boolean) -> Unit)
-internal class ExtensionPage(val title: String, val session: GeckoSession)
+internal class ExtensionPage(val id: String, val title: String, val session: GeckoSession, val action: Boolean)
 
 /** Install on demand from Mozilla's catalog. Gecko verifies the downloaded XPI. */
 internal class Addons(private val runtime: GeckoRuntime, private val scope: CoroutineScope) :
@@ -25,6 +25,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         private set
     private var expected: String? = null
     val buttons = mutableStateMapOf<String, WebExtension.Action>()
+    val anchors = mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
 
     init {
         controller.promptDelegate = this
@@ -156,7 +157,7 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
         if (session == null && !extension.isBuiltIn) buttons[extension.id] = action
     }
 
-    private fun makePage(extension: WebExtension, open: Boolean): GeckoSession {
+    private fun makePage(extension: WebExtension, open: Boolean, action: Boolean = false): GeckoSession {
         closePopup()
         val session = GeckoSession()
         session.contentDelegate = object : GeckoSession.ContentDelegate {
@@ -165,12 +166,12 @@ internal class Addons(private val runtime: GeckoRuntime, private val scope: Coro
             }
         }
         if (open) session.open(runtime)
-        popup = ExtensionPage(extension.metaData.name ?: extension.id, session)
+        popup = ExtensionPage(extension.id, extension.metaData.name ?: extension.id, session, action)
         return session
     }
 
     override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession> =
-        GeckoResult.fromValue(makePage(extension, true))
+        GeckoResult.fromValue(makePage(extension, true, action = true))
 
     override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action) = onTogglePopup(extension, action)
 

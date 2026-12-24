@@ -125,8 +125,9 @@ private fun BrowserWindow(model: BrowserModel) {
             !model.ready -> if (!model.storageError) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { MellowMark(104.dp) }
             }
-            login != null -> SecondaryPage("accounts.firefox.com", login.session, model.sync::cancelLogin)
-            popup != null -> SecondaryPage(popup.title, popup.session, model.addons::closePopup)
+            login != null -> BrowserViewport {
+                SafeOverlay { Column { SecondaryPage("accounts.firefox.com", login.session, model.sync::cancelLogin) } }
+            }
             else -> BrowserViewport {
                 Box(Modifier.fillMaxSize()) {
                     BrowserCanvas(model, tab, full)
@@ -167,12 +168,13 @@ private fun BrowserWindow(model: BrowserModel) {
                             }, remote = remote, scan = { model.finder = null; model.panel = Panel.Scan() }) }
                     }
                     model.glances.current?.let { preview -> key(preview) { SafeOverlay { GlanceCard(model, preview) } } }
+                    if (popup != null) key(popup) { ExtensionPopup(model, popup) }
                 }
                 val panel = model.panel
                 val prompt = model.pool.prompts.current
                 val permission = model.addons.prompt
                 when {
-                    model.glances.current != null -> Unit
+                    popup != null || model.glances.current != null -> Unit
                     permission != null -> key(permission) { PermissionSheet(permission) }
                     panel != null -> key(panel) { BrowserSheets(model, panel) }
                     model.links.pending != null -> AppLinkSheet(model.links, model.links.pending!!)
