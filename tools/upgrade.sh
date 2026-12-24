@@ -2,19 +2,28 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+autofill=false
+testClass=UpgradeTest
+if [[ ${1:-} == --autofill ]]; then
+    autofill=true
+    testClass=AutofillApiTest
+    shift
+fi
 published=false
 if [[ ${1:-} == --published ]]; then
     published=true
     shift
-    : "${1:?Specify an earlier published release tag}"
+    : "${1:?Specify a published release tag}"
 fi
-previous="${1:-$(git tag -l 'v*' --sort=-version:refname | head -1)}"
-[[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+if [[ $published == true || $autofill != true ]]; then
+    previous="${1:-$(git tag -l 'v*' --sort=-version:refname | head -1)}"
+    [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/apks"
 if [[ $published == true ]]; then
-    # This optional test runs the real updater in a fresh emulator with ARM translation.
+    # The published ARM64 app runs on a fresh emulator with ARM translation.
     apk="$stage/apks/previous.apk"
     tools="$ANDROID_HOME/build-tools/37.0.0"
     curl --fail --show-error --silent --location --proto '=https' --retry 2 -o "$apk" \
@@ -25,6 +34,9 @@ if [[ $published == true ]]; then
     "$tools/aapt" dump badging "$apk" > "$stage/info"
     grep -Fq "package: name='app.mellowbrowser.android'" "$stage/info"
     grep -Fq "versionName='${previous#v}'" "$stage/info"
+elif [[ $autofill == true ]]; then
+    ./gradlew --console=plain :app:assembleSmoke
+    cp app/build/outputs/apk/smoke/app-smoke.apk "$stage/apks/previous.apk"
 else
     mkdir "$stage/previous"
     commit=$(git rev-parse --verify "refs/tags/$previous^{commit}")
@@ -40,7 +52,9 @@ else
     done
 fi
 ./gradlew --console=plain :upgrade:phoneDebugAndroidTest --rerun \
-    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" \
+    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" "-PautofillTest=$autofill" \
+    "-Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.upgrade.$testClass" \
+    "-Pandroid.testInstrumentationRunnerArguments.autofill=$autofill" \
     "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}" \
     -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 
@@ -49,5 +63,5 @@ import xml.etree.ElementTree as ET
 path = "upgrade/build/outputs/androidTest-results/managedDevice/debug/phone/TEST-phone.xml"
 tests = list(ET.parse(path).iter("testcase"))
 if len(tests) != 1 or any(tests[0].find(tag) is not None for tag in ("skipped", "failure", "error")):
-    raise SystemExit("Expected the APK upgrade test to run successfully")
+    raise SystemExit("Expected the APK test to run successfully")
 PY

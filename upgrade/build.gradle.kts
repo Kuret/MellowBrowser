@@ -19,7 +19,7 @@ android {
     testOptions.managedDevices.localDevices.create("phone") {
         device = "Pixel 6"
         apiLevel = 35
-        systemImageSource = if (published) "google" else "aosp-atd"
+        systemImageSource = if (published || providers.gradleProperty("autofillTest").orNull == "true") "google" else "aosp-atd"
         testedAbi = "x86_64"
     }
     compileOptions {
