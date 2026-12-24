@@ -1,0 +1,121 @@
+# Moving Mellow Browser to GeckoView
+
+Research snapshot, December 24, 2026.
+
+## Decision
+
+Mellow Browser uses GeckoView directly. The Android app owns the sidebar,
+Finder, session lifecycle, settings and extension controls. Mozilla supplies
+the web engine, account client and standard Firefox Sync engines. A separate
+Kotlin module implements Zen’s sidebar protocol.
+
+This keeps the app’s own source under the MIT license. Browser behavior
+that a Firefox fork would inherit becomes our responsibility. Examples include
+window creation, handling downloads and prompts, releasing inactive tabs,
+presenting extension permissions and keeping Gecko up to date.
+
+## What the other browsers demonstrate
+
+[Sideraven](https://github.com/Dweep4269/sideraven/tree/6a12deb0467a5dd5507d3b140c2ef1aabc5de9b2)
+starts from Iceraven, a Firefox for Android fork. It isolates its
+[sidebar host](https://github.com/Dweep4269/sideraven/blob/6a12deb0467a5dd5507d3b140c2ef1aabc5de9b2/app/src/main/java/pt/dweep/sideraven/SidebarHost.kt)
+and keeps explicit integration points in upstream files.
+It has its own [Zen sync runner](https://github.com/Dweep4269/sideraven/blob/6a12deb0467a5dd5507d3b140c2ef1aabc5de9b2/app/src/main/java/pt/dweep/sideraven/sync/ZenSyncRunner.kt).
+This makes upstream changes easier to locate. Each upstream update still
+requires maintaining a complete mobile browser fork.
+
+[Déjà Vu](https://dejavubrowser.com/) started from
+[Firefox for Android, also called Fenix](https://github.com/by-architect/Dejavu/tree/f58abd727b44b947044f00fe0d591f07863a48e7).
+Its [Spaces engine](https://github.com/by-architect/Dejavu/blob/f58abd727b44b947044f00fe0d591f07863a48e7/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/dejavu/sync/SpacesSyncEngine.kt),
+[container storage](https://github.com/by-architect/Dejavu/blob/f58abd727b44b947044f00fe0d591f07863a48e7/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/dejavu/containers/DejavuContainerStorage.kt)
+and [uBlock Origin integration](https://github.com/by-architect/Dejavu/blob/f58abd727b44b947044f00fe0d591f07863a48e7/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/dejavu/browser/UBlockOrigin.kt)
+show how much of this experience lives in the app around Gecko.
+
+Both projects use MPL 2.0. A direct fork would retain the licenses and source
+obligations on those files. The earlier Mellow had an AGPL codebase and a
+Flutter bridge. This project starts with new Kotlin and JavaScript files
+and uses the published Mozilla libraries. See the [MPL FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)
+and [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+## Sidebar and Finder
+
+The same Compose sidebar docks on wide displays and opens over the page on
+narrow ones. The current space owns its selection and folder expansion.
+Essentials occupy a compact grid above the space name, pinned tabs and
+folders. Regular tabs sit below the divider and New Tab button.
+
+[Zen’s address bar styles](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/common/styles/zen-omnibox.css)
+and [design tokens](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/tokens/components/urlbar.tokens.json)
+inform Finder’s floating surface, fine outline, 62 dp input row and 244 dp
+results limit. The layout uses the space remaining above the Android keyboard.
+A blank field shows no history. Matching open tabs come first.
+
+Only visited tabs need a [GeckoSession](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.html).
+A pool keeps up to six live at once. Each tab’s container GUID maps to a
+Gecko context. A new window inherits the opener’s context before Gecko opens
+the child session. A local HTTP test checks both cookie inheritance and
+isolation in another container.
+
+## Two sync paths
+
+The [Mozilla account client](https://github.com/mozilla/application-services/tree/v162.0/components/fxa-client)
+handles OAuth, PKCE and scoped keys. A private Gecko session limits sign-in
+to Mozilla’s account origin. A built-in WebExtension passes account status,
+link confirmation and the returned OAuth code and state through the WebChannel.
+The app checks the sender, top frame, origin, session and pending state.
+It uses the public [Firefox for Android client configuration](https://github.com/mozilla-firefox/firefox/blob/main/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/FxaServer.kt).
+The availability and naming of that client depend on Mozilla.
+
+**Firefox Sync.** Mozilla’s [Sync Manager](https://github.com/mozilla/application-services/tree/v162.0/components/sync_manager)
+runs the optional Places and remote tabs engines. Only explicitly selected
+engines participate. The app supplies an empty set of changes to account-wide
+engine choices. A user can sync open tabs through Firefox independently of
+including regular tabs in the Zen sidebar.
+
+**Zen Sync.** Desktop Zen defines a [version 3 Spaces engine](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/sync/ZenSpacesSync.sys.mjs),
+a [record model](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/sync/ZenSpacesSyncModel.sys.mjs)
+and [rules for applying records](https://github.com/zen-browser/desktop/blob/77ebce8eda35a5ee6ce422364bdb8511f6cca5fe/src/zen/sync/ZenSpacesSyncApplier.sys.mjs).
+The stock Kotlin Sync Manager has no Spaces engine. The core module uses the
+[Sync 1.5 storage API](https://mozilla-services.readthedocs.io/en/latest/storage/apis-1.5.html)
+and [storage format 5](https://mozilla-services.readthedocs.io/en/latest/sync/storageformat5.html)
+for this collection. The app expects an initialized desktop sidebar.
+
+The first import backs up the old sidebar and sends no Spaces records.
+Subsequent syncs compare the last confirmed state with the local and remote
+records. A desktop edit wins if both sides changed the same property. Concurrent
+additions to lists are combined. Unknown fields, container definitions, live
+folder configuration and split records survive a round trip.
+
+Only explicit removals can produce deletion records. Large removals, a changed
+account, an incompatible engine version, missing parents and unexpected
+collection resets stop the write. Conditional requests protect paginated
+reads and uploads from racing edits. These checks reduce risk. A sync service
+cannot serve as a backup of a previous good state.
+
+## Blocking and extensions
+
+Gecko’s strict protection uses its tracking classifiers and isolates
+third-party cookies. A small built-in extension blocks subrequests to a
+short list of ad hosts. This filter has no cosmetic rules. Users who want
+broader coverage can install uBlock Origin from Mozilla Add-ons.
+
+[GeckoView’s WebExtension API](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/consumer/web-extensions.html)
+handles installation, signature verification, toolbar actions and extension
+pages. Android compatibility in the catalog is a first check. Some extensions
+depend on browser features outside the current app.
+
+## Verification boundary
+
+Unit tests exercise authenticated records, conflict resolution, deletion
+limits, conditional writes and local-only tab handling with synthetic data.
+Android tests cover real Gecko sessions, popup containers, site icons, Keystore,
+native Places storage, Finder, repeated external links and the extension bridge.
+A separate test APK exercises the optimized browser without test hooks.
+Network tests also check Mozilla’s public sign-in handshake and installation,
+launch and removal of uBlock Origin in an isolated emulator.
+
+The tests do not sign in to a personal account or modify a live Zen profile.
+A complete signed-in round trip with desktop Zen remains to be verified.
+Use a disposable test profile and follow the
+[Firefox Sync client terms](https://mozilla-services.readthedocs.io/en/latest/tos.html)
+for integration testing. Multiple-account tests require a local server.
