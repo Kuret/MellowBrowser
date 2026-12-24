@@ -119,6 +119,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun BrowserWindow(model: BrowserModel) {
+    model.startupIssue?.let { issue ->
+        StartupRecovery(issue, model.sync.snapshots, model::retryOpen)
+        return
+    }
     if (model.recovering) {
         RecoveryPane(model)
         return
@@ -150,11 +154,9 @@ private fun BrowserWindow(model: BrowserModel) {
     }
     Column(Modifier.fillMaxSize().background(Ink).windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (model.privateMode && !full) PrivateBar(model)
-        if (model.storageError) {
-            Note(if (model.ready) "Couldn’t save changes on this device." else "Couldn’t open the encrypted browser profile.", Danger)
-        }
+        if (model.ready && model.storageError) Note("Couldn’t save changes on this device.", Danger)
         when {
-            !model.ready -> if (!model.storageError) {
+            !model.ready -> {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { MellowMark(104.dp) }
             }
             login != null -> BrowserViewport {

@@ -68,6 +68,10 @@ internal class SyncCoordinator(
         if (!paused) sync() else timer?.cancel()
     }
 
+    suspend fun startupBackup(entry: Snapshot): Profile = withContext(Dispatchers.IO) {
+        archive.recover(entry, connected)
+    }
+
     fun restore(entry: Snapshot) {
         if (busy || suspended) return
         busy = true

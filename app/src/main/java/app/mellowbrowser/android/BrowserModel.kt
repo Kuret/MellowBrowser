@@ -83,8 +83,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val pendingIntents = ArrayDeque<BrowserRequest>()
     var ready by mutableStateOf(false)
         private set
-    private var readError by mutableStateOf(false)
-    val storageError get() = readError || store.failed
+    var startupIssue by mutableStateOf<StartupIssue?>(null)
+        private set
+    val storageError get() = startupIssue != null || store.failed
     private var regular by mutableStateOf(Profile())
     private var ephemeral by mutableStateOf<Profile?>(null)
     var privateMode by mutableStateOf(false)
@@ -165,17 +166,45 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     var file by mutableStateOf<WebResponse?>(null)
         private set
 
-    init {
+    init { openProfile() }
+
+    fun retryOpen(backup: Snapshot?) {
+        val problem = startupIssue ?: return
+        if (ready) return
+        if (backup != null) {
+            if (problem == StartupIssue.LOCKS || backup !in sync.snapshots) return
+            if (locks.restricted) return locks.request { retryOpen(backup) }
+        }
+        openProfile(backup)
+    }
+
+    private fun openProfile(backup: Snapshot? = null) {
+        val application = getApplication<MellowBrowser>()
+        startupIssue = null
         viewModelScope.launch {
-            val loaded = try {
-                locks.load()
-                withContext(Dispatchers.IO) { store.read() }
+            var issue = StartupIssue.LOCKS
+            val opened = try {
+                if (backup == null) {
+                    locks.load()
+                    issue = StartupIssue.PROFILE
+                    store.open()
+                } else {
+                    issue = StartupIssue.RESTORE
+                    store.open({ sync.startupBackup(backup) }) { !locks.restricted }
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                readError = true
+                locks.lock()
+                startupIssue = issue
                 return@launch
             }
+            val loaded = opened.profile
             journal.load()
+            if (opened.restored) {
+                pendingIntents.clear()
+                journal.clear()
+                locks.lock()
+            }
             journal.retain(loaded)
             profile = loaded
             if (application.recoveryRequested) {

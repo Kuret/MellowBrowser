@@ -117,7 +117,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
             Section("Local sidebar backups")
             Note("Restoring a backup pauses all sync. Cookies and browsing history stay as they are.", Muted)
             for (record in sync.snapshots) {
-                val stamp = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(record.at))
+                val stamp = record.timestamp()
                 Option(if (record.slot == 0) "Before import" else "Sidebar backup", Glyph.Clock, stamp, enabled = !sync.busy) {
                     model.panel = Panel.Confirm("Replace this sidebar with the copy saved on $stamp? Mellow will keep a copy of your current sidebar.", "Restore") {
                         model.panel = Panel.Sync

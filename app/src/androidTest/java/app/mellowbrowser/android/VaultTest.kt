@@ -2,7 +2,8 @@ package app.mellowbrowser.android
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.mellowbrowser.core.Profile
+import app.mellowbrowser.core.*
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
@@ -42,6 +43,37 @@ class VaultTest {
             assertThrows(IllegalArgumentException::class.java) { vault.load() }
         } finally {
             vault.clear()
+        }
+    }
+
+    @Test fun restoringAnUnreadableProfileStartsWithNoOpenPagesOrUploads() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = SidebarArchive(context, "rescue-")
+        val vault = Vault(context, "rescue-profile")
+        val file = File(context.noBackupFilesDir, "rescue-profile.gcm")
+        try {
+            val first = Sidebar.fresh().open("https://example.org/")
+            val id = first.active!!.id
+            val saved = first.move(id, Shelf.PINNED).navigate(id, "https://example.org/path", "Away")
+            archive.remember(saved.copy(removed = setOf("deleted")))
+            val entry = archive.list().single()
+            file.writeBytes(byteArrayOf(1, 2))
+            ProfileStore({ Profile.read(checkNotNull(vault.load())) }) { vault.save(it.encode()) }.use { store ->
+                val opened = store.open({ archive.recover(entry, true) }) { true }
+                val state = opened.profile
+                assertTrue(opened.restored)
+                assertEquals(SyncMode.PAUSED, state.preferences.syncMode)
+                assertNull(state.checkpoint)
+                assertNull(state.sidebar.active)
+                assertTrue(state.sidebar.visitedPins.isEmpty())
+                assertTrue(state.sidebar.removed.isEmpty())
+                assertEquals(saved.items, state.sidebar.items)
+                assertEquals(state, Profile.read(vault.load()!!))
+                assertEquals(SyncMode.DOWNLOAD, archive.recover(entry, false).preferences.syncMode)
+            }
+        } finally {
+            vault.clear()
+            archive.clear()
         }
     }
 

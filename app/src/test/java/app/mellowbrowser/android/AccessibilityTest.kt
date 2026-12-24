@@ -67,6 +67,22 @@ class AccessibilityTest {
         assertEquals(id, reset)
     }
 
+    @Test fun startupRecoveryHidesBackupsUntilLocksAreReadableAndRequiresConfirmation() {
+        var problem by mutableStateOf(StartupIssue.LOCKS)
+        val chosen = Snapshot(1, 2000L)
+        val attempts = mutableListOf<Snapshot?>()
+        ui.setContent { LargeText { StartupRecovery(problem, listOf(chosen)) { attempts += it } } }
+        ui.onNodeWithText("Sidebar backup").assertDoesNotExist()
+        ui.onNodeWithText("Try again").assertTarget().performScrollTo().performClick()
+        ui.runOnIdle { assertNull(attempts.single()); problem = StartupIssue.PROFILE }
+        ui.onNodeWithText("Sidebar backup").performScrollTo().performClick()
+        ui.onNodeWithText("Cancel").performScrollTo().performClick()
+        ui.runOnIdle { assertNull(attempts.single()) }
+        ui.onNodeWithText("Sidebar backup").performScrollTo().performClick()
+        ui.onNodeWithText("Replace profile").assertTarget().performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(listOf(null, chosen), attempts) }
+    }
+
     @Test fun keyboardAndLargeTextWorkInFinder() {
         var closed = false
         val profile = Profile(bookmarks = listOf(Page("https://example.org", "Reading list")))

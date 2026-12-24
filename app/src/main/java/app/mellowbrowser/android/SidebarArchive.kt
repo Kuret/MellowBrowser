@@ -24,6 +24,11 @@ internal class SidebarArchive(context: Context, prefix: String = "") {
         return Profile.read(checkNotNull(vault.load())).sidebar.copy(removed = emptySet())
     }
 
+    fun recover(entry: Snapshot, connected: Boolean): Profile {
+        val saved = read(entry)
+        return Profile().restoreSidebar(saved.copy(selected = emptyMap(), visitedPins = emptyMap()), connected)
+    }
+
     @Synchronized
     fun remember(sidebar: Sidebar, beforeImport: Boolean = false) {
         val existing = list()
