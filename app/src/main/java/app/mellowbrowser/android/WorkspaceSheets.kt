@@ -88,6 +88,22 @@ internal fun MoveSheet(model: BrowserModel, request: Panel.Move, close: () -> Un
         LaunchedEffect(Unit) { close() }
         return
     }
+    if (item.kind == "folder") {
+        Sheet(if (request.toFolder) "Move to folder" else "Move to space", close) {
+            val candidates = if (request.toFolder) listOf(state.space) + state.pins(true).map { it.item }
+                .filter { it.kind == "folder" } else state.spaces
+            for (target in candidates) {
+                val drop = Drop(item.id, target.id, Placement.INSIDE)
+                if (state.drop(drop) == state) continue
+                Option(if (target == state.space && request.toFolder) "Top level" else target.label,
+                    if (target.kind == "space") Glyph.RailRight else Glyph.Folder) {
+                    model.drop(drop)
+                    close()
+                }
+            }
+        }
+        return
+    }
     Sheet(if (request.toFolder) "Move to folder" else "Move to space", close) {
         if (request.toFolder) {
             Option("Pinned tabs", Glyph.Pin) { model.move(item.id, Shelf.PINNED) }
@@ -133,14 +149,15 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                 else {
                     Option("Rename folder", Glyph.Edit) { model.panel = Panel.Label(id) }
                     Option("New subfolder", Glyph.Folder) { model.panel = Panel.Label(parent = item.id) }
+                    Option("Move to folder", Glyph.Folder) { model.panel = Panel.Move(id, toFolder = true) }
+                    if (state.spaces.size > 1) Option("Move to space", Glyph.RailRight) { model.panel = Panel.Move(id) }
                 }
             }
             "tab" -> {
                 Note(Address.host(state.page(item).url).ifBlank { "Desktop tab" }, Muted)
                 if (item.pinned && state.page(item).url != item.url) {
                     Option("Return to pinned page", Glyph.Reload) {
-                        model.change(state.resetPin(id))
-                        model.select(id)
+                        model.resetPin(id)
                     }
                 }
                 if (!split) {
@@ -175,10 +192,10 @@ internal fun WorkspaceActions(model: BrowserModel, id: String, close: () -> Unit
                 Line()
                 Row(Modifier.fillMaxWidth()) {
                     Box(Modifier.weight(1f)) {
-                        Option("Earlier", Glyph.Up, enabled = earlier !== state) { model.change(earlier); close() }
+                        Option("Earlier", Glyph.Up, enabled = earlier !== state) { model.applyMove(earlier); close() }
                     }
                     Box(Modifier.weight(1f)) {
-                        Option("Later", Glyph.Down, enabled = later !== state) { model.change(later); close() }
+                        Option("Later", Glyph.Down, enabled = later !== state) { model.applyMove(later); close() }
                     }
                 }
             }

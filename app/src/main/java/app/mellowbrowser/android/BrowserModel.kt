@@ -419,6 +419,32 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun resetPin(id: String) {
+        if (sidebar.items[id]?.pinned != true) return
+        dismiss()
+        journal.forget(id)
+        change(sidebar.resetPin(id).select(id))
+    }
+
+    fun drop(request: Drop) {
+        val before = sidebar
+        val after = before.drop(request)
+        if (after != before) applyMove(after)
+    }
+
+    fun applyMove(after: Sidebar) {
+        val before = sidebar
+        if (before == after) return
+        val undoMove = UndoMove(before, after)
+        val checkpoint = profile.checkpoint
+        change(after)
+        undo = Undo("Moved") {
+            val restored = if (checkpoint == profile.checkpoint) undoMove.apply(sidebar) else null
+            if (restored != null) change(restored)
+            else notice("The sidebar changed. Move the item again to adjust its position.")
+        }
+    }
+
     fun move(id: String, shelf: Shelf, owner: String = sidebar.current, folder: String? = null) {
         fun apply() {
             panel = null
