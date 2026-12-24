@@ -111,6 +111,7 @@ private fun Sidebar.descendantsOf(root: ZenRecord): Set<String>? {
 class UndoMove(before: Sidebar, after: Sidebar) {
     private val moved = before.items.filter { (id, item) -> item != after.items[id] }
     private val expected = after.items.filterKeys { it in moved }
+    private val created = after.items.filterKeys { it !in before.items }
     private val originalSelection = before.selected
     private val selection = after.selected
     private val previous = before.current
@@ -119,6 +120,11 @@ class UndoMove(before: Sidebar, after: Sidebar) {
 
     fun apply(state: Sidebar): Sidebar? {
         val updated = state.items.toMutableMap()
+        for ((id, item) in created) {
+            if (item.kind != "folder" || updated[id] != item ||
+                updated.values.any { it.folder == id && it.id !in moved }) return null
+            updated.remove(id)
+        }
         var visited = state.visitedPins
         for ((id, was) in moved) {
             val now = updated[id] ?: return null
