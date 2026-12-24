@@ -28,6 +28,7 @@ data class Preferences(
     val syncTabs: Boolean = false,
     val protect: Boolean = true,
     val stripParameters: Boolean = true,
+    val rejectCookies: Boolean = false,
     val containers: ContainerRules = ContainerRules(),
     val tints: Map<String, Tint> = emptyMap(),
     val mod: MellowMod = MellowMod(),
@@ -42,6 +43,7 @@ data class SiteSettings(
     val linkApp: String? = null,
     val protection: Boolean? = null,
     val desktop: Boolean? = null,
+    val keepBanners: Boolean = false,
 )
 
 @Serializable

@@ -65,8 +65,17 @@ internal class Protection(
         port?.postMessage(JSONObject().put("enabled", enabled).put("sites", JSONObject(overrides)))
     }
 
-    fun attach(session: GeckoSession, onIcon: (String, Bitmap, String) -> Unit) {
+    fun attach(session: GeckoSession, allowRejection: (String) -> Boolean, onIcon: (String, Bitmap, String) -> Unit) {
         val addon = extension ?: return
+        session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
+            override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any> {
+                val url = Address.web(sender.url)
+                val allowed = !released && nativeApp == "mellowConsent" && sender.session === session &&
+                    session.isOpen && !session.settings.usePrivateMode && sender.isTopLevel &&
+                    sender.webExtension.id == ID && url != null && allowRejection(url)
+                return GeckoResult.fromValue(allowed)
+            }
+        }, "mellowConsent")
         session.webExtensionController.setMessageDelegate(addon, object : WebExtension.MessageDelegate {
             override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
                 if (sender.session !== session || !sender.isTopLevel || sender.webExtension.id != ID) return null

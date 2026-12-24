@@ -201,6 +201,13 @@ private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
             "Let Gecko remove known tracking IDs when you follow a link to another site.") {
             model.configure(prefs.copy(stripParameters = it))
         }
+        SwitchOption("Reject optional cookies", prefs.rejectCookies,
+            "Choose Reject all on supported OneTrust and Cookiebot banners. Mellow leaves other choices to you.") {
+            model.configure(prefs.copy(rejectCookies = it))
+        }
+        if (prefs.rejectCookies && model.pool.protection.available == false) {
+            Note("Cookie banner handling couldn’t start.", Danger)
+        }
         if (prefs.protect && model.pool.protection.available == false) {
             Note("The extra ad filter couldn’t start. Tracking protection is still on.", Danger)
         }

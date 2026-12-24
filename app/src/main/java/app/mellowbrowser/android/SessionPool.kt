@@ -107,7 +107,10 @@ internal class SessionPool(
 
     private fun attach(tab: LiveTab) {
         if (!tab.persist) return
-        protection.attach(tab.session) { origin, bitmap, data ->
+        protection.attach(tab.session, allowRejection = { url ->
+            rejectCookies && foreground && active === tab && preview == null && !privateMode &&
+                Address.origin(url) == Address.origin(tab.page.url) && sites[Address.domain(url)]?.keepBanners != true
+        }) { origin, bitmap, data ->
             val host = Address.host(origin)
             if (sessions[tab.id] === tab && host == Address.host(tab.page.url) && host.isNotEmpty()) {
                 icons[host] = bitmap
@@ -118,9 +121,11 @@ internal class SessionPool(
     }
 
     private var sites: Map<String, SiteSettings> = emptyMap()
+    private var rejectCookies = false
 
     fun configure(prefs: Preferences, choices: Map<String, SiteSettings>) {
         sites = choices
+        rejectCookies = prefs.rejectCookies
         if (!privateMode) {
             protection.overrides = sites.mapNotNull { (host, site) -> site.protection?.let { host to it } }.toMap()
             protection.enabled = prefs.protect

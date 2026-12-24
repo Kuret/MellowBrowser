@@ -35,6 +35,11 @@ internal fun SiteSheet(model: BrowserModel, close: () -> Unit) {
             if (site.protection == null) "Using your default setting." else "Saved for $host.") {
             model.setSite(host, site.copy(protection = it))
         }
+        if (model.prefs.rejectCookies) {
+            SwitchOption("Reject optional cookies", !site.keepBanners, "On supported banners for $host.") {
+                model.setSite(host, site.copy(keepBanners = !it))
+            }
+        }
         if (tab.protected) Note("Requests blocked by tracking protection · ${tab.blocked}", Muted)
         if (site.protection != null) Option("Use default protection", Glyph.Reload) {
             model.setSite(host, site.copy(protection = null))
