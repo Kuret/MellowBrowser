@@ -145,6 +145,50 @@ class TemporaryContainerTest {
         }
     }
 
+    @Test fun privateSignInSurvivesMemoryPressureBeforeAnotherGlance() {
+        val browser = model
+        TestSite(page = ::fixture).use { site ->
+            ui.runOnIdle { browser.open(site.origin + "/setRegular") }
+            loaded("/setRegular empty empty")
+            ui.runOnIdle { browser.privateTabs(url = site.origin + "/setPrivate") }
+            val first = loaded("/setPrivate empty empty")
+            // Reopening the parked URL must not sign us back in.
+            ui.runOnIdle { first.session.loadUri(site.origin + "/saved") }
+            loaded("/saved Private Private")
+            ui.runOnIdle {
+                browser.regularTabs()
+                browser.pool.trim(1)
+            }
+            ui.waitUntil(10_000) { ui.runOnUiThread { first.eviction?.isActive != true } }
+            val preview = ui.runOnIdle {
+                assertTrue(first.session.isOpen)
+                assertFalse(first.onScreen)
+                browser.glances.show(site.origin + "/setGlance")
+                browser.glances.current!!
+            }
+            ui.waitUntil(15_000) { preview.page.title == "/setGlance empty empty" && preview.progress == 100 }
+            ui.runOnIdle { preview.session.loadUri(site.origin + "/article") }
+            ui.waitUntil(15_000) { preview.page.title == "/article Glance Glance" }
+            ui.runOnIdle {
+                // Even with a priority hint, Android can reclaim a parked renderer.
+                first.session.close()
+                first.session.contentDelegate!!.onKill(first.session)
+                browser.glances.openPrivate(preview)
+            }
+            loaded("/article Private Private")
+            ui.runOnIdle {
+                assertFalse(preview.session.isOpen)
+                assertFalse(first.session.isOpen)
+            }
+            assertEmpty(preview.id, site.origin, privateMode = true)
+            ui.runOnIdle {
+                browser.closePrivate()
+                browser.privateTabs(url = site.origin + "/new")
+            }
+            loaded("/new empty empty")
+        }
+    }
+
     @Test fun editRulesThenOverrideAChoiceForOneNewTab() {
         val browser = model
         TestSite(page = ::fixture).use { site ->

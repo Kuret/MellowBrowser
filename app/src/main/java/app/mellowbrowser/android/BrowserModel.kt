@@ -311,12 +311,12 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun privateTabs(newTab: Boolean = false, url: String? = null) {
         if (!ready || recovering || sync.signingIn != null) return
+        if (url != null && Address.web(url) == null) return
         if (!privateMode) {
             if (ephemeral == null) ephemeral = regular.preferences.privateSession()
-            switchWindow(true)
-        }
-        if (url != null) open(url)
-        else if (newTab || sidebar.active == null) showFinder()
+            switchWindow(true, openingUrl = url)
+        } else if (url != null) open(url)
+        if (url == null && (newTab || sidebar.active == null)) showFinder()
     }
 
     fun regularTabs() {
@@ -334,7 +334,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         dismiss()
     }
 
-    private fun switchWindow(private: Boolean, resume: Boolean = true) {
+    private fun switchWindow(private: Boolean, resume: Boolean = true, openingUrl: String? = null) {
         sync.suspendSync(true)
         sync.setForeground(false)
         addonUpdates.foreground(false)
@@ -352,7 +352,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (!resume) return
         if (!private) pool.containers.configure(profile)
         pool.configure(prefs, profile.sites)
-        pool.reconcile(sidebar)
+        // Open the requested page directly without waking the previous private tab.
+        if (openingUrl == null) pool.reconcile(sidebar) else open(openingUrl)
         glances.windowChanged()
         if (!private) {
             sync.suspendSync(false)

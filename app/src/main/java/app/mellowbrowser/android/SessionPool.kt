@@ -88,6 +88,7 @@ internal class SessionPool(
     private val regular = linkedMapOf<String, LiveTab>()
     private val privateTabs = linkedMapOf<String, LiveTab>()
     private var privateContext: String? = null
+    private var parkedPrivate: LiveTab? = null
     private var privateMode by mutableStateOf(false)
     private val sessions get() = if (privateMode) privateTabs else regular
     private val parked get() = if (privateMode) regular else privateTabs
@@ -95,6 +96,8 @@ internal class SessionPool(
     var recovery = false
     var preview by mutableStateOf<LiveTab?>(null)
         private set
+    private var retiringPreview: LiveTab? = null
+    private val previewTimeout = Runnable { finishPreview() }
     private val memory = application.getSystemService(ActivityManager::class.java)
     var limit by mutableIntStateOf(1)
         private set
@@ -172,7 +175,10 @@ internal class SessionPool(
     /** Park the previous window without sharing its active document or prompt delegates. */
     fun usePrivate(value: Boolean) {
         if (privateMode == value) return
-        closePreview(resume = false)
+        finishPreview()
+        // Android may have reclaimed the last parked private renderer during Glance.
+        val lastPrivate = value && privateContext != null && privateTabs.values.none { it.session.isOpen }
+        closePreview(resume = false, waitForPrivatePage = lastPrivate)
         prompts.dismiss()
         prompts.owner = null
         events.cancelLink()
@@ -183,6 +189,15 @@ internal class SessionPool(
         application.playback.owner?.tab?.let(application.playback::detach)
         // Stop capture, playback and any fullscreen documents before switching windows.
         sessions.values.filter { it.grants.isNotEmpty() || it.playing || it.fullscreen }.forEach(::release)
+        // Gecko drops all private cookies when its last private session closes. Keep
+        // one of the user's tabs inactive while the private window is parked.
+        if (value) {
+            parkedPrivate?.session?.takeIf { it.isOpen }?.setPriorityHint(GeckoSession.PRIORITY_DEFAULT)
+            parkedPrivate = null
+        } else {
+            parkedPrivate = privateTabs.values.lastOrNull { it.session.isOpen }
+            parkedPrivate?.session?.setPriorityHint(GeckoSession.PRIORITY_HIGH)
+        }
         if (value && privateContext == null) privateContext = "private-" + java.util.UUID.randomUUID()
         privateMode = value
     }
@@ -352,7 +367,8 @@ internal class SessionPool(
             memory.isLowRamDevice, info.lowMemory)
     }
 
-    private fun canUnload(tab: LiveTab) = tab.id !in visibleTabs && tab !== active && !tab.playing && !tab.inPicture && !tab.fullscreen && tab.grants.isEmpty()
+    private fun canUnload(tab: LiveTab) = tab.id !in visibleTabs && tab !== active && tab !== parkedPrivate &&
+        !tab.playing && !tab.inPicture && !tab.fullscreen && tab.grants.isEmpty()
 
     fun trim(target: Int = 1) {
         limit = target
@@ -399,6 +415,7 @@ internal class SessionPool(
 
     private fun release(tab: LiveTab) {
         tab.eviction?.cancel()
+        if (tab === parkedPrivate) parkedPrivate = null
         application.video.release(tab)
         application.playback.detach(tab)
         if (regular[tab.id] === tab) regular.remove(tab.id)
@@ -429,15 +446,34 @@ internal class SessionPool(
         tab.session.loadUri(url)
     }
 
-    fun closePreview(resume: Boolean = true) {
+    fun closePreview(resume: Boolean = true, waitForPrivatePage: Boolean = false) {
         val tab = preview ?: return
         preview = null
-        if (tab.session.isOpen) tab.session.close()
-        runtime.storageController.clearDataForSessionContext(tab.id)
+        finishPreview()
+        retiringPreview = tab
+        if (waitForPrivatePage && tab.session.isOpen) {
+            // Gecko opens the destination asynchronously. Closing its last private
+            // window in the meantime would erase the user's other private cookies.
+            // Stop and clear Glance now, then close it once Gecko starts the new page.
+            activate(tab, false)
+            tab.session.stop()
+            tab.session.purgeHistory()
+            runtime.storageController.clearDataForSessionContext(tab.id)
+            main.postDelayed(previewTimeout, 5_000)
+        } else finishPreview()
         if (resume) visibleTabs.values.forEach { activate(it, foreground) }
     }
 
+    private fun finishPreview() {
+        val tab = retiringPreview ?: return
+        retiringPreview = null
+        main.removeCallbacks(previewTimeout)
+        if (tab.session.isOpen) tab.session.close()
+        runtime.storageController.clearDataForSessionContext(tab.id)
+    }
+
     fun unloadAll() {
+        finishPreview()
         closePreview(resume = false)
         prompts.dismiss()
         sessions.values.toList().forEach(::release)
@@ -663,6 +699,7 @@ internal class SessionPool(
         }
 
         override fun onPageStart(session: GeckoSession, url: String) {
+            if (active === tab) finishPreview()
             application.video.release(tab)
             stopMedia()
             tab.loadStarted = android.os.SystemClock.elapsedRealtime()
@@ -705,6 +742,7 @@ internal class SessionPool(
         }
 
         override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
+            if (active === tab) finishPreview()
             if (live) {
                 val location = uri?.let(Address::web)
                 if (location != null) {
