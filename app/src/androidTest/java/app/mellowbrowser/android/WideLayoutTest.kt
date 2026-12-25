@@ -268,6 +268,7 @@ class WideLayoutTest {
             ui.onNodeWithText("Example Domain").assertIsSelected()
             menu.performClick()
             ui.onNodeWithText("Settings").performScrollTo().performClick()
+            ui.onNodeWithText("Appearance and layout").performScrollTo().performClick()
             ui.onNodeWithText("Show on the right").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Dismiss").performClick()
             assertTrue(menu.fetchSemanticsNode().boundsInRoot.center.x < width/2)

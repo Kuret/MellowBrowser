@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.mellowbrowser.core.*
-import kotlin.math.roundToInt
 
 @Composable
 internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
@@ -29,6 +28,7 @@ internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
         Panel.Downloads -> DownloadsSheet(model, close)
         Panel.Updates -> UpdatesSheet(model, close)
         Panel.Settings -> SettingsSheet(model, close)
+        is Panel.SettingsPage -> SettingsPage(model, panel.section, close)
         Panel.Search -> SearchSettings(model, close)
         is Panel.Scan -> ScanQr(model, panel, close)
         is Panel.Scanned -> ScannedLink(model, panel, close)
@@ -176,64 +176,6 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         Line()
         OpenDocumentOption(model)
         if (tab != null && current != null) DocumentActions(model, tab, close)
-    }
-}
-
-@Composable
-private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
-    val prefs = model.prefs
-    Sheet("Settings", close) {
-        Option("Zen Sync", Glyph.Sync, if (model.sync.connected) "Connected" else "Connect your Mozilla account") {
-            model.child(Panel.Sync)
-        }
-        Line()
-        Option("Bottom toolbar", Glyph.Settings) { model.child(Panel.Toolbar) }
-        Option("Gestures and keyboard", Glyph.Settings) { model.child(Panel.Controls) }
-        Section("Sidebar")
-        Option("Space locks", Glyph.Locked) { model.child(Panel.Locks) }
-        Option("Space preferences", Glyph.Settings, model.sidebar.space.label) { model.child(Panel.Defaults(model.sidebar.current)) }
-        Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.child(Panel.Appearance(model.sidebar.current)) }
-        SwitchOption("Reduce motion", prefs.reduceMotion) { model.configure(prefs.copy(reduceMotion = it)) }
-        SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
-        SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
-            model.configure(prefs.copy(separateEssentials = it))
-        }
-        val width = rememberSliderState(prefs.railWidth.toFloat(), steps = 15, trackRange = 220f..380f)
-        Section("Width · ${width.value.roundToInt()} dp")
-        Slider(width, onValueChange = { width.value = it }, modifier = Modifier.padding(horizontal = 12.dp),
-            onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
-        WideSidebarChoices(model)
-        Section("Incoming links")
-        Option("Link rules", Glyph.Grid, "Choose where links open for each domain.") { model.child(Panel.Rules) }
-        SwitchOption("Preview links in Glance", prefs.glanceFirst,
-            "Preview links from other apps before choosing a space. Closing a preview discards its cookies.") {
-            model.configure(prefs.copy(glanceFirst = it))
-        }
-        Option("Glance controls", Glyph.Grid, "Choose how to open, keep and dismiss previews.") { model.child(Panel.GlanceSettings) }
-        SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.",
-            enabled = !prefs.glanceFirst) {
-            model.configure(prefs.copy(askForSpace = it))
-        }
-        Line()
-        Option("Search", Glyph.Find, prefs.defaultEngine.label) { model.child(Panel.Search) }
-        Line()
-        Option("Password managers", Glyph.Locked) { model.child(Panel.Passwords) }
-        Option("Desktop sites", Glyph.Terminal) { model.child(Panel.DesktopSites) }
-        Option("Temporary containers", Glyph.Clock, prefs.containers.mode.label) { model.child(Panel.Containers) }
-        SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
-        Option("Protection", Glyph.Shield) { model.child(Panel.Protection) }
-        Option("Extensions", Glyph.Addon) { model.child(Panel.Extensions) }
-        if (!model.privateMode && !model.recovering) {
-            Option("Transfer settings", Glyph.OpenFolder) { model.child(Panel.Transfer()) }
-        }
-        Option("Diagnostics", Glyph.Info) { model.child(Panel.Diagnostics) }
-        Option("Recovery mode", Glyph.Shield, "Start with a blank tab and extensions disabled.") {
-            model.panel = Panel.Confirm("Pause sync and start recovery mode? Your current session will be saved.", "Start") {
-                model.enterRecovery()
-            }
-        }
-        Option("Browser updates", Glyph.Reload, BuildConfig.VERSION_NAME) { model.child(Panel.Updates) }
-        Option("About Mellow Browser", Glyph.Info) { model.child(Panel.About) }
     }
 }
 

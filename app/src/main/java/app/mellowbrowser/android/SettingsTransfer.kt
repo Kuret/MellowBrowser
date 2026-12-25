@@ -57,7 +57,7 @@ private fun describeChanges(old: Preferences, new: Preferences): List<Pair<Strin
         is SwipeAction -> any.title
         WideSidebar.OPEN -> "Keep sidebar open"
         WideSidebar.RAIL -> "Collapse to icons"
-        WideSidebar.HIDDEN -> "Swipe in from the edge"
+        WideSidebar.HIDDEN -> "Hide sidebar"
         GlanceAction.TAB -> "Open a new tab"
         GlanceAction.PIN -> "Pin to this space"
         GlanceAction.BACKGROUND -> "Open in the background"

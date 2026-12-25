@@ -25,6 +25,7 @@ internal sealed interface Panel {
     data object Downloads : Panel
     data object Updates : Panel
     data object Settings : Panel
+    data class SettingsPage(val section: SettingsSection) : Panel
     data object Locks : Panel
     data object Rules : Panel
     data object GlanceSettings : Panel
@@ -253,7 +254,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     }
 
     private fun sensitive(value: Panel): Boolean = when (value) {
-        Panel.Menu, Panel.Settings, Panel.Locks, Panel.Updates, Panel.About, Panel.Toolbar, Panel.Controls,
+        Panel.Menu, Panel.Settings, is Panel.SettingsPage, Panel.Locks, Panel.Updates, Panel.About, Panel.Toolbar, Panel.Controls,
         Panel.GlanceSettings, is Panel.Transfer, is Panel.PickSpace -> false
         is Panel.TabHistory -> locked(value.tab.id)
         is Panel.Reader -> locked(value.tab.id)

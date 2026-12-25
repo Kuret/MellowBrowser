@@ -49,11 +49,11 @@ class SettingsNavigationTest {
         try {
             choose("Search")
             choose("Add search engine")
-            ui.onNodeWithContentDescription("Previous page").performClick()
+            ui.onNode(hasContentDescription("Back") and hasAnyAncestor(isDialog())).performClick()
             ui.runOnIdle { assertEquals(Panel.Search, model.panel) }
             ui.onNode(isDialog()).performTouchInput { click(Offset(3f, centerY)) }
             ui.runOnIdle { assertEquals(Panel.Settings, model.panel) }
-            ui.onNodeWithContentDescription("Previous page").assertDoesNotExist()
+            ui.onNode(hasContentDescription("Back") and hasAnyAncestor(isDialog())).assertDoesNotExist()
         } finally { ui.runOnIdle { model.dismiss() } }
     }
 
@@ -68,6 +68,59 @@ class SettingsNavigationTest {
             ui.runOnIdle { assertEquals(Panel.Protection, model.panel) }
             pressBack()
             ui.runOnIdle { assertEquals(Panel.Settings, model.panel) }
+        } finally { ui.runOnIdle { model.dismiss() } }
+    }
+
+    @Test fun theSettingsIndexGroupsControlsOffTheLandingPage() {
+        val model = settings()
+        try {
+            ui.onNodeWithText("Show on the right").assertDoesNotExist()
+            ui.onNodeWithText("Remember history").assertDoesNotExist()
+            ui.onNodeWithText("Browser updates").assertExists()
+            ui.onNodeWithText("Zen Sync").assertExists()
+            choose("Appearance and layout")
+            ui.onNodeWithText("Hide bottom toolbar").performScrollTo().assertIsDisplayed()
+        } finally { ui.runOnIdle { model.dismiss() } }
+    }
+
+    @Test fun bothPathsToSidebarEdgesReturnToTheirOwnPage() {
+        val model = settings()
+        val before = model.prefs
+        try {
+            choose("Appearance and layout")
+            choose("Hide bottom toolbar")
+            ui.runOnIdle { assertTrue(model.prefs.hideBottomToolbar) }
+            choose("Sidebar edges")
+            choose("Left edge")
+            ui.onNodeWithText("Hide bottom toolbar").assertIsOn()
+            pressBack()
+            choose("Gestures and keyboard")
+            choose("Sidebar edges")
+            choose("Off")
+            ui.onNodeWithText("Reverse swipe direction").assertExists()
+            ui.runOnIdle { assertFalse(model.prefs.controls.edge); assertFalse(model.prefs.hideBottomToolbar) }
+            pressBack()
+            choose("Appearance and layout")
+            ui.onNodeWithText("Hide bottom toolbar").assertIsNotEnabled().assertIsOff()
+        } finally { ui.runOnIdle { model.dismiss(); model.configure(before) } }
+    }
+
+    @Test fun settingsGroupsLeadToTheirOriginalControls() {
+        val model = settings()
+        try {
+            for ((group, label) in listOf(
+                "Tabs and spaces" to "Auto-archive",
+                "Links and sites" to "Glance controls",
+                "Privacy and security" to "Password managers",
+                "Data and recovery" to "Diagnostics",
+            )) {
+                choose(group)
+                choose(label)
+                ui.onNode(hasContentDescription("Back") and hasAnyAncestor(isDialog())).performClick()
+                ui.onNodeWithText(group).assertIsDisplayed()
+                pressBack()
+                ui.onNodeWithText("Settings").assertIsDisplayed()
+            }
         } finally { ui.runOnIdle { model.dismiss() } }
     }
 }

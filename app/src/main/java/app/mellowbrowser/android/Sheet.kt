@@ -97,7 +97,7 @@ private fun SheetCard(
                 Column(Modifier.padding(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (hasParent) ActionIcon(Glyph.Back, "Previous page", color = Soft, onClick = close)
+                        if (hasParent) ActionIcon(Glyph.Back, "Back", color = Soft, onClick = close)
                         else Spacer(Modifier.width(11.dp))
                         Text(title, Modifier.weight(1f).semantics { heading() }, color = Bright,
                             fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)

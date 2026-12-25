@@ -10,8 +10,6 @@ import app.mellowbrowser.core.*
 @Composable
 internal fun TabArchiveSheet(model: BrowserModel, close: () -> Unit) {
     val items = model.profile.archived
-    val prefs = model.prefs
-    var choose by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val filtered = remember(items, query) { items.filter {
         it.entry.page.label.contains(query, true) || it.entry.page.url.contains(query, true)
@@ -19,26 +17,7 @@ internal fun TabArchiveSheet(model: BrowserModel, close: () -> Unit) {
     Sheet("Archived tabs", close, scroll = false) {
         LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
             item {
-                val status = when {
-                    prefs.archiveDays == 0 -> "Off"
-                    !prefs.archiveLocalTabs -> "Paused"
-                    prefs.archiveDays == 1 -> "After 1 day"
-                    else -> "After ${prefs.archiveDays} days"
-                }
-                Option("Auto-archive", Glyph.Clock, status) { choose = !choose }
-                if (choose) {
-                    Note("Archive unused local tabs when you return to Mellow. Pins, open panes, temporary tabs and pages with unfinished forms stay open.", Muted)
-                    if (!prefs.rememberHistory || prefs.includeRegular || prefs.syncTabs) {
-                        Note("Auto-archive needs local history and pauses while regular tabs sync.", Peach)
-                    }
-                    for (days in listOf(0) + archiveIntervals) {
-                        val label = when (days) { 0 -> "Off"; 1 -> "After 1 day"; else -> "After $days days" }
-                        ChoiceLine(label, prefs.archiveDays == days) {
-                            model.configure(model.prefs.copy(archiveDays = days))
-                            choose = false
-                        }
-                    }
-                }
+                AutoArchiveLink(model)
                 Line()
                 if (items.isEmpty()) Note("Hold a regular tab in the sidebar and choose Archive tab.", Muted)
                 else {
@@ -54,6 +33,40 @@ internal fun TabArchiveSheet(model: BrowserModel, close: () -> Unit) {
                     ActionIcon(Glyph.Trash, "Remove from archive") { model.forgetArchived(item) }
                 }) { model.restoreArchived(item) }
             }
+        }
+    }
+}
+
+@Composable
+internal fun AutoArchiveLink(model: BrowserModel) {
+    val prefs = model.prefs
+    val status = when {
+        prefs.archiveDays == 0 -> "Off"
+        !prefs.archiveLocalTabs -> "Paused"
+        else -> archiveLabel(prefs.archiveDays)
+    }
+    Option("Auto-archive", Glyph.Clock, status, trailing = { Symbol(Glyph.Chevron, Muted) }) {
+        model.child(Panel.SettingsPage(SettingsSection.ARCHIVE))
+    }
+}
+
+private fun archiveLabel(days: Int) = when (days) {
+    0 -> "Off"
+    1 -> "After 1 day"
+    else -> "After $days days"
+}
+
+@Composable
+internal fun AutoArchiveChoices(model: BrowserModel, close: () -> Unit) {
+    val prefs = model.prefs
+    Note("Archive unused tabs on this device when you return to Mellow. Pins, open panes, temporary tabs and pages with unfinished forms stay open.", Muted)
+    if (!prefs.rememberHistory || prefs.includeRegular || prefs.syncTabs) {
+        Note("Auto-archive needs Remember history. It pauses when Sync regular tabs or Tabs on other devices is on.", Peach)
+    }
+    for (days in listOf(0) + archiveIntervals) {
+        ChoiceLine(archiveLabel(days), prefs.archiveDays == days) {
+            model.configure(model.prefs.copy(archiveDays = days))
+            close()
         }
     }
 }

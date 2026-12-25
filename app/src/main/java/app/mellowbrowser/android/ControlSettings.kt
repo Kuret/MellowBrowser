@@ -143,9 +143,7 @@ internal fun ControlSettings(model: BrowserModel, close: () -> Unit) {
         Option("Bottom toolbar", hint = controls.toolbar.title) { toolbar = true }
         Option("Sidebar", hint = controls.sidebar.title) { toolbar = false }
         SwitchOption("Reverse swipe direction", controls.reverse) { save(controls.copy(reverse = it)) }
-        SwitchOption("Swipe from the edge", controls.edge, "Open or close the sidebar on smaller screens.") {
-            save(controls.copy(edge = it))
-        }
+        EdgeSettingsLink(model)
         Section("Keyboard shortcuts")
         for (item in Shortcut.entries) {
             val key = controls.binding(item)

@@ -121,5 +121,5 @@ internal fun WideSidebarChoices(model: BrowserModel) {
     }
     ChoiceLine("Keep sidebar open", prefs.wideSidebar == WideSidebar.OPEN) { choose(WideSidebar.OPEN) }
     ChoiceLine("Collapse to icons", prefs.wideSidebar == WideSidebar.RAIL) { choose(WideSidebar.RAIL) }
-    ChoiceLine("Swipe in from the edge", prefs.wideSidebar == WideSidebar.HIDDEN) { choose(WideSidebar.HIDDEN) }
+    ChoiceLine("Hide sidebar", prefs.wideSidebar == WideSidebar.HIDDEN) { choose(WideSidebar.HIDDEN) }
 }

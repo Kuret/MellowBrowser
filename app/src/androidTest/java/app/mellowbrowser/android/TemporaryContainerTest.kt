@@ -85,6 +85,7 @@ class TemporaryContainerTest {
         val browser = model
         TestSite(page = ::fixture).use { site ->
             ui.runOnIdle { browser.panel = Panel.Settings }
+            ui.onNodeWithText("Privacy and security").performScrollTo().performClick()
             ui.onNodeWithText("Temporary containers").performScrollTo().performClick()
             ui.onNodeWithText("Blocklist").performClick()
             ui.onNode(hasSetTextAction() and hasText("Domain")).performTextInput("127.0.0.1")
