@@ -1,5 +1,10 @@
 # Releases
 
+## 1.1.3
+
+- When the sidebar is open over a page, swipe in from either edge to go
+  back one page. The sidebar stays open until you tap outside it or tap a tab.
+
 ## 1.1.2
 
 - On older Android devices, a background tab could stay in memory after
