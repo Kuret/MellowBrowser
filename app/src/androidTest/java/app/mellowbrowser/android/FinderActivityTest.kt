@@ -18,7 +18,8 @@ class FinderActivityTest {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }
         val original = model.sidebar
-        val clipboard = ui.activity.getSystemService(ClipboardManager::class.java)
+        val browser = ui.activity
+        val clipboard = ui.runOnUiThread { browser.getSystemService(ClipboardManager::class.java) }
         TestSite { "<title>$it</title>" }.use { site ->
             try {
                 ui.runOnIdle {
@@ -33,9 +34,13 @@ class FinderActivityTest {
                 ui.onNode(hasText("Copy URL") or hasContentDescription("Copy URL")).performClick()
                 ui.runOnIdle { assertEquals(site.origin + "/paste", clipboard.primaryClip!!.getItemAt(0).text.toString()) }
                 ui.onNode(hasText("Scan QR") or hasContentDescription("Scan QR")).performClick()
-                ui.onNodeWithText("Choose an image").assertIsDisplayed()
-                ui.runOnIdle { model.panel = Panel.Scanned(site.origin + "/scanned") }
-                ui.onNodeWithText(site.origin + "/scanned").assertIsDisplayed()
+                // The new dialog can be laid out while the Finder keyboard is still closing.
+                ui.waitUntil(5_000) { ui.onNodeWithText("Choose an image").isDisplayed() }
+                ui.runOnIdle {
+                    assertTrue(model.panel is Panel.Scan)
+                    model.panel = Panel.Scanned(site.origin + "/scanned")
+                }
+                ui.waitUntil(5_000) { ui.onNodeWithText(site.origin + "/scanned").isDisplayed() }
                 ui.runOnIdle { assertEquals(2, model.sidebar.normal.size) }
                 ui.onNodeWithText("Open link").performClick()
                 ui.waitUntil(15_000) { model.pool.active?.page?.title == "/scanned" }
