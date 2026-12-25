@@ -143,6 +143,10 @@ Mellow does not show private media in those controls.
 
 Passkey support depends on the website, Android version and credential
 provider. The [provider must recognize the browser](https://developer.android.com/identity/sign-in/privileged-apps).
+In an Android 15 emulator test, Google Play services rejected a passkey
+request from the signed 1.0.0 app because it didn’t recognize Mellow’s
+signing certificate. See the
+[browser recognition notes](docs/roadmap-notes.md#browser-recognition).
 Check the website before confirming a request. Android Autofill and
 passkeys work independently.
 

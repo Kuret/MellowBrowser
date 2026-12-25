@@ -91,10 +91,16 @@ on and sends only the pending rename in the upgrade test. The browser
 also checks the encrypted profile again before replacing it with a
 sidebar backup. See the [security and privacy review](docs/security-review.md)
 and [performance checks](docs/performance.md). Battery life and a
-full TalkBack walkthrough still need checking on real devices. An Android
-test credential provider checks the origin on passkey sign-in and
-registration requests. A real passkey sign-in still depends on a
-credential provider that recognizes Mellow Browser.
+full TalkBack walkthrough still need checking on real devices.
+
+On an Android 15 emulator, the signed 0.5.0 app paused and resumed its
+download of 1.0.0, handled a cancelled installation and reopened an
+encrypted test space after the update. In the signed 1.0.0 app, a test
+credential provider checked the website origin on passkey sign-in and
+registration requests. The Google Play services fallback for passkeys
+rejected Mellow’s signing certificate.
+[Browser recognition](docs/roadmap-notes.md#browser-recognition) still
+needs a provider review.
 
 - [x] **Accessibility and consistency.** Check labels, focus, touch targets,
   contrast, reduced motion and large text across phone and tablet layouts.
@@ -129,9 +135,10 @@ credential provider that recognizes Mellow Browser.
 - [ ] **Password managers.** Prioritize [1Password](docs/roadmap-notes.md#1password)
   with Android Autofill. Test filling and saving on unrelated sites with
   the signed app. Verify that suggestions follow the website after a tab
-  switch. Keep password storage in the chosen manager. A test Android
-  Autofill service checks filling and the host in the save request.
-  1Password’s website matching still needs verification.
+  switch. Keep password storage in the chosen manager. On an Android 15
+  emulator, a test Autofill service filled forms on two local sites in
+  the signed 1.0.0 app. The save request contained the second site’s host.
+  We still need to verify website matching with 1Password.
 - [x] **Find in page.** Add Ctrl+F and a menu action, match highlighting,
   a match count and previous and next controls. Clear highlights on close.
 - [x] **App links.** Support opening eligible links in installed apps,
