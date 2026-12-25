@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 internal fun ZenThemeEditor(model: BrowserModel, space: ZenRecord, saved: () -> Unit, back: () -> Unit) {
     val before = remember(space.id) { ZenTheme.from(space) }
     if (before == null) {
-        Sheet("Zen theme", back) {
+        Sheet("Zen theme", back, nested = true) {
             Note("Edit this theme in desktop Zen. Mellow can’t change its format.", Muted)
         }
         return
@@ -28,7 +28,7 @@ internal fun ZenThemeEditor(model: BrowserModel, space: ZenRecord, saved: () -> 
     val stops = colors.mapNotNull(ZenTheme::parse)
     val changed = ZenTheme(stops, amount.value)
     val outdated = before != ZenTheme.from(space)
-    Sheet("Zen theme", back) {
+    Sheet("Zen theme", back, nested = true) {
         val swatches = stops.map { Color(it or 0xff000000.toInt()) }.ifEmpty { listOf(Rail) }
         val palette = if (swatches.size == 1) swatches + swatches else swatches
         Box(Modifier.fillMaxWidth().padding(8.dp).height(72.dp).clip(SmallCorner).background(Rail)

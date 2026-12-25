@@ -210,13 +210,13 @@ private fun BrowserWindow(model: BrowserModel) {
                     model.glances.current?.let { preview -> key(preview) { SafeOverlay { GlanceCard(model, preview) } } }
                     if (popup != null) key(popup) { ExtensionPopup(model, popup) }
                 }
-                val panel = model.panel
+                val panel = model.panelEntry
                 val prompt = model.pool.prompts.current
                 val permission = model.addons.prompt
                 when {
                     popup != null || model.glances.current != null -> Unit
                     permission != null -> key(permission) { PermissionSheet(permission) }
-                    panel != null -> key(panel) { BrowserSheets(model, panel) }
+                    panel != null -> BrowserPanelWindow(model, panel)
                     model.links.pending != null -> AppLinkSheet(model.links, model.links.pending!!)
                     model.file != null -> key(model.file) { DownloadSheet(model) }
                     prompt != null && finder == null -> key(prompt) { PromptSheet(model, prompt) }

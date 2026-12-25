@@ -199,6 +199,18 @@ class WideLayoutTest {
         }
     }
 
+    @Test fun settingsDismissFromEitherSideOfTheCard() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        try {
+            for (right in listOf(true, false)) {
+                ui.runOnIdle { model.panel = Panel.Settings }
+                ui.onNode(isDialog()).performTouchInput { click(Offset(width * if (right) .92f else .08f, centerY)) }
+                ui.runOnIdle { assertNull(model.panel) }
+            }
+        } finally { ui.runOnIdle { model.dismiss() } }
+    }
+
     @Test fun changingSidesAndHidingTheRailPreservesTheCurrentTab() {
         org.junit.Assume.assumeTrue(ui.activity.resources.configuration.screenWidthDp >= 700)
         val site = TestSite { "<title>Example Domain</title>" }

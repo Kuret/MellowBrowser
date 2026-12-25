@@ -94,7 +94,7 @@ internal fun ControlSettings(model: BrowserModel, close: () -> Unit) {
         val shortcut = if (shift && letter.isNotEmpty()) "Shift+$letter" else letter
         val conflict = controls.conflict(command, shortcut)
         val valid = Controls.validKey(shortcut)
-        Sheet(command.title, { editing = null }) {
+        Sheet(command.title, { editing = null }, nested = true) {
             Column(Modifier.onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 val key = native.controlKey() ?: return@onPreviewKeyEvent false
@@ -122,7 +122,7 @@ internal fun ControlSettings(model: BrowserModel, close: () -> Unit) {
             }
         }
     } else if (bar != null) {
-        Sheet(if (bar) "Toolbar swipe" else "Sidebar swipe", { toolbar = null }) {
+        Sheet(if (bar) "Toolbar swipe" else "Sidebar swipe", { toolbar = null }, nested = true) {
             for (action in SwipeAction.entries) {
                 ChoiceLine(action.title, action == if (bar) controls.toolbar else controls.sidebar) {
                     save(if (bar) controls.copy(toolbar = action) else controls.copy(sidebar = action))

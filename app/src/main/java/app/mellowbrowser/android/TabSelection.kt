@@ -25,7 +25,7 @@ internal fun TabSelection(model: BrowserModel, request: Panel.Bulk, close: () ->
         val closing = check.target == null
         val label = if (n == 1) "1 tab" else "$n tabs"
         val action = if (closing) "Close $label" else "Move $label"
-        Sheet("Review changes", { review = null }) {
+        Sheet("Review changes", { review = null }, nested = true) {
             Section(action)
             if (closing) {
                 val pins = check.selected.count { it.pinned }
@@ -54,7 +54,7 @@ internal fun TabSelection(model: BrowserModel, request: Panel.Bulk, close: () ->
         fun back() {
             if (space != null) target = null else moving = false
         }
-        Sheet(space?.label ?: "Move to space", ::back) {
+        Sheet(space?.label ?: "Move to space", ::back, nested = true) {
             Option("Back", Glyph.Back, click = ::back)
             if (space == null) {
                 for (destination in state.spaces) Option(destination.label, Glyph.RailRight) { target = destination.id }

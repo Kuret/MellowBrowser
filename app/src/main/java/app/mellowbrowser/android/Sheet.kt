@@ -1,6 +1,7 @@
 package app.mellowbrowser.android
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -15,30 +16,75 @@ import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
+private val SheetProperties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+
+private class SheetHost(val entry: PanelHistory.Entry, val dismiss: () -> Unit) {
+    var back = dismiss
+}
+
+private val LocalSheetHost = staticCompositionLocalOf<SheetHost?> { null }
+
+/** Keep one window and its Back dispatcher while navigating between browser sheets. */
+@Composable
+internal fun BrowserPanelWindow(model: BrowserModel, entry: PanelHistory.Entry) {
+    val panel = entry.panel
+    if (panel is Panel.Reader || panel is Panel.Document) {
+        key(entry) { BrowserSheets(model, panel) }
+        return
+    }
+    val host = remember(entry) { SheetHost(entry) { model.panel = null } }
+    Dialog(onDismissRequest = { host.back() }, properties = SheetProperties) {
+        CompositionLocalProvider(LocalSheetHost provides host) {
+            key(entry) { BrowserSheets(model, panel) }
+        }
+    }
+}
+
 @Composable
 internal fun Sheet(
-    title: String, close: () -> Unit, scroll: Boolean = true, body: @Composable ColumnScope.() -> Unit,
+    title: String, close: () -> Unit, scroll: Boolean = true, nested: Boolean = false,
+    body: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val frame = LocalViewport.current
-        val safe = frame?.safe
-        val hinged = safe != null && safe != frame.area
-        val position = when {
-            !hinged -> Alignment.Center
-            safe.x > 0 -> Alignment.CenterEnd
-            safe.y > 0 -> Alignment.BottomCenter
-            frame.fold?.vertical == true -> Alignment.CenterStart
-            else -> Alignment.TopCenter
+    val host = LocalSheetHost.current
+    if (host == null) {
+        Dialog(onDismissRequest = close, properties = SheetProperties) {
+            SheetCard(title, close, scroll, nested, body)
         }
-        val panel = if (hinged) Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { close() }
-            else Modifier.fillMaxWidth()
-        BoxWithConstraints(panel.padding(16.dp), contentAlignment = position) {
+    } else {
+        SideEffect { host.back = close }
+        SheetCard(title, close, scroll, nested, body)
+    }
+}
+
+@Composable
+private fun SheetCard(
+    title: String, close: () -> Unit, scroll: Boolean, nested: Boolean, body: @Composable ColumnScope.() -> Unit,
+) {
+    val host = LocalSheetHost.current
+    val hasParent = nested || host?.entry?.parent != null
+    val dismiss = if (hasParent && host != null && host.entry.panel !is Panel.Confirm) host.dismiss else close
+    val frame = LocalViewport.current
+    val safe = frame?.safe
+    val hinged = safe != null && safe != frame.area
+    val position = when {
+        !hinged -> Alignment.Center
+        safe.x > 0 -> Alignment.CenterEnd
+        safe.y > 0 -> Alignment.BottomCenter
+        frame.fold?.vertical == true -> Alignment.CenterStart
+        else -> Alignment.TopCenter
+    }
+    Box(Modifier.fillMaxSize()) {
+        // A sibling behind the card also covers side margins without treating empty card space as outside.
+        val outside by rememberUpdatedState(close)
+        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { outside() } })
+        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = position) {
             val width = if (hinged) (safe.width - 32).coerceIn(1, 430).dp else 430.dp
             val height = if (hinged) minOf(maxHeight, (safe.height - 32).coerceAtLeast(1).dp) else maxHeight
             Surface(Modifier.widthIn(max = width).fillMaxWidth().heightIn(max = height * .93f)
@@ -49,14 +95,21 @@ internal fun Sheet(
                 },
                 shape = RoundedCornerShape(20.dp), color = Paper, border = BorderStroke(1.dp, Hairline)) {
                 Column(Modifier.padding(10.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(start = 11.dp, bottom = 5.dp),
+                    Row(Modifier.fillMaxWidth().padding(bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
+                        if (hasParent) ActionIcon(Glyph.Back, "Previous page", color = Soft, onClick = close)
+                        else Spacer(Modifier.width(11.dp))
                         Text(title, Modifier.weight(1f).semantics { heading() }, color = Bright,
                             fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
-                        ActionIcon(Glyph.Close, "Dismiss", color = Muted, onClick = close)
+                        ActionIcon(Glyph.Close, "Dismiss", color = Muted, onClick = dismiss)
                     }
-                    Column(Modifier.weight(1f, fill = false)
-                        .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier), content = body)
+                    val scroller = if (!scroll) Modifier else key(title) {
+                        val positions = host?.entry?.offsets
+                        val state = rememberScrollState(positions?.get(title) ?: 0)
+                        DisposableEffect(state) { onDispose { positions?.set(title, state.value) } }
+                        Modifier.verticalScroll(state)
+                    }
+                    Column(Modifier.weight(1f, fill = false).then(scroller), content = body)
                 }
             }
         }
