@@ -25,7 +25,8 @@ class GlanceApkTest : BrowserApkTest() {
             },
             setCookie = { path ->
                 when (path) {
-                    "/account" -> "regular"
+                    // A reclaimed background tab must keep its login on a reload.
+                    "/account" -> "regular".takeIf { cookies.count { it.first == path } == 1 }
                     "/preview" -> "preview"
                     "/signin" -> "private"
                     else -> null
@@ -70,9 +71,12 @@ class GlanceApkTest : BrowserApkTest() {
             find(By.text("Account settings")).click()
             find(By.text("Your account"))
             fun sent(path: String) = cookies.filter { it.first == path }.map { it.second }
+            assertEquals("", sent("/account").first())
+            assertTrue(sent("/account").drop(1).all { it == "session=regular" })
             assertEquals(listOf("", ""), sent("/preview"))
             assertEquals(listOf("session=preview", "", "session=preview", "session=private"), sent("/article"))
             assertEquals(listOf("session=regular"), sent("/check"))
+            android.util.Log.i("MellowGlance", "regularReloads=${sent("/account").size - 1}")
         }
     }
 }
