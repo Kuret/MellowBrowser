@@ -1,5 +1,23 @@
 # Releases
 
+## 1.0.0
+
+- Use larger touch targets in the toolbar and sidebar. Adjust pane dividers
+  with the keyboard. Finder announces the selected result to screen readers.
+- Under memory pressure, Mellow checks for unfinished forms before
+  unloading tabs. Paused and disconnected accounts no longer run a sync timer.
+- If an upload is interrupted, Mellow checks Zen before retrying. Reopening
+  a tab during that check keeps it separate from a pending removal.
+- Mellow keeps earlier sidebar backups across repeated imports. If the
+  encrypted profile won’t open, tap **Try again** or choose a local sidebar
+  backup and confirm **Replace profile**. Sync stays off after recovery.
+- Site permissions apply only to the requesting page. Mellow marks copied
+  links as sensitive to limit clipboard previews and ignores notification
+  actions that no longer apply.
+- Mellow stops GeckoView from writing page addresses to Android’s debug log.
+- Fixed a crash on Android 14 and later when a website asked you to sign
+  in with a passkey.
+
 ## 0.8.0
 
 - Choose a search engine, search suggestions, protection and desktop
