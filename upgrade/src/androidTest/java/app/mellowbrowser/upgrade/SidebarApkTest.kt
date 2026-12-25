@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,12 +52,26 @@ class SidebarApkTest : BrowserApkTest() {
         }
     }
 
-    private fun reveal(right: Boolean, steps: Int) {
-        swipe(right, steps)
+    private fun checkSide(right: Boolean) {
         find(By.desc("New space"), 5_000)
         phone.waitForIdle()
         val address = find(By.desc("Address")).visibleCenter
         check((address.x > width / 2) == right) { "Unexpected sidebar position $address on width $width" }
+    }
+
+    private fun reveal(right: Boolean, steps: Int) {
+        swipe(right, steps)
+        checkSide(right)
+    }
+
+    private fun choose(label: String) {
+        val item = By.text(label)
+        for (i in 1..5) {
+            if (phone.wait(Until.hasObject(item), 1_000)) break
+            find(By.scrollable(true)).scroll(Direction.DOWN, .7f)
+        }
+        find(item).click()
+        phone.waitForIdle()
     }
 
     private fun close() {
@@ -67,33 +82,39 @@ class SidebarApkTest : BrowserApkTest() {
     @Test fun eitherEdgeStillWorksWithTheToolbarHidden() {
         check(Build.HARDWARE in setOf("ranchu", "goldfish") && version() == null)
         val mode = Settings.Secure.getInt(runner.targetContext.contentResolver, "navigation_mode", -1)
-        android.util.Log.i("MellowSidebar", "Navigation mode $mode")
+        val unfolded = InstrumentationRegistry.getArguments().getString("unfolded") == "true"
+        val dp = runner.targetContext.resources.configuration.screenWidthDp
+        check((dp >= 660) == unfolded) { "Unexpected display width ${dp}dp" }
+        android.util.Log.i("MellowSidebar", "Navigation mode $mode, display ${dp}dp")
         install("previous.apk")
         runner.targetContext.startActivity(Intent(Intent.ACTION_MAIN)
             .setClassName(app, "app.mellowbrowser.android.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        find(By.desc("Show sidebar"))
-        phone.waitForIdle()
-        reveal(right = false, steps = 60)
-        close()
-        previewFromRight()
-        find(By.desc("New space"), 5_000)
-        phone.waitForIdle()
-        find(By.desc("Menu")).click()
-        val settings = By.text("Settings")
-        for (i in 1..5) {
-            if (phone.wait(Until.hasObject(settings), 1_000)) break
-            find(By.scrollable(true)).scroll(Direction.DOWN, .7f)
+        if (unfolded) {
+            find(By.desc("Collapse sidebar"))
+            checkSide(right = true)
+            for (right in listOf(false, true)) {
+                reveal(right, steps = 40)
+                find(By.desc("Collapse sidebar"))
+            }
+        } else {
+            find(By.desc("Show sidebar"))
+            phone.waitForIdle()
+            reveal(right = false, steps = 60)
+            close()
+            previewFromRight()
+            checkSide(right = true)
         }
-        find(settings).click()
-        find(By.text("Appearance and layout")).click()
-        find(By.text("Hide bottom toolbar")).click()
-        phone.waitForIdle()
+        find(By.desc("Menu")).click()
+        choose("Settings")
+        choose("Appearance and layout")
+        choose("Hide bottom toolbar")
+        if (unfolded) choose("Hide sidebar")
         if (mode == 2) swipe(right = true, steps = 40) else check(phone.pressBack())
         find(By.text("Gestures and keyboard"), 5_000)
         check(phone.click(3, middle))
         check(phone.wait(Until.gone(By.text("Gestures and keyboard")), 5_000))
-        close()
+        if (!unfolded) close()
         check(!phone.hasObject(By.desc("Show sidebar")))
         check(!phone.hasObject(By.desc("Menu")))
         previewFromRight(cancel = true)

@@ -3,10 +3,15 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 testOptions=()
+device="phone"
 case "${1:-}" in
-    --sidebar)
+    --sidebar|--sidebar-fold)
         testClass=SidebarApkTest
         testOptions=(-PfullPhone=true)
+        if [[ $1 == --sidebar-fold ]]; then
+            device="fold"
+            testOptions+=(-Pandroid.testInstrumentationRunnerArguments.unfolded=true)
+        fi
         shift
         ;;
     --autofill|--passkeys)
@@ -59,15 +64,17 @@ else
         grep -Fxq "native-code: 'x86_64'" "$stage/info"
     done
 fi
-./gradlew --console=plain :upgrade:phoneDebugAndroidTest --rerun \
+./gradlew --console=plain ":upgrade:${device}DebugAndroidTest" --rerun \
     "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" "${testOptions[@]}" \
     "-Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.upgrade.$testClass" \
     "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}" \
     -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 
-python3 - <<'PY'
+python3 - "$device" <<'PY'
+import sys
 import xml.etree.ElementTree as ET
-path = "upgrade/build/outputs/androidTest-results/managedDevice/debug/phone/TEST-phone.xml"
+device = sys.argv[1]
+path = f"upgrade/build/outputs/androidTest-results/managedDevice/debug/{device}/TEST-{device}.xml"
 tests = list(ET.parse(path).iter("testcase"))
 if len(tests) != 1 or any(tests[0].find(tag) is not None for tag in ("skipped", "failure", "error")):
     raise SystemExit("Expected the APK test to run successfully")
