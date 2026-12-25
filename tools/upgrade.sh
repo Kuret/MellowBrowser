@@ -2,11 +2,16 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-provider=()
+testOptions=()
 case "${1:-}" in
+    --sidebar)
+        testClass=SidebarApkTest
+        testOptions=(-PfullPhone=true)
+        shift
+        ;;
     --autofill|--passkeys)
         type=${1#--}
-        provider=("-PproviderTest=$type" "-Pandroid.testInstrumentationRunnerArguments.providerTest=$type")
+        testOptions=(-PfullPhone=true "-Pandroid.testInstrumentationRunnerArguments.providerTest=$type")
         if [[ $type == autofill ]]; then testClass=AutofillApiTest; else testClass=PasskeyApiTest; fi
         shift
         ;;
@@ -55,7 +60,7 @@ else
     done
 fi
 ./gradlew --console=plain :upgrade:phoneDebugAndroidTest --rerun \
-    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" "${provider[@]}" \
+    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" "${testOptions[@]}" \
     "-Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.upgrade.$testClass" \
     "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}" \
     -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
