@@ -73,7 +73,7 @@ internal class EdgeTouches {
     }
 }
 
-/** Register only while the page can reveal a sidebar. Other Back actions keep their normal owner. */
+/** Edge swipes reveal the sidebar or navigate the page. A Back key still uses the normal dispatcher. */
 @Composable
 internal fun SidebarBack(model: BrowserModel, motion: SidebarMotion) {
     val activity = LocalActivity.current as MainActivity
@@ -105,7 +105,7 @@ internal fun SidebarBack(model: BrowserModel, motion: SidebarMotion) {
                     if (!model.acceptsSidebarEdge(right)) return
                     fromRight = right
                 }
-                fromRight?.let { motion.preview(it, backEvent.progress, predictive = true) }
+                if (!model.drawer) fromRight?.let { motion.preview(it, backEvent.progress, predictive = true) }
             }
 
             override fun handleOnBackCancelled() {
@@ -119,7 +119,7 @@ internal fun SidebarBack(model: BrowserModel, motion: SidebarMotion) {
                 val right = if (started) fromRight else touches.take(SystemClock.uptimeMillis())
                 handleOnBackCancelled()
                 if (right != null && model.acceptsSidebarEdge(right)) {
-                    model.openFromEdge(right)
+                    model.commitSidebarEdge(right)
                 } else {
                     // AndroidX ignores a second dispatch while completing the current gesture.
                     // Defer one main-loop turn so history and the regular system Back action still run.

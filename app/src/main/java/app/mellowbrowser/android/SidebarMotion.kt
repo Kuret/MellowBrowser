@@ -42,11 +42,15 @@ internal fun SidebarMotion.openFraction(open: Boolean, reduceMotion: Boolean): F
 }
 
 internal fun BrowserModel.acceptsSidebarEdge(right: Boolean) =
-    prefs.controls.acceptsEdge(right) && (!docked || right != prefs.rightSide)
+    if (drawer) prefs.controls.edge else prefs.controls.acceptsEdge(right) && (!docked || right != prefs.rightSide)
 
-internal fun BrowserModel.openFromEdge(right: Boolean) {
+internal fun BrowserModel.commitSidebarEdge(right: Boolean) {
     if (!acceptsSidebarEdge(right)) return
-    if (docked) configure(prefs.copy(rightSide = right)) else openDrawer(right)
+    when {
+        drawer -> pool.active?.takeIf { it.back }?.session?.goBack()
+        docked -> configure(prefs.copy(rightSide = right))
+        else -> openDrawer(right)
+    }
 }
 
 internal fun Modifier.sidebarEdge(
@@ -56,19 +60,21 @@ internal fun Modifier.sidebarEdge(
     val closing = closingRight != null
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        if (model.drawer != closing) return@awaitEachGesture
+        val drawerSide = model.drawerOnRight
+        if (closing && closingRight != drawerSide) return@awaitEachGesture
+        val navigating = !closing && drawerSide != null
         val right = closingRight ?: (down.position.x > size.width / 2f)
         if (!closing && !model.acceptsSidebarEdge(right)) return@awaitEachGesture
         val width = if (right) rightWidth else leftWidth
         val direction = if (right == closing) 1f else -1f
         val edge = if (direction > 0) down.position.x else size.width - down.position.x
-        // Only the inside gutter closes a drawer. Swiping across a row switches spaces.
+        // Use the same screen edge for opening and Back. Only the inside gutter closes a drawer.
         if (width <= 0f || edge >= (if (closing) 8.dp else 36.dp).roundToPx()) return@awaitEachGesture
         var claimed = false
         try {
             while (true) {
                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
-                if (change.id != down.id || change.isConsumed || model.drawer != closing) break
+                if (change.id != down.id || change.isConsumed || model.drawerOnRight != drawerSide) break
                 val delta = change.position - down.position
                 val travel = delta.x * direction
                 val duration = change.uptimeMillis - down.uptimeMillis
@@ -81,16 +87,16 @@ internal fun Modifier.sidebarEdge(
                 }
                 change.consume()
                 val distance = (travel / width).coerceIn(0f, 1f)
-                motion.preview(right, if (closing) 1f - distance else distance)
+                if (!navigating) motion.preview(right, if (closing) 1f - distance else distance)
                 if (!change.pressed) {
                     if (distance > .35f || (travel > 42.dp.toPx() && duration < 320)) {
-                        if (closing) model.drawer = false else model.openFromEdge(right)
+                        if (closing) model.drawer = false else model.commitSidebarEdge(right)
                     }
                     break
                 }
             }
         } finally {
-            if (claimed) motion.clear()
+            if (claimed && !navigating) motion.clear()
         }
     }
 }

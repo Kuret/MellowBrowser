@@ -17,6 +17,95 @@ class SidebarInteractionTest {
 
     private fun ready() = ui.activity.model.also { model -> ui.waitUntil(20_000) { model.ready } }
 
+    private fun withHistory(edge: SidebarEdge = SidebarEdge.EITHER, test: (BrowserModel, LiveTab) -> Unit) {
+        val model = ready()
+        val before = model.profile
+        TestSite { "<title>${it.drop(1)}</title>" }.use { site ->
+            try {
+                ui.runOnIdle {
+                    model.configure(before.preferences.copy(controls = Controls(edgeSide = edge), hideBottomToolbar = true))
+                    model.change(before.sidebar.createSpace("Reading", null))
+                    model.open(site.origin + "/Start")
+                }
+                ui.waitUntil(15_000) { model.pool.active?.let { it.page.title == "Start" && it.progress == 100 } == true }
+                val tab = model.pool.active!!
+                for (title in listOf("Earlier", "Middle", "End")) {
+                    ui.runOnIdle { tab.session.loadUri(site.origin + "/" + title) }
+                    ui.waitUntil(12_000) { tab.page.title == title && tab.back && tab.progress == 100 }
+                }
+                ui.waitUntil(5_000) { tab.previous.size == 3 }
+                test(model, tab)
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.configure(before.preferences); model.change(before.sidebar); model.forget() }
+            }
+        }
+    }
+
+    @Test fun repeatedTouchSwipesNavigateWithoutMovingOrDismissingTheDrawer() = withHistory { model, tab ->
+        val space = model.sidebar.current
+        fun swipeIn(right: Boolean = false) = ui.onRoot().performTouchInput {
+            swipe(Offset(width * if (right) .97f else .03f, centerY), center)
+        }
+        swipeIn()
+        ui.onNodeWithText("New Tab").assertIsDisplayed()
+        ui.onRoot().performTouchInput {
+            down(Offset(width * .03f, centerY))
+            moveTo(center)
+            cancel()
+        }
+        ui.runOnIdle { assertEquals("End", tab.page.title); assertEquals(false, model.drawerOnRight) }
+        for ((right, page) in listOf(false to "Middle", true to "Earlier", false to "Start")) {
+            swipeIn(right)
+            ui.runOnIdle {
+                assertEquals(false, model.drawerOnRight)
+                assertEquals(space, model.sidebar.current)
+                assertSame(tab, model.pool.active)
+            }
+            ui.waitUntil(10_000) { tab.page.title == page && tab.progress == 100 }
+        }
+        ui.waitUntil(5_000) { !tab.back }
+        swipeIn()
+        ui.runOnIdle { assertEquals(false, model.drawerOnRight); assertEquals("Start", tab.page.title) }
+        ui.onRoot().performTouchInput { click(Offset(width - 10f, centerY)) }
+        ui.runOnIdle { assertFalse(model.drawer); assertEquals("Start", tab.page.title) }
+    }
+
+    @Test fun androidEdgeSwipesNavigateHistoryWithoutDismissingTheDrawer() = withHistory(SidebarEdge.RIGHT) { model, tab ->
+        val activity = ui.activity
+        val dispatcher = activity.onBackPressedDispatcher
+        fun begin(edge: Int) = ui.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(800f, 450f, 0f, edge))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(420f, 450f, .8f, edge))
+        }
+        begin(BackEventCompat.EDGE_RIGHT)
+        ui.runOnIdle { dispatcher.onBackPressed() }
+        val row = ui.onNodeWithText("New Tab")
+        val initial = row.fetchSemanticsNode().boundsInRoot
+        begin(BackEventCompat.EDGE_LEFT)
+        assertEquals(initial, row.fetchSemanticsNode().boundsInRoot)
+        ui.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        ui.runOnIdle { assertEquals("End", tab.page.title); assertEquals(true, model.drawerOnRight) }
+        begin(BackEventCompat.EDGE_RIGHT)
+        ui.runOnIdle { dispatcher.onBackPressed() }
+        ui.runOnIdle { assertEquals(true, model.drawerOnRight) }
+        ui.waitUntil(10_000) { tab.page.title == "Middle" && tab.progress == 100 }
+        ui.runOnIdle {
+            // Some quick swipes only provide a cancelled edge touch followed by Back.
+            val touches = requireNotNull(activity.edgeTouches)
+            touches.down(1080f, 560f, 1080, 60f, 60f)
+            touches.cancelled(android.os.SystemClock.uptimeMillis())
+            dispatcher.onBackPressed()
+        }
+        ui.waitUntil(10_000) { tab.page.title == "Earlier" && tab.progress == 100 }
+        ui.runOnIdle { assertEquals(true, model.drawerOnRight) }
+        begin(BackEventCompat.EDGE_LEFT)
+        ui.runOnIdle { dispatcher.onBackPressed() }
+        ui.waitUntil(10_000) { tab.page.title == "Start" && tab.progress == 100 }
+        ui.runOnIdle { assertEquals(true, model.drawerOnRight) }
+        pressBack()
+        ui.runOnIdle { assertFalse(model.drawer) }
+    }
+
     @Test fun oppositeEdgeOpensOverAnActualPageWithoutChangingTheDefaultSide() {
         val model = ready()
         val original = model.profile
@@ -118,44 +207,25 @@ class SidebarInteractionTest {
         }
     }
 
-    @Test fun buttonBackAndAnUnassignedEdgeStillNavigatePageHistory() {
-        val model = ready()
-        val before = model.profile
+    @Test fun buttonBackAndAnUnassignedEdgeStillNavigatePageHistory() = withHistory(SidebarEdge.LEFT) { model, tab ->
         val dispatcher = ui.activity.onBackPressedDispatcher
-        TestSite { "<title>${it.drop(1)}</title>" }.use { site ->
-            try {
-                ui.runOnIdle {
-                    model.configure(before.preferences.copy(controls = Controls(edgeSide = SidebarEdge.LEFT)))
-                    model.open(site.origin + "/Start")
-                }
-                ui.waitUntil(15_000) { model.pool.active?.page?.title == "Start" && model.pool.active?.progress == 100 }
-                val tab = model.pool.active!!
-                for (title in listOf("Earlier", "Middle", "End")) {
-                    ui.runOnIdle { tab.session.loadUri(site.origin + "/" + title) }
-                    ui.waitUntil(12_000) { tab.page.title == title && tab.back && tab.progress == 100 }
-                }
-                ui.waitUntil(5_000) { tab.previous.size == 3 }
-                ui.runOnIdle {
-                    dispatcher.dispatchOnBackStarted(BackEventCompat(800f, 450f, 0f, BackEventCompat.EDGE_RIGHT))
-                    dispatcher.dispatchOnBackProgressed(BackEventCompat(420f, 450f, .8f, BackEventCompat.EDGE_RIGHT))
-                    dispatcher.onBackPressed()
-                }
-                ui.waitUntil(12_000) { tab.page.title == "Middle" && tab.progress == 100 }
-                ui.runOnIdle {
-                    assertFalse(model.drawer)
-                    // The system can supply this sequence when the user presses the Back button.
-                    dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
-                    dispatcher.onBackPressed()
-                }
-                ui.waitUntil(12_000) { tab.page.title == "Earlier" && tab.progress == 100 }
-                ui.runOnIdle { assertFalse(model.drawer) }
-                pressBack()
-                ui.waitUntil(12_000) { tab.page.title == "Start" }
-                ui.runOnIdle { assertFalse(model.drawer) }
-            } finally {
-                ui.runOnIdle { model.dismiss(); model.configure(before.preferences); model.change(before.sidebar); model.forget() }
-            }
+        ui.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(800f, 450f, 0f, BackEventCompat.EDGE_RIGHT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(420f, 450f, .8f, BackEventCompat.EDGE_RIGHT))
+            dispatcher.onBackPressed()
         }
+        ui.waitUntil(12_000) { tab.page.title == "Middle" && tab.progress == 100 }
+        ui.runOnIdle {
+            assertFalse(model.drawer)
+            // The system can supply this sequence when the user presses the Back button.
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.onBackPressed()
+        }
+        ui.waitUntil(12_000) { tab.page.title == "Earlier" && tab.progress == 100 }
+        ui.runOnIdle { assertFalse(model.drawer) }
+        pressBack()
+        ui.waitUntil(12_000) { tab.page.title == "Start" }
+        ui.runOnIdle { assertFalse(model.drawer) }
     }
 
     @Test fun aQuickSystemBackCanUseACancelledTouchOnlyOnce() {

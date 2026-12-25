@@ -36,7 +36,8 @@ class SpaceSwipeTest {
             ui.waitForIdle()
             assertEquals(start.left, row.fetchSemanticsNode().boundsInRoot.left, 2f)
             ui.runOnIdle { assertEquals(home.current, model.sidebar.current) }
-            row.performTouchInput { swipeLeft() }
+            // The outside edge of this row is in the Back zone. Swipe from inside the list.
+            row.performTouchInput { swipeLeft(startX = centerX) }
             ui.onNodeWithText("Meetings").assertIsDisplayed()
             ui.runOnIdle { assertEquals(work.current, model.sidebar.current) }
         } finally {
@@ -93,14 +94,14 @@ class SpaceSwipeTest {
                 model.change(home)
                 model.drawer = true
             }
-            ui.onNodeWithText("Weekend").performTouchInput { swipeLeft() }
+            ui.onNodeWithText("Weekend").performTouchInput { swipeLeft(startX = centerX) }
             ui.runOnIdle { assertEquals(home.current, model.sidebar.current) }
-            ui.onNodeWithText("Weekend").performTouchInput { swipeRight() }
+            ui.onNodeWithText("Weekend").performTouchInput { swipeRight(startX = centerX) }
             ui.runOnIdle {
                 assertEquals(work.current, model.sidebar.current)
                 model.configure(before.preferences.copy(controls = Controls(sidebar = SwipeAction.OFF)))
             }
-            ui.onNodeWithText("Meetings").performTouchInput { swipeRight() }
+            ui.onNodeWithText("Meetings").performTouchInput { swipeRight(startX = centerX) }
             ui.runOnIdle { assertEquals(work.current, model.sidebar.current) }
         } finally {
             ui.runOnIdle { model.dismiss(); model.change(before.sidebar); model.configure(before.preferences) }
