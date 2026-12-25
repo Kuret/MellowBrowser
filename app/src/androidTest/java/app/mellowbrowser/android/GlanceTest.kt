@@ -175,7 +175,7 @@ class GlanceTest {
                 ui.waitUntil(15_000) { preview.page.title == "/first" && preview.progress == 100 }
                 ui.onNodeWithText("Background tab").assertIsDisplayed()
                 ui.onNodeWithText("Open in…").assertIsDisplayed()
-                ui.runOnIdle { model.glances.openPrivate(preview) }
+                ui.onNodeWithText("Open in private tab").performTouchInput { click() }
                 ui.waitUntil(15_000) { model.pool.active?.let { it.page.title == "/first" && it.progress == 100 } == true }
                 ui.runOnIdle {
                     assertTrue(model.privateMode)

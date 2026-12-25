@@ -115,7 +115,7 @@ class TemporaryContainerTest {
             ui.waitUntil(15_000) { preview.back && preview.page.title == "/article Glance Glance" }
             val context = checkNotNull(preview.session.settings.contextId)
 
-            ui.runOnIdle { browser.privateTabs(url = preview.page.url) }
+            ui.onNodeWithText("Open in private tab").assertIsDisplayed().performClick()
             val opened = loaded("/article Private Private")
             ui.runOnIdle {
                 assertTrue(browser.privateMode && browser.sync.suspended)

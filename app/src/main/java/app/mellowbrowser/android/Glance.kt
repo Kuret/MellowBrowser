@@ -14,7 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import app.mellowbrowser.core.*
@@ -215,25 +218,72 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                     }
                 }
                 if (!choose) {
-                    HorizontalDivider(color = Hairline)
-                    Row(Modifier.fillMaxWidth().padding(4.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            val label = when (options.action) {
-                                GlanceAction.TAB -> "New Tab"
-                                GlanceAction.PIN -> "Pin tab"
-                                GlanceAction.BACKGROUND -> "Background tab"
-                            }
-                            Option(label, if (options.action == GlanceAction.PIN) Glyph.Pin else Glyph.Plus) {
-                                keyboard?.hide()
-                                glances.promote(tab, model.sidebar.current, action = options.action)
-                            }
-                        }
-                        Box(Modifier.weight(1f)) {
-                            Option("Open in…", Glyph.Grid) { keyboard?.hide(); choose = true }
-                        }
-                    }
+                    GlanceActions(options.action,
+                        promote = {
+                            keyboard?.hide()
+                            glances.promote(tab, model.sidebar.current, action = options.action)
+                        },
+                        choose = { keyboard?.hide(); choose = true },
+                        openPrivate = if (model.privateMode) null else ({
+                            keyboard?.hide()
+                            glances.openPrivate(tab)
+                        }),
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun GlanceActions(
+    action: GlanceAction, promote: () -> Unit, choose: () -> Unit, openPrivate: (() -> Unit)?,
+) {
+    val label = when (action) {
+        GlanceAction.TAB -> "New Tab"
+        GlanceAction.PIN -> "Pin tab"
+        GlanceAction.BACKGROUND -> "Background tab"
+    }
+    val icon = if (action == GlanceAction.PIN) Glyph.Pin else Glyph.Plus
+    HorizontalDivider(color = Hairline)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp)) {
+        val available = maxWidth / LocalDensity.current.fontScale
+        val rowWidth = when {
+            openPrivate == null -> 210.dp
+            action == GlanceAction.BACKGROUND -> 310.dp
+            else -> 280.dp
+        }
+        if (available < rowWidth) {
+            Column {
+                Option(label, icon, click = promote)
+                Option("Open in…", Glyph.Grid, click = choose)
+                if (openPrivate != null) Option("Open in private tab", Glyph.Locked, click = openPrivate)
+            }
+        } else {
+            val compact = available < if (openPrivate == null) 310.dp else 540.dp
+            val quickWidth = if (action == GlanceAction.BACKGROUND || openPrivate == null) 1f else .85f
+            Row(Modifier.fillMaxWidth()) {
+                GlanceButton(label, icon, compact, Modifier.weight(quickWidth), promote)
+                GlanceButton("Open in…", Glyph.Grid, compact, Modifier.weight(if (openPrivate == null) 1f else .7f), choose)
+                if (openPrivate != null) {
+                    GlanceButton("Open in private tab", Glyph.Locked, compact, Modifier.weight(1.3f), openPrivate)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceButton(label: String, icon: Glyph, compact: Boolean, modifier: Modifier, click: () -> Unit) {
+    if (!compact) {
+        Box(modifier) { Option(label, icon, click = click) }
+        return
+    }
+    Column(modifier.heightIn(min = 48.dp).clip(SmallCorner).clickable(role = Role.Button, onClick = click)
+        .padding(horizontal = 3.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+        Symbol(icon, Soft, 19.dp)
+        Text(label, color = Bright, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
     }
 }
