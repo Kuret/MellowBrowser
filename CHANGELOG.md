@@ -1,5 +1,10 @@
 # Releases
 
+## 1.1.1
+
+- On Android 15, the sidebar now follows your finger as you swipe in from
+  an edge. Drag back to the edge to cancel.
+
 ## 1.1.0
 
 - Drag the sidebar’s tab list sideways to peek at another space. Drag
