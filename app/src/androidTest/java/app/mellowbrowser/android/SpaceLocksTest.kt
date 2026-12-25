@@ -50,7 +50,7 @@ class SpaceLocksTest {
                 ui.waitUntil(15_000) { model.pool.active?.page?.title == "Ledger" }
                 val id = model.sidebar.active!!.id
                 configure(model, secret, true)
-                assertTrue(secure)
+                ui.runOnIdle { assertTrue(secure) }
                 runBlocking {
                     val restored = SpaceLocks(context, this, {}, { fail(it) })
                     restored.load()
