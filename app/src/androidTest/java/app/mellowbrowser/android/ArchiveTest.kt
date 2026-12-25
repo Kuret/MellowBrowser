@@ -27,7 +27,12 @@ class ArchiveTest {
                 assertFalse(tab.id in model.sidebar.items)
                 ui.runOnIdle { model.panel = Panel.Archive }
                 ui.onNodeWithText("Field notes").performClick()
-                ui.waitUntil(5000) { model.sidebar.active?.id == tab.id }
+                // The sidebar immediately has the restored title. An unfinished page cannot be marked idle.
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread {
+                        model.pool.active?.let { it.id == tab.id && it.progress == 100 && it.firstPaintMs >= 0 } == true
+                    }
+                }
                 assertTrue(model.profile.archived.isEmpty())
                 ui.runOnIdle { model.panel = Panel.Archive }
                 ui.onNodeWithText("Auto-archive").performClick()
