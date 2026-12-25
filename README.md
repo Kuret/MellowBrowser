@@ -361,11 +361,26 @@ To test an upgrade from an earlier release, run `tools/upgrade.sh v0.8.0`.
 It builds the previous and current optimized x86_64 APKs with the same local
 test key.
 
-To test sidebar gestures, run `tools/upgrade.sh --sidebar` on an API 35
-`google_apis` x86_64 image. Add `--published v1.1.1` to test the signed release.
-The test checks both screen edges, including with the bottom toolbar hidden.
-It checks that the sidebar appears before you lift your finger, that dragging
-back cancels the swipe and that Back on a nested Settings page goes up one level.
+To test sidebar gestures, use a `google_apis` x86_64 image.
+Run `tools/upgrade.sh --sidebar` for the API 35 phone or
+`tools/upgrade.sh --sidebar-fold` for the unfolded Pixel 9 Pro Fold on API 37.
+Add `--published v1.1.2` to test the signed release.
+
+Both tests open the sidebar from each edge, including with the bottom
+toolbar hidden. They check that the sidebar appears before you lift your
+finger, that dragging back cancels the swipe and that Back on a nested
+Settings page goes up one level. The Pixel 9 Pro Fold test also moves the
+docked sidebar from one side to the other.
+
+To test split views, hinge changes and Settings on the unfolded emulator,
+run the wide-screen tests on the same API 37 image.
+
+```sh
+./gradlew :app:foldDebugAndroidTest --rerun \
+  -Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.android.WideLayoutTest \
+  -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.LargeTest \
+  -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+```
 
 To test Android Autofill, run `tools/upgrade.sh --autofill` on an API 35
 `google_apis` x86_64 image. Use `tools/upgrade.sh --autofill --published v1.0.0`
