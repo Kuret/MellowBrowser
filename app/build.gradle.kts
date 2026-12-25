@@ -58,6 +58,12 @@ android {
         unitTests.all {
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
         }
+        managedDevices.localDevices.create("fold") {
+            device = "Pixel 9 Pro Fold"
+            apiLevel = 37
+            systemImageSource = "google"
+            testedAbi = "x86_64"
+        }
         managedDevices.localDevices.create("tablet") {
             device = "Pixel Tablet"
             apiLevel = 35

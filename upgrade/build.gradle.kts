@@ -16,6 +16,12 @@ android {
     androidResources.noCompress += "apk"
     sourceSets["androidTest"].kotlin.srcDir(rootProject.file("test-fixtures"))
     sourceSets["androidTest"].assets.srcDir(providers.gradleProperty("upgradeApks").get())
+    testOptions.managedDevices.localDevices.create("fold") {
+        device = "Pixel 9 Pro Fold"
+        apiLevel = 37
+        systemImageSource = "google"
+        testedAbi = "x86_64"
+    }
     testOptions.managedDevices.localDevices.create("phone") {
         device = "Pixel 6"
         apiLevel = 35
