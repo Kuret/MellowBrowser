@@ -361,6 +361,12 @@ To test an upgrade from an earlier release, run `tools/upgrade.sh v0.8.0`.
 It builds the previous and current optimized x86_64 APKs with the same local
 test key.
 
+To test sidebar gestures, run `tools/upgrade.sh --sidebar` on an API 35
+`google_apis` x86_64 image. Add `--published v1.1.1` to test the signed release.
+The test checks both screen edges, including with the bottom toolbar hidden.
+It checks that the sidebar appears before you lift your finger, that dragging
+back cancels the swipe and that Back on a nested Settings page goes up one level.
+
 To test Android Autofill, run `tools/upgrade.sh --autofill` on an API 35
 `google_apis` x86_64 image. Use `tools/upgrade.sh --autofill --published v1.0.0`
 to check a signed release. A test Autofill service in the separate test APK
