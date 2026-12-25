@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 testOptions=()
 device="phone"
 case "${1:-}" in
-    --sidebar|--sidebar-fold)
-        testClass=SidebarApkTest
+    --sidebar|--sidebar-fold|--glance|--glance-fold)
+        if [[ $1 == --glance* ]]; then testClass=GlanceApkTest; else testClass=SidebarApkTest; fi
         testOptions=(-PfullPhone=true)
-        if [[ $1 == --sidebar-fold ]]; then
+        if [[ $1 == *-fold ]]; then
             device="fold"
             testOptions+=(-Pandroid.testInstrumentationRunnerArguments.unfolded=true)
         fi
