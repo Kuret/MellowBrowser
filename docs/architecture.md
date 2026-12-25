@@ -127,6 +127,14 @@ and write the regular profile. Profile storage, session journaling and
 icon capture exclude private pages. The app asks Android to prevent
 screenshots and keyboard personalization in this window.
 
+If Android reclaims a background tab’s renderer, Mellow restores the page
+when that tab is next shown in its own window. After a crash, the user
+still needs to tap **Try again**. When the user switches back to regular
+tabs, the session pool keeps one private Gecko session open and inactive
+and sets a high priority hint on it. Unloading the last private session
+would make Gecko clear the private cookies. Closing all private tabs
+still clears the private session.
+
 Each Glance preview has its own Gecko session in private mode and its
 own context ID. Opening it in a private tab closes the preview and loads
 only the current web address in the private window. Queued links wait
