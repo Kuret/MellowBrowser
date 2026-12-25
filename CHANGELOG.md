@@ -1,5 +1,11 @@
 # Releases
 
+## 1.1.4
+
+- Tap **Open in private tab** at the bottom of Glance to open the
+  current page without the preview’s cookies or navigation history.
+  Your existing tabs and sign-ins stay intact.
+
 ## 1.1.3
 
 - When the sidebar is open over a page, swipe in from either edge to go
