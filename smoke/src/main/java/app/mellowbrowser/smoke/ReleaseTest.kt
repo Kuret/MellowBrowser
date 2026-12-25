@@ -74,6 +74,13 @@ class ReleaseTest {
         val wideAccess = setOf("MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
             "QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_BACKGROUND_LOCATION")
         Assert.assertTrue(info.requestedPermissions.orEmpty().none { it.substringAfterLast('.') in wideAccess })
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            for (permission in listOf(android.Manifest.permission.CREDENTIAL_MANAGER_SET_ORIGIN,
+                    android.Manifest.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS)) {
+                Assert.assertEquals(permission, PackageManager.PERMISSION_GRANTED,
+                    runner.context.packageManager.checkPermission(permission, app))
+            }
+        }
     }
 
     // The host checks logcat for these synthetic markers. Neither is in the launch intent.
