@@ -6,6 +6,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.pressKey
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.CopyOnWriteArrayList
 import org.hamcrest.Matchers.allOf
 import org.junit.*
 import org.junit.Assert.*
@@ -14,6 +15,93 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MemoryTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private fun countedPages(requests: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()) =
+        TestSite(inspect = { path, _ -> requests.add(path) }) { path ->
+            "<title>$path ${requests.count { it == path }}</title>"
+        }
+
+    @Test fun killedSourceTabWaitsForReturnFromPrivateGlance() {
+        val model = ui.activity.model
+        val journal = (ui.activity.application as MellowBrowser).journal
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val requests = CopyOnWriteArrayList<String>()
+        countedPages(requests).use { site ->
+            try {
+                val source = ui.runOnIdle { model.open(site.origin + "/start"); model.pool.active!! }
+                ui.waitUntil(15_000) { source.page.title == "/start 1" && source.progress == 100 }
+                ui.runOnIdle { source.session.loadUri(site.origin + "/account") }
+                ui.waitUntil(15_000) { source.page.title == "/account 1" && journal.restore(source)?.size == 2 }
+                val preview = ui.runOnIdle {
+                    model.glances.show(site.origin + "/preview")
+                    model.glances.current!!
+                }
+                ui.waitUntil(15_000) { preview.page.title == "/preview 1" }
+                ui.runOnIdle {
+                    assertFalse(source.onScreen)
+                    // Gecko closes the session before notifying us that Android reclaimed it.
+                    source.session.close()
+                    source.session.contentDelegate!!.onKill(source.session)
+                    model.glances.openPrivate(preview)
+                    assertTrue(model.privateMode)
+                    assertFalse(source.session.isOpen)
+                }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "/preview 2" }
+                ui.runOnIdle {
+                    assertEquals(1, requests.count { it == "/account" })
+                    model.regularTabs()
+                    val restored = model.pool.active!!
+                    assertEquals(source.id, restored.id)
+                    assertTrue(restored.session.isOpen)
+                    assertFalse(restored.failed || restored.crashed)
+                }
+                ui.waitUntil(15_000) {
+                    model.pool.active?.let { it.page.title == "/account 2" && it.back && it.progress == 100 } == true
+                }
+                ui.runOnIdle { model.pool.active!!.session.goBack() }
+                ui.waitUntil(15_000) { model.pool.active?.page?.url == site.origin + "/start" }
+                assertFalse(model.profile.encode().contains("/preview"))
+            } finally {
+                ui.runOnIdle { model.closePrivate(); model.glances.clear(); model.change(original); model.forget() }
+            }
+        }
+    }
+
+    @Test fun onlyReclaimedTabsResumeWhenThePreviewQueueEmpties() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        countedPages().use { site ->
+            try {
+                val source = ui.runOnIdle { model.open(site.origin + "/source"); model.pool.active!! }
+                ui.waitUntil(15_000) { source.page.title == "/source 1" && source.progress == 100 }
+                ui.runOnIdle {
+                    model.glances.show(site.origin + "/one")
+                    model.glances.show(site.origin + "/two")
+                    source.session.close()
+                    source.session.contentDelegate!!.onKill(source.session)
+                    model.glances.close(model.glances.current!!)
+                    assertFalse(source.session.isOpen)
+                }
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "/two 1" }
+                ui.runOnIdle { model.glances.close(model.glances.current!!) }
+                ui.waitUntil(15_000) { source.page.title == "/source 2" && source.progress == 100 }
+                ui.runOnIdle {
+                    model.glances.show(site.origin + "/three")
+                    source.session.close()
+                    source.session.contentDelegate!!.onCrash(source.session)
+                    model.glances.close(model.glances.current!!)
+                    assertTrue(source.crashed && source.failed)
+                    assertFalse(source.session.isOpen)
+                    model.pool.retry(source)
+                }
+                ui.waitUntil(15_000) { source.page.title == "/source 3" && !source.failed }
+            } finally {
+                ui.runOnIdle { model.glances.clear(); model.change(original); model.forget() }
+            }
+        }
+    }
 
     @Test fun anEditedFormSurvivesPressureEvenWhenSeveralCleanPagesCanBeFreed() {
         val model = ui.activity.model

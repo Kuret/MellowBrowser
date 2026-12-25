@@ -51,10 +51,9 @@ internal class Glances(private val model: BrowserModel) {
     /** True when closing the last external preview should return to the source app. */
     fun close(expected: LiveTab): Boolean {
         if (current !== expected) return false
-        model.pool.closePreview()
         val next = queue.removeFirstOrNull()
         pending = queue.size
-        if (next != null) model.pool.preview(next)
+        if (next == null) model.pool.closePreview() else model.pool.preview(next)
         return next == null && returnToSource && model.prefs.glance.returnToSource
     }
 

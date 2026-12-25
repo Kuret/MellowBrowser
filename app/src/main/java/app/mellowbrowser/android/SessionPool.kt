@@ -33,6 +33,7 @@ internal class LiveTab(val id: String, val container: String?, val session: Geck
     var keepForm = false
     var eviction: Job? = null
     var crashed by mutableStateOf(false)
+    var restoreOnShow = false
 
     var grants by mutableStateOf<Set<Access>>(emptySet())
     var temporaryPermissions = emptyList<GeckoSession.PermissionDelegate.ContentPermission>()
@@ -171,7 +172,7 @@ internal class SessionPool(
     /** Park the previous window without sharing its active document or prompt delegates. */
     fun usePrivate(value: Boolean) {
         if (privateMode == value) return
-        closePreview()
+        closePreview(resume = false)
         prompts.dismiss()
         prompts.owner = null
         events.cancelLink()
@@ -230,7 +231,19 @@ internal class SessionPool(
     }
 
     private fun activate(tab: LiveTab, value: Boolean) {
-        if (!tab.session.isOpen || value && events.hiddenTab(tab.id)) return
+        if (value && events.hiddenTab(tab.id)) return
+        if (value && tab.restoreOnShow && sessions[tab.id] === tab) {
+            tab.restoreOnShow = false
+            tab.crashed = false
+            tab.failed = false
+            tab.secure = false
+            tab.back = false
+            tab.forward = false
+            tab.previous = emptyList()
+            tab.progress = 1
+            openSession(tab)
+        }
+        if (!tab.session.isOpen) return
         if (value) {
             tab.eviction?.cancel()
             tab.keepForm = false
@@ -275,16 +288,18 @@ internal class SessionPool(
         val existing = sessions.remove(id)
         val current = existing ?: create(id, record.container, sidebar.page(record))
         sessions[id] = current
-        if (existing == null) {
-            current.session.open(runtime)
-            val saved = journal.restore(current)
-            if (saved == null) current.session.loadUri(current.page.url)
-            else runCatching { current.session.restoreState(saved) }.onFailure {
-                journal.forget(current.id)
-                current.session.loadUri(current.page.url)
-            }
-        }
+        if (existing == null) openSession(current)
         return current
+    }
+
+    private fun openSession(tab: LiveTab) {
+        tab.session.open(runtime)
+        val saved = journal.restore(tab)
+        if (saved == null) tab.session.loadUri(tab.page.url)
+        else runCatching { tab.session.restoreState(saved) }.onFailure {
+            journal.forget(tab.id)
+            tab.session.loadUri(tab.page.url)
+        }
     }
 
     /** All panes remain active in Gecko. Only the focused one owns prompts and the extension tab. */
@@ -321,6 +336,7 @@ internal class SessionPool(
 
     fun retry(tab: LiveTab) {
         if (tab.crashed) {
+            tab.restoreOnShow = false
             tab.crashed = false
             if (!tab.session.isOpen) tab.session.open(runtime)
             activate(tab, foreground)
@@ -401,7 +417,7 @@ internal class SessionPool(
     /** Glance has no sidebar record, saved state, extension icon delegate or persistent cookie jar. */
     fun preview(url: String) {
         if (recovery || Address.web(url) == null) return
-        closePreview()
+        closePreview(resume = false)
         events.cancelLink()
         prompts.dismiss()
         visibleTabs.values.forEach { activate(it, false) }
@@ -413,16 +429,16 @@ internal class SessionPool(
         tab.session.loadUri(url)
     }
 
-    fun closePreview() {
+    fun closePreview(resume: Boolean = true) {
         val tab = preview ?: return
         preview = null
         if (tab.session.isOpen) tab.session.close()
         runtime.storageController.clearDataForSessionContext(tab.id)
-        visibleTabs.values.forEach { activate(it, foreground) }
+        if (resume) visibleTabs.values.forEach { activate(it, foreground) }
     }
 
     fun unloadAll() {
-        closePreview()
+        closePreview(resume = false)
         prompts.dismiss()
         sessions.values.toList().forEach(::release)
     }
@@ -714,7 +730,13 @@ internal class SessionPool(
             tab.progress = 100
         }
 
-        override fun onKill(session: GeckoSession) = onCrash(session)
+        override fun onKill(session: GeckoSession) {
+            // Android can reclaim a background renderer while Glance is on top. Do not
+            // reload that page until it is visible in its own window again.
+            tab.restoreOnShow = owns(tab) && !tab.onScreen && !tab.inPicture && !tab.failed
+            permissions.leave(tab)
+            onCrash(session)
+        }
         override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) { tab.fullscreen = fullScreen }
         override fun onContentBlocked(session: GeckoSession, event: ContentBlocking.BlockEvent) { tab.blocked++ }
 
