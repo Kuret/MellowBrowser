@@ -17,6 +17,15 @@ import kotlin.math.roundToInt
 
 internal data class Viewport(val area: AreaDp, val openHeight: Int, val fold: Fold?, val origin: Offset) {
     val safe = fold?.regions(area)?.maxBy { it.area } ?: area
+
+    fun drawer(right: Boolean, width: Int): AreaDp {
+        val region = if (fold?.vertical == true) {
+            val sides = fold.regions(area)
+            (if (right) sides.last() else sides.first()).takeIf { it.width >= 180 } ?: safe
+        } else safe
+        val w = width.coerceIn(BrowserLayout.widths).coerceAtMost((region.width * .92f).toInt())
+        return region.copy(x = if (right) region.right - w else region.x, width = w)
+    }
 }
 
 internal val LocalViewport = staticCompositionLocalOf<Viewport?> { null }

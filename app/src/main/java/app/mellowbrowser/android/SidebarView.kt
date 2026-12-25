@@ -27,7 +27,7 @@ import app.mellowbrowser.core.ZenRecord
 import org.mozilla.geckoview.WebExtension
 
 @Composable
-internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> Unit) {
+internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> Unit, right: Boolean = model.prefs.rightSide) {
     val tab = model.pool.active
     val current = model.sidebar.active
     SidebarContent(
@@ -44,7 +44,7 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
         },
         header = {
             RailToolbar(
-                right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
+                right = right, back = tab?.back == true, forward = tab?.forward == true,
                 hasTab = tab != null, loading = (tab?.progress ?: 100) < 100,
                 menu = { model.panel = Panel.Menu }, toggle = toggle, goBack = { tab?.session?.goBack() },
                 goForward = { tab?.session?.goForward() }, reload = { tab?.refresh(model.pool) },

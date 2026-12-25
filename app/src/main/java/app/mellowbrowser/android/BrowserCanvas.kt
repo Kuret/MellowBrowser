@@ -7,7 +7,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.unit.*
 import app.mellowbrowser.core.*
 
@@ -16,9 +18,12 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
     val frame = requireNotNull(LocalViewport.current)
     val prefs = model.prefs
     val right = prefs.rightSide
+    val exploring = touchExplorationEnabled()
     val search = model.pageSearch?.takeIf { it.tab === tab }
     var resize by remember(frame.area.width, right, full, frame.fold) { mutableStateOf<Int?>(null) }
-    val actual = if (resize != null) prefs.copy(railWidth = requireNotNull(resize)) else prefs
+    val actual = if (resize != null || exploring && prefs.hideBottomToolbar) {
+        prefs.copy(railWidth = resize ?: prefs.railWidth, hideBottomToolbar = prefs.hideBottomToolbar && !exploring)
+    } else prefs
     val group = model.panes.view
     val budget = remember(frame.area.width, frame.openHeight, group?.tabs?.size) { model.pool.budget() }
     val layout = BrowserLayout.measure(frame.area.width, frame.area.height, actual,
@@ -35,13 +40,22 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
             else -> model.drawer = !model.drawer
         }
     }
-    val motion = remember(right, docked, full) { SidebarMotion() }
+    val motion = remember(right, docked, full, frame.fold) { SidebarMotion(right) }
+    val fromRight = model.drawerOnRight ?: motion.right
+    SideEffect { if (drawer) motion.right = fromRight }
     val visible = motion.openFraction(drawer, prefs.reduceMotion)
-    val safe = frame.safe
-    val width = prefs.railWidth.coerceIn(BrowserLayout.widths).coerceAtMost((safe.width * .92f).toInt())
-    val widthPx = with(LocalDensity.current) { width.dp.toPx() }
+    val left = frame.drawer(false, prefs.railWidth)
+    val end = frame.drawer(true, prefs.railWidth)
+    val density = LocalDensity.current
+    val leftPx = with(density) { left.width.dp.toPx() }
+    val rightPx = with(density) { end.width.dp.toPx() }
+    val edges = !full && !exploring && prefs.controls.edge && search == null &&
+        WindowInsets.ime.getBottom(density) == 0 && model.panel == null && model.finder == null &&
+        model.glances.current == null && model.addons.popup == null && model.addons.prompt == null &&
+        model.links.pending == null && model.file == null && model.pool.prompts.current == null &&
+        model.pool.permissions.request == null && model.locks.pending == null
     Box(Modifier.fillMaxSize().then(
-        if (!docked && !full) Modifier.sidebarEdge(motion, model, false, widthPx) else Modifier,
+        if (edges && !drawer) Modifier.sidebarEdge(motion, model, leftPx, rightPx) else Modifier,
     )) {
         PanePages(model, tab, layout, group)
         layout.sidebar?.let { SidebarView(model, Modifier.area(it), ::toggle) }
@@ -67,12 +81,33 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
         if (!docked && !full && (drawer || visible > 0f)) {
             Box(Modifier.matchParentSize().background(Color.Black.copy(.50f * visible))
                 .clickable(interactionSource = null, indication = null, onClickLabel = "Hide sidebar") { model.drawer = false })
-            val area = safe.copy(x = if (right) safe.right - width else safe.x, width = width)
+            val area = if (fromRight) end else left
+            val offset = if (fromRight) rightPx else -leftPx
             SidebarView(model, Modifier.area(area)
-                .offset { IntOffset(((1f - visible) * widthPx * if (right) 1 else -1).toInt(), 0) }
-                .shadow(22.dp).sidebarEdge(motion, model, true, widthPx), ::toggle)
+                .absoluteOffset { IntOffset(((1f - visible) * offset).toInt(), 0) }
+                .shadow(22.dp).then(if (edges && drawer) {
+                    Modifier.sidebarEdge(motion, model, leftPx, rightPx, fromRight)
+                } else Modifier), ::toggle, fromRight)
+        } else if (docked && visible > 0f) {
+            // Moving a docked sidebar should not resize a running page until release.
+            Box(Modifier.align(if (fromRight) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft)
+                .width((8 + visible * 40).dp).height(72.dp).background(Selected, SmallCorner), Alignment.Center) {
+                Symbol(if (fromRight) Glyph.RailRight else Glyph.RailLeft, Peach)
+            }
         }
     }
+}
+
+@Composable
+private fun touchExplorationEnabled(): Boolean {
+    val manager = LocalContext.current.getSystemService(AccessibilityManager::class.java) ?: return false
+    var enabled by remember(manager) { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return enabled
 }
 
 @Composable

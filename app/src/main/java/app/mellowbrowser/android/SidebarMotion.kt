@@ -8,9 +8,25 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
-/** Keep an in-progress gesture local. Only a completed swipe changes the browser model. */
-internal class SidebarMotion {
+/** The side of a temporary drawer is independent of the preferred side for buttons and docked mode. */
+internal class SidebarMotion(initialRight: Boolean) {
+    var right by mutableStateOf(initialRight)
     var fraction by mutableStateOf<Float?>(null)
+        private set
+    private var system = false
+
+    fun preview(fromRight: Boolean, progress: Float, predictive: Boolean = false) {
+        if (system && !predictive) return
+        system = predictive
+        right = fromRight
+        fraction = progress.coerceIn(0f, 1f)
+    }
+
+    fun clear(predictive: Boolean = false) {
+        if (system != predictive) return
+        fraction = null
+        system = false
+    }
 }
 
 @Composable
@@ -25,18 +41,29 @@ internal fun SidebarMotion.openFraction(open: Boolean, reduceMotion: Boolean): F
     ).value
 }
 
+internal fun BrowserModel.acceptsSidebarEdge(right: Boolean) =
+    prefs.controls.acceptsEdge(right) && (!docked || right != prefs.rightSide)
+
+internal fun BrowserModel.openFromEdge(right: Boolean) {
+    if (!acceptsSidebarEdge(right)) return
+    if (docked) configure(prefs.copy(rightSide = right)) else openDrawer(right)
+}
+
 internal fun Modifier.sidebarEdge(
-    motion: SidebarMotion, model: BrowserModel, closing: Boolean, width: Float,
-) = pointerInput(motion, closing, width, model.prefs.rightSide, model.prefs.controls.edge) {
+    motion: SidebarMotion, model: BrowserModel, leftWidth: Float, rightWidth: Float, closingRight: Boolean? = null,
+) = pointerInput(motion, leftWidth, rightWidth, closingRight, model.prefs.controls.edge, model.prefs.controls.edgeSide) {
     if (!model.prefs.controls.edge) return@pointerInput
-    val right = model.prefs.rightSide
-    val direction = if (right == closing) 1f else -1f
+    val closing = closingRight != null
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        if (model.drawer != closing || width <= 0f) return@awaitEachGesture
+        if (model.drawer != closing) return@awaitEachGesture
+        val right = closingRight ?: (down.position.x > size.width / 2f)
+        if (!closing && !model.acceptsSidebarEdge(right)) return@awaitEachGesture
+        val width = if (right) rightWidth else leftWidth
+        val direction = if (right == closing) 1f else -1f
         val edge = if (direction > 0) down.position.x else size.width - down.position.x
         // Only the inside gutter closes a drawer. Swiping across a row switches spaces.
-        if (edge >= (if (closing) 8.dp else 36.dp).roundToPx()) return@awaitEachGesture
+        if (width <= 0f || edge >= (if (closing) 8.dp else 36.dp).roundToPx()) return@awaitEachGesture
         var claimed = false
         try {
             while (true) {
@@ -47,20 +74,23 @@ internal fun Modifier.sidebarEdge(
                 val duration = change.uptimeMillis - down.uptimeMillis
                 if (!claimed) {
                     if (duration >= viewConfiguration.longPressTimeoutMillis || !change.pressed ||
-                        abs(delta.y) > viewConfiguration.touchSlop || travel < -viewConfiguration.touchSlop) break
-                    if (travel < viewConfiguration.touchSlop) continue
+                        travel < -viewConfiguration.touchSlop ||
+                        abs(delta.y) >= viewConfiguration.touchSlop && abs(delta.y) >= travel) break
+                    if (travel < viewConfiguration.touchSlop || travel < 1.4f * abs(delta.y)) continue
                     claimed = true
                 }
                 change.consume()
                 val distance = (travel / width).coerceIn(0f, 1f)
-                motion.fraction = if (closing) 1f - distance else distance
+                motion.preview(right, if (closing) 1f - distance else distance)
                 if (!change.pressed) {
-                    if (distance > .35f || (travel > 42.dp.toPx() && duration < 320)) model.drawer = !closing
+                    if (distance > .35f || (travel > 42.dp.toPx() && duration < 320)) {
+                        if (closing) model.drawer = false else model.openFromEdge(right)
+                    }
                     break
                 }
             }
         } finally {
-            if (claimed) motion.fraction = null
+            if (claimed) motion.clear()
         }
     }
 }

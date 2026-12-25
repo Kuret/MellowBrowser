@@ -148,7 +148,13 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val regularPositions = SidebarPositions()
     private var privatePositions = SidebarPositions()
     val sidebarPositions get() = if (privateMode) privatePositions else regularPositions
-    var drawer by mutableStateOf(false)
+    var drawerOnRight by mutableStateOf<Boolean?>(null)
+        private set
+    var drawer: Boolean
+        get() = drawerOnRight != null
+        set(value) { drawerOnRight = if (value) drawerOnRight ?: prefs.rightSide else null }
+    fun openDrawer(right: Boolean) { drawerOnRight = right }
+
     var docked by mutableStateOf(false)
     var railVisible = false
     private val panels = PanelHistory()

@@ -153,7 +153,7 @@ class AccessibilityTest {
     }
 
     @Test fun reducedMotionSnapsToTargetAndFollowsDrag() {
-        val motion = SidebarMotion()
+        val motion = SidebarMotion(true)
         var open by mutableStateOf(false)
         val frames = mutableListOf<Float>()
         ui.setContent {
@@ -161,7 +161,7 @@ class AccessibilityTest {
             SideEffect { frames += current }
         }
         ui.runOnIdle { assertEquals(0f, frames.last(), 0f); open = true }
-        ui.runOnIdle { assertEquals(1f, frames.last(), 0f); motion.fraction = .4f }
+        ui.runOnIdle { assertEquals(1f, frames.last(), 0f); motion.preview(true, .4f) }
         ui.runOnIdle { assertEquals(listOf(0f, 1f, .4f), frames.distinct()) }
     }
 

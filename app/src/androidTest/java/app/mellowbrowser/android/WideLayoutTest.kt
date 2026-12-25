@@ -199,6 +199,38 @@ class WideLayoutTest {
         }
     }
 
+    @Test fun eitherEdgeOpensHiddenSidebarAndTheOppositeEdgeMovesADockedSidebar() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.prefs
+        val width = ui.onRoot().fetchSemanticsNode().boundsInRoot.width
+        fun drag(right: Boolean) {
+            ui.onRoot().performTouchInput {
+                swipe(Offset(if (right) width - 8f else 8f, centerY),
+                    Offset(if (right) width * .81f else width * .19f, centerY), durationMillis = 300)
+            }
+        }
+        fun isRight() = ui.onNodeWithText("New Tab").fetchSemanticsNode().boundsInRoot.center.x > width/2
+        try {
+            ui.runOnIdle { model.configure(original.copy(rightSide = true, wideSidebar = WideSidebar.OPEN)) }
+            assertTrue(isRight())
+            drag(false)
+            assertFalse(isRight())
+            ui.runOnIdle { assertFalse(model.prefs.rightSide); assertTrue(model.docked) }
+            drag(true)
+            assertTrue(isRight())
+            ui.runOnIdle { model.configure(original.copy(rightSide = true, wideSidebar = WideSidebar.HIDDEN)) }
+            for (right in listOf(false, true)) {
+                drag(right)
+                ui.runOnIdle { assertTrue(model.drawer); assertTrue(model.prefs.rightSide) }
+                assertEquals(right, isRight())
+                ui.onNodeWithContentDescription("Hide sidebar").performClick()
+            }
+        } finally {
+            ui.runOnIdle { model.dismiss(); model.configure(original) }
+        }
+    }
+
     @Test fun settingsDismissFromEitherSideOfTheCard() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }
