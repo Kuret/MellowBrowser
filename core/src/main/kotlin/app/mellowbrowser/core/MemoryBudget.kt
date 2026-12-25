@@ -2,6 +2,16 @@ package app.mellowbrowser.core
 
 /** Soft target in live sessions. Visible pages stay live regardless of this target. */
 object MemoryBudget {
+    enum class FormDecision { KEEP, RECHECK, UNLOAD }
+
+    /** A query started during navigation can lose its reply as Gecko switches documents. */
+    fun afterFormCheck(hasData: Boolean?, sameDocument: Boolean, finishedDuringCheck: Boolean): FormDecision = when {
+        !sameDocument -> FormDecision.RECHECK
+        hasData == false -> FormDecision.UNLOAD
+        hasData == null && finishedDuringCheck -> FormDecision.RECHECK
+        else -> FormDecision.KEEP
+    }
+
     fun sessions(totalMiB: Long, availableMiB: Long, lowEnd: Boolean, pressure: Boolean): Int {
         if (pressure || availableMiB < 400) return 1
         val hardware = when {

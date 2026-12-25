@@ -355,21 +355,23 @@ internal class SessionPool(
                 delay(400)
                 if (!owns(tab) || !canUnload(tab) || sessions.size + parked.size <= limit) return@launch
                 val source = tab.document
+                val loading = tab.progress < 100
                 formChecks++
-                val clean = withTimeoutOrNull(2500) {
-                    try { tab.session.containsFormData().value() == false }
+                val hasData = withTimeoutOrNull(2500) {
+                    try { tab.session.containsFormData().value() }
                     catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { false }
-                } == true
+                    catch (_: Exception) { null }
+                }
                 if (!owns(tab) || !canUnload(tab)) return@launch
                 tab.eviction = null
-                if (source === tab.document) {
-                    // The budget is soft. A failed query never authorizes unloading a page.
-                    tab.keepForm = !clean
-                    if (clean && sessions.size + parked.size > limit) release(tab)
+                when (MemoryBudget.afterFormCheck(hasData, sameDocument = source === tab.document,
+                    finishedDuringCheck = loading && tab.progress == 100)) {
+                    MemoryBudget.FormDecision.KEEP -> tab.keepForm = true
+                    MemoryBudget.FormDecision.UNLOAD -> if (sessions.size + parked.size > limit) release(tab)
+                    MemoryBudget.FormDecision.RECHECK -> Unit
                 }
-                // A navigation during the check invalidates its result. Reassess the new page
-                // even if this was the last pending check and Android won't send more pressure.
+                // Recheck the new or newly loaded page only if we still need the space.
+                // An unanswered query on a settled page keeps it alive without polling.
                 if (sessions.size + parked.size > limit) trim(limit)
             }
         }
