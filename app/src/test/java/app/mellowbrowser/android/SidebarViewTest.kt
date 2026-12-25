@@ -2,7 +2,10 @@ package app.mellowbrowser.android
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -42,6 +45,60 @@ internal fun sampleSidebar(): Sidebar {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SidebarViewTest {
     @get:Rule val ui = createComposeRule()
+
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi")
+    fun switchingSpacesPreservesPositionAndKeepsTheHeaderStill() {
+        val today = Sidebar.fresh()
+        val withFolders = (1..32).fold(today) { state, n -> state.addFolder("Workshop $n · Reading list") }
+        val plans = withFolders.createSpace("Plans", null).addFolder("Summer")
+        var state by mutableStateOf(plans.switch(today.current))
+        ui.setContent {
+            MellowTheme {
+                SidebarContent(state, Modifier.width(260.dp), emptyMap(), { state = state.switch(it) }, {}, {}, {}, {}) {
+                    AddressField("https://example.org", true, {}, {})
+                }
+            }
+        }
+        val address = ui.onNodeWithContentDescription("Address")
+        val header = address.fetchSemanticsNode().boundsInRoot
+        ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(12)
+        val row = ui.onNodeWithText("Workshop 12 · Reading list")
+        val start = row.fetchSemanticsNode().boundsInRoot
+        row.performTouchInput {
+            down(center)
+            moveBy(Offset(-width * .42f, 0f), 150)
+        }
+        ui.onNodeWithText("Summer").assertDoesNotExist()
+        assertEquals(header, address.fetchSemanticsNode().boundsInRoot)
+        val image = ui.onRoot().captureToImage().asAndroidBitmap()
+        val file = File("build/reports/renders/space-swipe.png")
+        file.parentFile.mkdirs()
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ui.onRoot().performTouchInput { up() }
+        ui.onNodeWithText("Summer").assertIsDisplayed().performTouchInput { swipeRight() }
+        assertEquals(start, row.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test fun aLockedNeighborNeverComposesItsRowsDuringAPeek() {
+        val work = Sidebar.fresh().addFolder("Public")
+        val secret = work.createSpace("Other", null).addFolder("Travel plans")
+        var requested = ""
+        ui.setContent {
+            MellowTheme {
+                SidebarContent(secret.switch(work.current), Modifier.width(260.dp), emptyMap(),
+                    { requested = it }, {}, {}, {}, {}, locked = { it == secret.current }) {}
+            }
+        }
+        val row = ui.onNodeWithText("Public")
+        row.performTouchInput { down(center); moveBy(Offset(-width * .42f, 0f), 120) }
+        ui.onNodeWithText("Travel plans", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(requested.isEmpty())
+        ui.onRoot().performTouchInput { up() }
+        ui.waitForIdle()
+        assertEquals(secret.current, requested)
+        row.assertIsDisplayed()
+        ui.onNodeWithText("Travel plans", useUnmergedTree = true).assertDoesNotExist()
+    }
 
     @Test fun activeTabFolderAndSpaceActionsAreReachable() {
         val sidebar = sampleSidebar()
