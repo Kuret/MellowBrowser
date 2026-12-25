@@ -88,16 +88,23 @@ internal fun SidebarBack(model: BrowserModel, motion: SidebarMotion) {
             override fun handleOnBackStarted(backEvent: BackEventCompat) {
                 started = true
                 touches.clear()
-                val right = when (backEvent.swipeEdge) {
-                    BackEventCompat.EDGE_LEFT -> false
-                    BackEventCompat.EDGE_RIGHT -> true
-                    else -> null
-                }
-                fromRight = right?.takeIf { model.acceptsSidebarEdge(it) }
+                fromRight = null
                 handleOnBackProgressed(backEvent)
             }
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                // Android 15 also sends EDGE_LEFT at (0, 0) for a Back key. Wait for a real
+                // touch position before claiming a side, even if it arrives after the start.
+                if (fromRight == null) {
+                    if (backEvent.touchX == 0f && backEvent.touchY == 0f) return
+                    val right = when (backEvent.swipeEdge) {
+                        BackEventCompat.EDGE_LEFT -> false
+                        BackEventCompat.EDGE_RIGHT -> true
+                        else -> return
+                    }
+                    if (!model.acceptsSidebarEdge(right)) return
+                    fromRight = right
+                }
                 fromRight?.let { motion.preview(it, backEvent.progress, predictive = true) }
             }
 

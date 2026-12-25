@@ -98,7 +98,7 @@ class SidebarInteractionTest {
         fun event(progress: Float) = BackEventCompat(300f * progress, 480f, progress, BackEventCompat.EDGE_LEFT)
         fun begin() {
             ui.runOnIdle {
-                dispatcher.dispatchOnBackStarted(event(0f))
+                dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
                 dispatcher.dispatchOnBackProgressed(event(.67f))
             }
         }
@@ -130,17 +130,24 @@ class SidebarInteractionTest {
                 }
                 ui.waitUntil(15_000) { model.pool.active?.page?.title == "Start" && model.pool.active?.progress == 100 }
                 val tab = model.pool.active!!
-                for (title in listOf("Middle", "End")) {
+                for (title in listOf("Earlier", "Middle", "End")) {
                     ui.runOnIdle { tab.session.loadUri(site.origin + "/" + title) }
                     ui.waitUntil(12_000) { tab.page.title == title && tab.back && tab.progress == 100 }
                 }
-                ui.waitUntil(5_000) { tab.previous.size == 2 }
+                ui.waitUntil(5_000) { tab.previous.size == 3 }
                 ui.runOnIdle {
                     dispatcher.dispatchOnBackStarted(BackEventCompat(800f, 450f, 0f, BackEventCompat.EDGE_RIGHT))
                     dispatcher.dispatchOnBackProgressed(BackEventCompat(420f, 450f, .8f, BackEventCompat.EDGE_RIGHT))
                     dispatcher.onBackPressed()
                 }
-                ui.waitUntil(12_000) { tab.page.title == "Middle" }
+                ui.waitUntil(12_000) { tab.page.title == "Middle" && tab.progress == 100 }
+                ui.runOnIdle {
+                    assertFalse(model.drawer)
+                    // The system can supply this sequence when the user presses the Back button.
+                    dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+                    dispatcher.onBackPressed()
+                }
+                ui.waitUntil(12_000) { tab.page.title == "Earlier" && tab.progress == 100 }
                 ui.runOnIdle { assertFalse(model.drawer) }
                 pressBack()
                 ui.waitUntil(12_000) { tab.page.title == "Start" }
