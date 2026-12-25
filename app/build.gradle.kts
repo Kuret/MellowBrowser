@@ -1,3 +1,7 @@
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.Properties
 import java.util.zip.ZipFile
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition
@@ -122,6 +126,53 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
 
+// GeckoView 162 clears cookies only in the non-private store unless the pattern specifies
+// privateBrowsingId. Keep the patched source and its MPL header in the APK. Remove this
+// addition once https://bugzilla.mozilla.org/show_bug.cgi?id=2103688 is fixed upstream.
+abstract class GeckoSessionCleanup : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val gecko: ConfigurableFileCollection
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun packageGecko() {
+        val omni = output.file("omni.ja").get().asFile
+        ZipFile(gecko.singleFile).use { aar ->
+            aar.getInputStream(aar.getEntry("assets/omni.ja")).use { source ->
+                omni.outputStream().use { source.copyTo(it) }
+            }
+        }
+        FileSystems.newFileSystem(omni.toPath()).use { archive ->
+            val module = archive.getPath("modules/GeckoViewStorageController.sys.mjs")
+            val source = Files.readString(module)
+            val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray())
+            check(HexFormat.of().formatHex(digest) == "d3aa72b7c9e80ecf7b5bfc5d0b42c6488e326f881100a6fda6f9be4a12cd3811") {
+                "GeckoView storage changed. Review Mozilla bug 2103688 and run " +
+                    "TemporaryContainerTest.openingGlancePrivatelyClearsOnlyThePreviewContext."
+            }
+            val clear = """
+                |    Services.qms.clearStoragesForOriginAttributesPattern(
+                |      JSON.stringify(pattern)
+                |    );
+            """.trimMargin()
+            check(source.indexOf(clear) >= 0 && source.indexOf(clear) == source.lastIndexOf(clear))
+            val extra = """
+                |    // Mellow Browser: clear only this context's private cookies (Mozilla bug 2103688).
+                |    if (typeof aContextId === "string" && aContextId.length > 0) {
+                |      Services.cookies.removeCookiesWithOriginAttributes(
+                |        JSON.stringify({ geckoViewSessionContextId: aContextId, privateBrowsingId: 1 })
+                |      );
+                |    }
+            """.trimMargin()
+            val timestamp = Files.getLastModifiedTime(module)
+            Files.writeString(module, source.replaceFirst(clear, clear + "\n" + extra))
+            Files.setLastModifiedTime(module, timestamp)
+        }
+    }
+}
+
 abstract class PackageNotices : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
@@ -152,6 +203,15 @@ abstract class PackageNotices : DefaultTask() {
 }
 
 androidComponents.onVariants { variant ->
+    val geckoView = variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { it is ModuleComponentIdentifier && it.group == "org.mozilla.geckoview" && it.module == "geckoview-omni" }
+        attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")
+    }.files
+    val cleanup = tasks.register<GeckoSessionCleanup>("package${variant.name.replaceFirstChar(Char::uppercaseChar)}Gecko") {
+        gecko.from(geckoView)
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(cleanup, GeckoSessionCleanup::output)
+
     val google = variant.runtimeConfiguration.incoming.artifactView {
         componentFilter { it is ModuleComponentIdentifier && it.group == "com.google.android.gms" }
         attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")

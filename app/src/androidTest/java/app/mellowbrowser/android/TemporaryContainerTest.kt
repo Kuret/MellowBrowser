@@ -29,6 +29,7 @@ class TemporaryContainerTest {
     @After fun reset() {
         ui.runOnIdle {
             model.closePrivate()
+            model.glances.clear()
             model.change(original.sidebar)
             model.configure(original.preferences)
             model.forget()
@@ -63,11 +64,11 @@ class TemporaryContainerTest {
     }
 
     /** Reopen the exact retired context, not merely a different randomly named partition. */
-    private fun assertEmpty(id: String, url: String) {
+    private fun assertEmpty(id: String, url: String, privateMode: Boolean = false) {
         val runtime = (ui.activity.application as MellowBrowser).runtime
         val title = AtomicReference<String>()
         val page = ui.runOnIdle {
-            GeckoSession(GeckoSessionSettings.Builder().contextId(id).build()).also {
+            GeckoSession(GeckoSessionSettings.Builder().contextId(id).usePrivateMode(privateMode).build()).also {
                 it.contentDelegate = object : GeckoSession.ContentDelegate {
                     override fun onTitleChange(session: GeckoSession, value: String?) { title.set(value) }
                 }
@@ -79,6 +80,69 @@ class TemporaryContainerTest {
             ui.waitUntil(12_000) { title.get()?.startsWith("/cleared ") == true }
             assertEquals("/cleared empty empty", title.get())
         } finally { ui.runOnIdle { page.close() } }
+    }
+
+    @Test fun openingGlancePrivatelyClearsOnlyThePreviewContext() {
+        val browser = model
+        val sent = CopyOnWriteArrayList<String>()
+        TestSite(
+            inspect = { path, headers ->
+                if (path == "/article" || path == "/cleared") {
+                    val cookie = headers.firstOrNull { it.startsWith("Cookie:", ignoreCase = true) }.orEmpty()
+                    if ("$key-auth=" in cookie) sent.add(path)
+                }
+            },
+            setCookie = { if (it == "/setGlance") "$key-auth=1; Path=/; HttpOnly" else null },
+            page = ::fixture,
+        ).use { site ->
+            ui.runOnIdle { browser.open(site.origin + "/setRegular") }
+            val regular = loaded("/setRegular empty empty")
+            ui.runOnIdle { regular.session.loadUri(site.origin + "/article") }
+            loaded("/article Regular Regular")
+            ui.waitUntil(10_000) { browser.profile.history.firstOrNull()?.url == site.origin + "/article" }
+            val before = browser.profile
+
+            // A private window may already have its own sign-in for this same site.
+            ui.runOnIdle { browser.privateTabs(url = site.origin + "/setPrivate") }
+            val existing = loaded("/setPrivate empty empty")
+            val preview = ui.runOnIdle {
+                browser.regularTabs()
+                browser.glances.show(site.origin + "/setGlance")
+                checkNotNull(browser.glances.current)
+            }
+            ui.waitUntil(15_000) { preview.progress == 100 && preview.page.title == "/setGlance empty empty" }
+            ui.runOnIdle { preview.session.loadUri(site.origin + "/article") }
+            ui.waitUntil(15_000) { preview.back && preview.page.title == "/article Glance Glance" }
+            val context = checkNotNull(preview.session.settings.contextId)
+
+            ui.runOnIdle { browser.privateTabs(url = preview.page.url) }
+            val opened = loaded("/article Private Private")
+            ui.runOnIdle {
+                assertTrue(browser.privateMode && browser.sync.suspended)
+                assertEquals(2, browser.privateCount)
+                assertNull(browser.glances.current)
+                assertFalse(preview.session.isOpen)
+                assertNotSame(existing, opened)
+                assertNotEquals(context, opened.session.settings.contextId)
+                assertEquals(existing.session.settings.contextId, opened.session.settings.contextId)
+                assertTrue(opened.session.settings.usePrivateMode)
+                assertFalse(opened.back || opened.forward || opened.persist)
+                assertTrue(opened.previous.isEmpty() && browser.profile.history.isEmpty())
+            }
+            assertEmpty(context, site.origin, privateMode = true)
+            // Only the navigation inside Glance sent its HttpOnly cookie.
+            assertEquals(listOf("/article"), sent)
+
+            ui.onNodeWithText("Regular tabs").performClick()
+            ui.runOnIdle {
+                assertEquals(regular.id, browser.pool.active?.id)
+                assertEquals(before.history, browser.profile.history)
+                assertEquals(before.closed, browser.profile.closed)
+                assertEquals(before.sidebar, browser.sidebar)
+                browser.open(site.origin + "/check")
+            }
+            loaded("/check Regular Regular")
+        }
     }
 
     @Test fun editRulesThenOverrideAChoiceForOneNewTab() {

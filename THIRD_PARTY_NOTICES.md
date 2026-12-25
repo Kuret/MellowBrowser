@@ -6,7 +6,7 @@ independent of Mozilla and Zen.
 
 ## Mozilla
 
-The following unmodified libraries are distributed under the
+The following libraries are distributed under the
 [Mozilla Public License 2.0](app/src/main/assets/licenses/MPL-2.0.txt).
 You can download the corresponding source from the links below.
 
@@ -16,6 +16,12 @@ You can download the corresponding source from the links below.
   Download the [Firefox 162.0.2 source archive](https://archive.mozilla.org/pub/firefox/releases/162.0.2/source/firefox-162.0.2.source.tar.xz).
   The [GeckoView artifact metadata](https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-omni/162.0.20261218144139/geckoview-omni-162.0.20261218144139.pom)
   identifies the exact revision.
+  Mellow Browser changes one GeckoView module to clear private cookies for
+  retired session contexts ([Mozilla bug 2103688](https://bugzilla.mozilla.org/show_bug.cgi?id=2103688)).
+  The complete modified source is in the APK. Open `assets/omni.ja` as a ZIP
+  archive and extract `modules/GeckoViewStorageController.sys.mjs`. The module
+  remains under the Mozilla Public License 2.0. The [build script](app/build.gradle.kts)
+  applies the change to a copy of the archive.
 - **Mozilla Application Services 162.0.** [Source and build instructions](https://github.com/mozilla/application-services/tree/v162.0)
   for Mozilla Accounts, Sync Manager, Places, remote tabs, Viaduct and their
   shared native library.
