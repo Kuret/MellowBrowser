@@ -363,10 +363,13 @@ internal class SessionPool(
                 } == true
                 if (!owns(tab) || !canUnload(tab)) return@launch
                 tab.eviction = null
-                if (source !== tab.document) return@launch
-                // The budget is soft. Never discard edits or assume a failed query means a blank page.
-                tab.keepForm = !clean
-                if (clean && sessions.size + parked.size > limit) release(tab)
+                if (source === tab.document) {
+                    // The budget is soft. A failed query never authorizes unloading a page.
+                    tab.keepForm = !clean
+                    if (clean && sessions.size + parked.size > limit) release(tab)
+                }
+                // A navigation during the check invalidates its result. Reassess the new page
+                // even if this was the last pending check and Android won't send more pressure.
                 if (sessions.size + parked.size > limit) trim(limit)
             }
         }
@@ -679,6 +682,8 @@ internal class SessionPool(
             tab.progress = 100
             if (live && success && !tab.failed && tab.persist) session.flushSessionState()
             if (live && success && !tab.failed) changed(true)
+            // Navigation can replace a page with a form while the tab remains in the background.
+            if (owns(tab) && canUnload(tab) && !tab.keepForm && sessions.size + parked.size > limit) trim(limit)
         }
 
         override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {

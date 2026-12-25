@@ -49,10 +49,18 @@ class MemoryTest {
                     repeat(10) { pool.memoryPressure(hidden = false) }
                     assertEquals(inspected, pool.formChecks - checks)
                     android.util.Log.i("MellowMetrics", "pressureTabsBefore=6 pressureTabsAfter=$kept formChecks=$inspected")
+                    val current = pool.active!!
                     model.select(draft.id)
                     assertSame(draft, pool.active)
                     assertEquals("Edited q", draft.page.title)
+                    model.select(current.id)
+                    pool.memoryPressure(hidden = false)
                 }
+                ui.waitUntil(10_000) { ui.runOnUiThread { draft.keepForm } }
+                // A background navigation invalidates the old form check. Once a clean page
+                // replaces the draft, it can be unloaded without a second pressure signal.
+                ui.runOnIdle { draft.session.loadUri(site.origin + "/finished") }
+                ui.waitUntil(10_000) { ui.runOnUiThread { !draft.session.isOpen && pool.liveCount == 1 } }
             } finally {
                 ui.runOnIdle {
                     model.dismiss(); model.change(original.sidebar)
