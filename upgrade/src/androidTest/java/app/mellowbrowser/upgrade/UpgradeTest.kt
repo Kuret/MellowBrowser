@@ -101,14 +101,16 @@ class UpgradeTest : BrowserApkTest() {
     private fun AccessibilityNodeInfo.all(): List<AccessibilityNodeInfo> =
         listOf(this) + (0 until childCount).flatMap { getChild(it)?.all().orEmpty() }
 
-    private fun waitFor(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+    private fun waitFor(
+        target: String = "Mozilla sign-in", predicate: (AccessibilityNodeInfo) -> Boolean,
+    ): AccessibilityNodeInfo {
         val automation = runner.uiAutomation
         repeat(120) {
             automation.clearCache()
             automation.rootInActiveWindow?.all()?.firstOrNull(predicate)?.let { return it }
             android.os.SystemClock.sleep(200)
         }
-        throw AssertionError("Mozilla sign-in did not advance")
+        throw AssertionError("$target did not advance")
     }
 
     @Test fun preservesEncryptedSpacesAcrossAnOptimizedApkUpgrade() {
@@ -118,7 +120,10 @@ class UpgradeTest : BrowserApkTest() {
         openSidebar()
         find(By.desc("New space")).click()
         find(By.clazz("android.widget.EditText")).text = "Upgrade example"
-        find(By.text("Create space")).click()
+        // The soft keyboard can move the button between locating it and tapping its coordinates.
+        val create = waitFor("Create space") { it.text?.toString() == "Create space" && it.isEnabled }
+        val submit = generateSequence(create) { it.parent }.first { it.isClickable && it.isEnabled }
+        check(submit.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         find(By.desc("Upgrade example"))
         if (network) {
             startLogin() // Cache the old built-in extension before the update.
