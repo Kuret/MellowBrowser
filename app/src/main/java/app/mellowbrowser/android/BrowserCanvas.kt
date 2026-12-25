@@ -54,6 +54,7 @@ internal fun BrowserCanvas(model: BrowserModel, tab: LiveTab?, full: Boolean) {
         model.glances.current == null && model.addons.popup == null && model.addons.prompt == null &&
         model.links.pending == null && model.file == null && model.pool.prompts.current == null &&
         model.pool.permissions.request == null && model.locks.pending == null
+    if (edges && !drawer) SidebarBack(model, motion)
     Box(Modifier.fillMaxSize().then(
         if (edges && !drawer) Modifier.sidebarEdge(motion, model, leftPx, rightPx) else Modifier,
     )) {

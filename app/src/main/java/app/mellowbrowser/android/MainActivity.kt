@@ -3,6 +3,7 @@ package app.mellowbrowser.android
 import android.content.*
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.*
 import androidx.activity.compose.*
@@ -31,6 +32,7 @@ import org.mozilla.geckoview.GeckoSession
 class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
     internal val picker = DocumentPicker(this)
+    internal var edgeTouches: EdgeTouches? = null
     internal val siteAccess = registerForActivityResult(RequestMultiplePermissions()) { result ->
         model.pool.permissions.androidResult(result)
     }
@@ -83,6 +85,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        edgeTouches?.observe(window.decorView, event)
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onStart() {
         super.onStart()
         (application as MellowBrowser).runtime.activityDelegate = geckoActivity
@@ -92,6 +99,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         val runtime = (application as MellowBrowser).runtime
         if (runtime.activityDelegate === geckoActivity) runtime.activityDelegate = null
+        edgeTouches?.clear()
         model.foreground(false)
         unlock.cancel()
         super.onStop()

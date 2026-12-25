@@ -1,8 +1,10 @@
 package app.mellowbrowser.android
 
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mellowbrowser.core.*
 import org.junit.*
@@ -88,5 +90,84 @@ class SidebarInteractionTest {
             ui.onNodeWithContentDescription("Show sidebar").performClick()
             ui.runOnIdle { assertEquals(before.rightSide, model.drawerOnRight) }
         } finally { ui.runOnIdle { model.dismiss(); model.configure(before) } }
+    }
+
+    @Test fun systemEdgeSwipeCancelsThenOpensOnItsOwnSide() {
+        val model = ready()
+        val dispatcher = ui.activity.onBackPressedDispatcher
+        fun event(progress: Float) = BackEventCompat(300f * progress, 480f, progress, BackEventCompat.EDGE_LEFT)
+        fun begin() {
+            ui.runOnIdle {
+                dispatcher.dispatchOnBackStarted(event(0f))
+                dispatcher.dispatchOnBackProgressed(event(.67f))
+            }
+        }
+        try {
+            begin()
+            ui.onNodeWithContentDescription("New space").assertExists()
+            ui.runOnIdle { assertFalse(model.drawer); dispatcher.dispatchOnBackCancelled() }
+            ui.onNodeWithContentDescription("New space").assertDoesNotExist()
+            begin()
+            ui.runOnIdle { dispatcher.onBackPressed() }
+            ui.onNodeWithText("New Tab").assertIsDisplayed()
+            ui.runOnIdle { assertTrue(model.drawer) }
+            pressBack()
+            ui.runOnIdle { assertFalse(model.drawer) }
+        } finally {
+            ui.runOnIdle { dispatcher.dispatchOnBackCancelled(); model.dismiss() }
+        }
+    }
+
+    @Test fun buttonBackAndAnUnassignedEdgeStillNavigatePageHistory() {
+        val model = ready()
+        val before = model.profile
+        val dispatcher = ui.activity.onBackPressedDispatcher
+        TestSite { "<title>${it.drop(1)}</title>" }.use { site ->
+            try {
+                ui.runOnIdle {
+                    model.configure(before.preferences.copy(controls = Controls(edgeSide = SidebarEdge.LEFT)))
+                    model.open(site.origin + "/Start")
+                }
+                ui.waitUntil(15_000) { model.pool.active?.page?.title == "Start" && model.pool.active?.progress == 100 }
+                val tab = model.pool.active!!
+                for (title in listOf("Middle", "End")) {
+                    ui.runOnIdle { tab.session.loadUri(site.origin + "/" + title) }
+                    ui.waitUntil(12_000) { tab.page.title == title && tab.back && tab.progress == 100 }
+                }
+                ui.waitUntil(5_000) { tab.previous.size == 2 }
+                ui.runOnIdle {
+                    dispatcher.dispatchOnBackStarted(BackEventCompat(800f, 450f, 0f, BackEventCompat.EDGE_RIGHT))
+                    dispatcher.dispatchOnBackProgressed(BackEventCompat(420f, 450f, .8f, BackEventCompat.EDGE_RIGHT))
+                    dispatcher.onBackPressed()
+                }
+                ui.waitUntil(12_000) { tab.page.title == "Middle" }
+                ui.runOnIdle { assertFalse(model.drawer) }
+                pressBack()
+                ui.waitUntil(12_000) { tab.page.title == "Start" }
+                ui.runOnIdle { assertFalse(model.drawer) }
+            } finally {
+                ui.runOnIdle { model.dismiss(); model.configure(before.preferences); model.change(before.sidebar); model.forget() }
+            }
+        }
+    }
+
+    @Test fun aQuickSystemBackCanUseACancelledTouchOnlyOnce() {
+        val model = ready()
+        val activity = ui.activity
+        try {
+            ui.runOnIdle {
+                val touches = requireNotNull(activity.edgeTouches)
+                touches.down(1080f, 560f, 1080, 60f, 60f)
+                touches.cancelled(android.os.SystemClock.uptimeMillis())
+                activity.onBackPressedDispatcher.onBackPressed()
+                assertEquals(true, model.drawerOnRight)
+            }
+            ui.onNodeWithText("New Tab").assertIsDisplayed()
+            pressBack()
+            ui.runOnIdle {
+                assertFalse(model.drawer)
+                assertNull(requireNotNull(activity.edgeTouches).take(android.os.SystemClock.uptimeMillis()))
+            }
+        } finally { ui.runOnIdle { model.dismiss() } }
     }
 }
