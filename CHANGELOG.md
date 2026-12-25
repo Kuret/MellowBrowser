@@ -1,5 +1,12 @@
 # Releases
 
+## 1.0.1
+
+- Fixed sidebar backups rotating out of order on devices that record file
+  timestamps only to the nearest second. Mellow now keeps the five most
+  recent copies and won’t restore a different backup if the one you
+  selected was replaced.
+
 ## 1.0.0
 
 - Use larger touch targets in the toolbar and sidebar. Adjust pane dividers
