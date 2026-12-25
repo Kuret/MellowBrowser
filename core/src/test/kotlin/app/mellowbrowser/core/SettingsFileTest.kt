@@ -35,6 +35,29 @@ class SettingsFileTest {
         assertEquals(source.defaultEngine, SettingsFile.parse(text)!!.applyTo(source).defaultEngine)
     }
 
+    @Test fun olderSettingsKeepDisabledEdgesAndNewChoicesTravelTogether() {
+        val old = SettingsFile.from(source.copy(controls = Controls(edge = false))).encode()
+        assertFalse("edgeSide" in old)
+        assertFalse("hideBottomToolbar" in old)
+        val restored = SettingsFile.parse(old)!!.applyTo(Preferences())
+        assertFalse(restored.controls.edge)
+        assertFalse(restored.hideBottomToolbar)
+        assertEquals(SidebarEdge.EITHER, restored.controls.edgeSide)
+        for (edge in SidebarEdge.entries) {
+            val next = restored.copy(hideBottomToolbar = true, controls = Controls(edgeSide = edge))
+            val transferred = SettingsFile.parse(SettingsFile.from(next).encode())!!.applyTo(source)
+            val private = next.privateSession().preferences
+            val profile = Profile.read(Profile(preferences = next).encode()).preferences
+            for (p in listOf(transferred, private, profile)) {
+                assertTrue(p.hideBottomToolbar)
+                assertEquals(edge != SidebarEdge.LEFT, p.controls.acceptsEdge(right = true))
+                assertEquals(edge != SidebarEdge.RIGHT, p.controls.acceptsEdge(right = false))
+            }
+        }
+        assertFalse(Controls(edge = false).acceptsEdge(right = false))
+        assertFalse(Controls(edge = false).acceptsEdge(right = true))
+    }
+
     @Test fun malformedOrUnsupportedFilesAreRejectedAsAWhole() {
         val text = SettingsFile.from(source).encode()
         for (invalid in listOf("{}", "[{", "[".repeat(8000), text.repeat(12), text.replaceFirst("1,", "2,"),

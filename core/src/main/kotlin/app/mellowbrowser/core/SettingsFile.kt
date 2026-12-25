@@ -1,9 +1,12 @@
 package app.mellowbrowser.core
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
 /** A deliberately separate allowlist. Adding fields to Preferences never expands an export. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SettingsFile private constructor(
     val version: Int,
@@ -21,6 +24,7 @@ data class SettingsFile private constructor(
     val desktop: Boolean,
     val separateEssentials: Boolean,
     val engine: SearchEngine?,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val hideBottomToolbar: Boolean = false,
 ) {
     init {
         require(version == 1 && readerSize in 15..32 && railWidth in BrowserLayout.widths && controls.valid())
@@ -32,7 +36,8 @@ data class SettingsFile private constructor(
 
     fun applyTo(current: Preferences) = current.copy(
         rightSide = rightSide, reduceMotion = reduceMotion, readerSize = readerSize, toolbar = toolbar,
-        railWidth = railWidth, wideSidebar = wideSidebar, mod = appearance, controls = controls, glance = glance,
+        railWidth = railWidth, wideSidebar = wideSidebar, hideBottomToolbar = hideBottomToolbar,
+        mod = appearance, controls = controls, glance = glance,
         askForSpace = askForSpace, glanceFirst = glanceFirst, desktop = desktop, separateEssentials = separateEssentials,
         search = engine ?: current.search, engineKey = if (engine != null) engine.engine.shortcut else current.engineKey,
     )
@@ -44,7 +49,7 @@ data class SettingsFile private constructor(
         fun from(p: Preferences) = SettingsFile(
             1, p.rightSide, p.reduceMotion, p.readerSize, p.toolbar, p.railWidth, p.wideSidebar,
             p.mod, p.controls, p.glance, p.askForSpace, p.glanceFirst, p.desktop, p.separateEssentials,
-            SearchEngine.entries.firstOrNull { it.engine == p.defaultEngine },
+            SearchEngine.entries.firstOrNull { it.engine == p.defaultEngine }, p.hideBottomToolbar,
         )
 
         fun parse(input: String): SettingsFile? {

@@ -1,5 +1,7 @@
 package app.mellowbrowser.core
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -13,13 +15,22 @@ enum class Shortcut(val default: String) {
 }
 
 @Serializable
+enum class SidebarEdge { EITHER, LEFT, RIGHT }
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
 data class Controls(
     val toolbar: SwipeAction = SwipeAction.TABS,
     val sidebar: SwipeAction = SwipeAction.SPACES,
     val reverse: Boolean = false,
     val edge: Boolean = true,
     val shortcuts: Map<Shortcut, String> = emptyMap(),
+    // Omit defaults so legacy v1 settings files still pass the strict round-trip check.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val edgeSide: SidebarEdge = SidebarEdge.EITHER,
 ) {
+    fun acceptsEdge(right: Boolean) = edge &&
+        (edgeSide == SidebarEdge.EITHER || right == (edgeSide == SidebarEdge.RIGHT))
+
     fun binding(command: Shortcut) = shortcuts[command] ?: command.default
 
     fun command(key: String) = if (validKey(key)) Shortcut.entries.singleOrNull { binding(it) == key } else null

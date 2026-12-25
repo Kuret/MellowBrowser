@@ -70,6 +70,7 @@ private fun describeChanges(old: Preferences, new: Preferences): List<Pair<Strin
     }
     change("Search engine") { it.defaultEngine.label }
     change("Sidebar on right") { it.rightSide }
+    change("Hide bottom toolbar") { it.hideBottomToolbar }
     change("Sidebar width") { "${it.railWidth} dp" }
     change("Wide screens") { it.wideSidebar }
     change("Separate Essentials by container") { it.separateEssentials }
@@ -92,7 +93,7 @@ private fun describeChanges(old: Preferences, new: Preferences): List<Pair<Strin
     change("Toolbar swipe") { it.controls.toolbar }
     change("Sidebar swipe") { it.controls.sidebar }
     change("Reverse swipe direction") { it.controls.reverse }
-    change("Swipe from the edge") { it.controls.edge }
+    change("Sidebar edges") { it.controls.edgeLabel }
     for (command in Shortcut.entries) {
         change(command.title) { p ->
             p.controls.binding(command).let { if (it.isEmpty()) "Unassigned" else "Ctrl+$it" }

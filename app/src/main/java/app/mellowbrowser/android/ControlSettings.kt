@@ -72,6 +72,14 @@ internal val Shortcut.title get() = when (this) {
     Shortcut.PREVIOUS_SPACE -> "Previous space"
 }
 
+internal val Controls.edgeLabel get() = if (!edge) "Off" else edgeSide.title
+
+internal val SidebarEdge.title get() = when (this) {
+    SidebarEdge.EITHER -> "Either edge"
+    SidebarEdge.LEFT -> "Left edge"
+    SidebarEdge.RIGHT -> "Right edge"
+}
+
 internal val SwipeAction.title get() = when (this) {
     SwipeAction.SPACES -> "Switch spaces"
     SwipeAction.TABS -> "Switch tabs"

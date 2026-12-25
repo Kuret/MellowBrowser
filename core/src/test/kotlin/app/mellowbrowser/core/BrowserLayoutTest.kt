@@ -5,6 +5,22 @@ import kotlin.test.*
 class BrowserLayoutTest {
     private val regular = Preferences()
 
+    @Test fun hidingTheToolbarReclaimsThePageExceptDuringFindOrWithoutGestures() {
+        for (width in listOf(348, 950)) {
+            val hidden = regular.copy(hideBottomToolbar = true, wideSidebar = WideSidebar.HIDDEN)
+            val layout = BrowserLayout.measure(width, 763, hidden)
+            assertNull(layout.sidebar)
+            assertNull(layout.toolbar)
+            assertEquals(AreaDp(0, 0, width, 763), layout.grid.cells.single())
+            val search = BrowserLayout.measure(width, 763, hidden, find = true)
+            assertEquals(BrowserLayout.BAR, search.toolbar!!.height)
+            assertEquals(763 - BrowserLayout.BAR, search.grid.cells.single().height)
+            val manual = hidden.copy(controls = Controls(edge = false))
+            assertNotNull(BrowserLayout.measure(width, 763, manual).toolbar)
+            assertNull(BrowserLayout.measure(width, 763, manual, fullscreen = true).toolbar)
+        }
+    }
+
     @Test fun collapseIsTemporaryWhileASecondPaneNeedsSpace() {
         val single = BrowserLayout.measure(740, 670, regular, 1, 4)
         assertEquals(260, single.sidebar?.width)

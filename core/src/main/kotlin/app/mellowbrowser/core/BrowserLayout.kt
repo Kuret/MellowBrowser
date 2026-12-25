@@ -27,7 +27,9 @@ data class BrowserLayout(
             val wide = width >= 660 && openHeight >= 370
             val right = prefs.rightSide
             val mode = prefs.wideSidebar
-            val bar = minOf(BAR, height)
+            // Keep navigation reachable when edge gestures are off. Find has its own controls.
+            val hideBar = prefs.hideBottomToolbar && prefs.controls.edge && !find
+            val bar = if (hideBar) 0 else minOf(BAR, height)
             val usable = root.copy(height = height - bar)
             fun grid(available: AreaDp, count: Int = pages) =
                 PaneGrid.layout(available, count, budget, fold, positions, fontScale)
@@ -63,7 +65,7 @@ data class BrowserLayout(
                     }
                 }
             }
-            val bottom = !fullscreen && (find || sidebar == null)
+            val bottom = !fullscreen && !hideBar && (find || sidebar == null)
             val body = if (bottom) canvas.copy(height = (canvas.height - bar).coerceAtLeast(0)) else canvas
             val grid = grid(body, if (fullscreen) 1 else pages)
             val toolbar = if (bottom) {

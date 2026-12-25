@@ -11,6 +11,7 @@ fun Preferences.privateSession(): Profile {
             reduceMotion = reduceMotion,
             readerSize = readerSize,
             wideSidebar = wideSidebar,
+            hideBottomToolbar = hideBottomToolbar,
             railWidth = railWidth,
             separateEssentials = separateEssentials,
             mod = mod,
