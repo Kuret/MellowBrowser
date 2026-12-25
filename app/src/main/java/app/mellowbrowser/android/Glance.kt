@@ -21,6 +21,7 @@ import app.mellowbrowser.core.*
 
 internal class Glances(private val model: BrowserModel) {
     private val queue = ArrayDeque<String>()
+    private var parkedRegularLinks = emptyList<String>()
     private var returnToSource = false
     val current get() = model.pool.preview
     var pending by mutableIntStateOf(0)
@@ -54,7 +55,23 @@ internal class Glances(private val model: BrowserModel) {
         return next == null && returnToSource && model.prefs.glance.returnToSource
     }
 
+    fun openPrivate(expected: LiveTab) {
+        if (current !== expected || model.privateMode || model.shielded) return
+        val url = Address.web(expected.page.url) ?: return
+        // Switching windows closes the isolated preview. Only its current address crosses over.
+        model.privateTabs(url = url)
+    }
+
+    /** Keep unopened links in the regular window. Never replay a private link on return. */
+    fun windowChanged() {
+        val waiting = if (model.privateMode) queue.toList() else parkedRegularLinks
+        clear()
+        if (model.privateMode) parkedRegularLinks = waiting
+        else if (!model.shielded) waiting.forEach { show(it) }
+    }
+
     fun clear() {
+        parkedRegularLinks = emptyList()
         queue.clear()
         pending = 0
         returnToSource = false

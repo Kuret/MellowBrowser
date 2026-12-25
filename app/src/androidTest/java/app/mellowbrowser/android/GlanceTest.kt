@@ -9,6 +9,7 @@ import androidx.core.view.ViewCompat
 import app.mellowbrowser.core.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -145,6 +146,75 @@ class GlanceTest {
                     model.change(original.sidebar)
                     model.configure(original.preferences)
                     model.forget()
+                }
+            }
+        }
+    }
+
+    @Test fun privateActionOpensOnlyTheCurrentLinkAndKeepsTheRestInRegularTabs() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.profile
+        val requests = CopyOnWriteArrayList<String>()
+        val key = "test" + System.nanoTime()
+        TestSite(inspect = { path, _ -> requests.add(path) }) { path ->
+            """<script>
+            document.title = document.cookie.includes('$key=1') ? 'Leaked' : '$path';
+            document.cookie = '$key=1;path=/;SameSite=Lax';
+            </script>"""
+        }.use { site ->
+            try {
+                val preview = ui.runOnIdle {
+                    model.configure(original.preferences.copy(glanceFirst = true, glance = GlanceOptions(
+                        action = GlanceAction.BACKGROUND, returnToSource = true)))
+                    for (path in listOf("/first", "/second", "/third")) {
+                        model.receive(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + path)))
+                    }
+                    checkNotNull(model.glances.current)
+                }
+                ui.waitUntil(15_000) { preview.page.title == "/first" && preview.progress == 100 }
+                ui.onNodeWithText("Background tab").assertIsDisplayed()
+                ui.onNodeWithText("Open in…").assertIsDisplayed()
+                ui.runOnIdle { model.glances.openPrivate(preview) }
+                ui.waitUntil(15_000) { model.pool.active?.let { it.page.title == "/first" && it.progress == 100 } == true }
+                ui.runOnIdle {
+                    assertTrue(model.privateMode)
+                    assertFalse(preview.session.isOpen)
+                    assertNull(model.glances.current)
+                    assertEquals(0, model.glances.pending)
+                    assertEquals(1, model.privateCount)
+                    assertTrue(model.profile.history.isEmpty())
+                    assertEquals(2, requests.count { it == "/first" })
+                    assertFalse("/second" in requests || "/third" in requests)
+                    model.glances.show(site.origin + "/private")
+                    model.glances.show(site.origin + "/private-waiting")
+                }
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "/private" }
+                ui.onNodeWithText("Open in private tab").assertDoesNotExist()
+                ui.onNodeWithText("Regular tabs").performClick()
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "/second" }
+                ui.runOnIdle {
+                    val second = checkNotNull(model.glances.current)
+                    assertEquals(1, model.glances.pending)
+                    model.glances.openPrivate(preview)
+                    assertSame(second, model.glances.current)
+                    assertFalse(model.privateMode)
+                    assertFalse(model.glances.close(second))
+                }
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "/third" }
+                ui.runOnIdle {
+                    assertFalse(model.glances.close(checkNotNull(model.glances.current)))
+                    assertEquals(original.sidebar, model.sidebar)
+                    assertEquals(original.history, model.profile.history)
+                    assertFalse("/private-waiting" in requests)
+                    assertFalse(model.profile.encode().contains(site.origin))
+                }
+            } finally {
+                ui.runOnIdle {
+                    model.closePrivate()
+                    model.glances.clear()
+                    model.configure(original.preferences)
+                    model.change(original.sidebar)
                 }
             }
         }

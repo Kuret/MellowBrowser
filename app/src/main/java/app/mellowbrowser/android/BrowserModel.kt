@@ -339,7 +339,6 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         sync.setForeground(false)
         addonUpdates.foreground(false)
         addons.usePrivate(private)
-        glances.clear()
         panes.reset()
         catalog.reset()
         routing.clear()
@@ -354,6 +353,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (!private) pool.containers.configure(profile)
         pool.configure(prefs, profile.sites)
         pool.reconcile(sidebar)
+        glances.windowChanged()
         if (!private) {
             sync.suspendSync(false)
             sync.setForeground(foreground)
