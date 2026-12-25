@@ -10,6 +10,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.*
 import app.mellowbrowser.core.Drop
 import androidx.compose.ui.geometry.Offset
@@ -35,8 +36,12 @@ internal fun SidebarView(model: BrowserModel, modifier: Modifier, toggle: () -> 
         newTab = { model.showFinder() }, newSpace = { model.panel = Panel.Space() },
         separateEssentials = model.prefs.separateEssentials, positions = model.sidebarPositions,
         outside = model.panes::drop, hover = model.panes::hover,
-        onSwipe = if (model.prefs.controls.sidebar == SwipeAction.OFF) null else
-            { left -> model.swipe(model.prefs.controls.sidebar, left) },
+        swipeSpaces = model.prefs.controls.sidebar == SwipeAction.SPACES,
+        reverse = model.prefs.controls.reverse, reduceMotion = model.prefs.reduceMotion, locked = model::locked,
+        onSwipe = when (model.prefs.controls.sidebar) {
+            SwipeAction.OFF, SwipeAction.SPACES -> null
+            else -> { left -> model.swipe(model.prefs.controls.sidebar, left) }
+        },
         header = {
             RailToolbar(
                 right = model.prefs.rightSide, back = tab?.back == true, forward = tab?.forward == true,
@@ -154,19 +159,14 @@ internal fun SidebarContent(
     reset: (String) -> Unit = {},
     outside: (String, Offset) -> Unit = { _, _ -> },
     hover: (String?, Offset?) -> Unit = { _, _ -> },
-    onSwipe: ((Boolean) -> Unit)? = { next ->
-        val index = sidebar.spaces.indexOfFirst { it.id == sidebar.current }
-        sidebar.spaces.getOrNull(index + if (next) 1 else -1)?.let { select(it.id) }
-    },
+    swipeSpaces: Boolean = true,
+    reverse: Boolean = false,
+    reduceMotion: Boolean = false,
+    locked: (String) -> Boolean = { false },
+    onSwipe: ((Boolean) -> Unit)? = null,
     header: @Composable () -> Unit,
 ) {
-    val appearance = LocalAppearance.current
     val active = sidebar.active?.id
-    val top = remember(sidebar.items, sidebar.current, active, separateEssentials) {
-        sidebar.visibleEssentials(separateEssentials).chunked(3)
-    }
-    val pins = remember(sidebar.items, sidebar.current, sidebar.collapsed) { sidebar.pins() }
-    val tabs = remember(sidebar.items, sidebar.current) { sidebar.normal }
     val spaces = remember(sidebar.items) { sidebar.spaces }
     val current = sidebar.current
     val restored = remember(current) { positions.saved[current] }
@@ -177,99 +177,34 @@ internal fun SidebarContent(
             list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, latestActive.value) }
     }
     SideEffect { positions.saved.keys.retainAll(spaces.map { it.id }.toSet()) }
-    var initial by remember(current) { mutableStateOf(true) }
-    LaunchedEffect(current, active, separateEssentials) {
-        val resume = initial && restored != null && restored.active == active
-        initial = false
-        if (resume) return@LaunchedEffect
-        val e = top.indexOfFirst { row -> row.any { it.id == active } }
-        val n = tabs.indexOfFirst { it.id == active }
-        val p = pins.indexOfFirst { it.item.id == active }
-        val index = when {
-            e >= 0 -> e
-            n >= 0 -> top.size + pins.size + 2 + n
-            p >= 0 -> top.size + 1 + p
-            else -> 0
-        }
-        val layout = list.layoutInfo
-        if (layout.visibleItemsInfo.none { it.index == index && it.offset >= 0 &&
-                it.offset + it.size <= layout.viewportEndOffset }) {
-            list.scrollToItem(index.coerceAtLeast(0))
-        }
-    }
     val strip = rememberLazyListState()
-    fun canReset(item: ZenRecord) = item.pinned && sidebar.page(item).url != item.url
-    GestureSidebar(sidebar, modifier, list, strip, onSwipe, actions, commit, outside, hover) { gestures ->
+    val motion = if (swipeSpaces && spaces.size > 1) {
+        rememberSpaceMotion(current, spaces, reverse, reduceMotion, locked, select)
+    } else null
+    GestureSidebar(sidebar, modifier, list, strip, motion, onSwipe, actions, commit, outside, hover) { gestures ->
         header()
-        LazyColumn(Modifier.fillMaxWidth().weight(1f)
-            .onGloballyPositioned { gestures.listBounds = it.boundsInRoot() }, state = list,
-            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)) {
-            items(top) { entries ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    for (tab in entries) {
-                        val picked = tab.id == active
-                        val background = if (picked) appearance.selected else Tile
-                        Box(Modifier.weight(1f).height(appearance.mod.tileHeight.dp).clip(SmallCorner).background(background)
-                            .then(if (picked) Modifier.border(1.dp, Hairline, SmallCorner) else Modifier)
-                            .dragTarget(gestures, tab.id, Area.TILE) { actions(tab.id) }
-                            .clickable(role = Role.Tab) { select(tab.id) }
-                            .semantics {
-                                contentDescription = tab.label
-                                selected = picked
-                                if (canReset(tab)) customActions = listOf(CustomAccessibilityAction("Return to pinned page") {
-                                    reset(tab.id)
-                                    true
-                                })
-                            },
-                            contentAlignment = Alignment.Center) {
-                            SiteMark(tab.url, tab.icon, icons[Address.host(tab.url)], (appearance.mod.tileHeight * .42f).dp)
-                        }
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()
+            .onGloballyPositioned { gestures.listBounds = it.boundsInRoot() }) {
+            key(current) {
+                SpaceList(sidebar, Modifier.spaceOffset(motion), list, restored, gestures,
+                    separateEssentials, icons, select, close, actions, newTab, reset)
+            }
+            val neighbor = motion?.neighbor
+            if (neighbor != null) key(neighbor) {
+                // A peek must never change the active Gecko session, steal focus or register drag targets.
+                val preview = remember(sidebar, neighbor) { sidebar.switch(neighbor) }
+                val saved = remember(neighbor) { positions.saved[neighbor] }
+                val previewList = rememberLazyListState(saved?.index ?: 0, saved?.offset ?: 0)
+                val page = Modifier.spaceOffset(motion, incoming = true)
+                    .clearAndSetSemantics { hideFromAccessibility() }
+                if (locked(neighbor)) {
+                    Box(page.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Symbol(Glyph.Locked, Muted, 24.dp)
                     }
-                    repeat(3 - entries.size) { Spacer(Modifier.weight(1f)) }
+                } else {
+                    SpaceList(preview, page, previewList, saved, null,
+                        separateEssentials, icons, {}, {}, {}, {}, {})
                 }
-            }
-            item {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
-                    .dragTarget(gestures, current, Area.HEADER)
-                    .clickable(role = Role.Button) { actions(sidebar.current) }.padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SpaceMark(sidebar.space)
-                    OneLine(sidebar.space.label, Modifier.weight(1f), Muted, 14.sp, FontWeight.Medium)
-                }
-            }
-            items(pins, key = { "pin-" + it.item.id }) { row ->
-                val item = row.item
-                val isFolder = item.kind == "folder"
-                val expanded = item.id !in sidebar.collapsed
-                val picked = item.id == active
-                RailRow(
-                    title = item.label, picked = picked, strong = isFolder, depth = row.depth,
-                    state = if (item.live) "Live Folder" else if (isFolder) (if (expanded) "Expanded" else "Collapsed") else null,
-                    click = { select(item.id) }, modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
-                    reset = if (canReset(item)) ({ reset(item.id) }) else null,
-                ) {
-                    if (item.live) Symbol(Glyph.Sync, Soft, 20.dp)
-                    else if (isFolder) Symbol(if (expanded) Glyph.OpenFolder else Glyph.Folder, Soft, 20.dp)
-                    else SiteMark(item.url, item.icon, icons[Address.host(item.url)])
-                }
-            }
-            item {
-                Column(Modifier.fillMaxWidth().dragTarget(gestures, current, Area.REGULAR)) {
-                    HorizontalDivider(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp, bottom = 8.dp), color = Hairline)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
-                        .clickable(role = Role.Button, onClick = newTab).padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Symbol(Glyph.Plus, Muted)
-                        OneLine("New Tab", color = Muted)
-                    }
-                }
-            }
-            items(tabs, key = { "tab-" + it.id }) { item ->
-                RailRow(
-                    title = item.label, picked = item.id == active, click = { select(item.id) },
-                    modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
-                    remove = if (item.id == active && sidebar.canRemove(item.id)) ({ close(item.id) }) else null,
-                ) { SiteMark(item.url, item.icon, icons[Address.host(item.url)]) }
             }
         }
         HorizontalDivider(color = Hairline)
@@ -290,6 +225,114 @@ internal fun SidebarContent(
                 }
             }
             ActionIcon(Glyph.Plus, "New space", color = Muted, onClick = newSpace)
+        }
+    }
+}
+
+@Composable
+private fun SpaceList(
+    sidebar: Sidebar, modifier: Modifier, list: LazyListState, restored: SidebarPositions.Saved?,
+    gestures: SidebarGestures?, separateEssentials: Boolean, icons: Map<String, Bitmap>,
+    select: (String) -> Unit, close: (String) -> Unit, actions: (String) -> Unit,
+    newTab: () -> Unit, reset: (String) -> Unit,
+) {
+    val current = sidebar.current
+    val appearance = LocalAppearance.current
+    val active = sidebar.active?.id
+    val top = remember(sidebar.items, sidebar.current, active, separateEssentials) {
+        sidebar.visibleEssentials(separateEssentials).chunked(3)
+    }
+    val pins = remember(sidebar.items, sidebar.current, sidebar.collapsed) { sidebar.pins() }
+    val tabs = remember(sidebar.items, sidebar.current) { sidebar.normal }
+    var initial by remember(current) { mutableStateOf(true) }
+    LaunchedEffect(current, active, separateEssentials) {
+        val resume = initial && restored != null && restored.active == active
+        initial = false
+        if (resume) return@LaunchedEffect
+        val e = top.indexOfFirst { row -> row.any { it.id == active } }
+        val n = tabs.indexOfFirst { it.id == active }
+        val p = pins.indexOfFirst { it.item.id == active }
+        val index = when {
+            e >= 0 -> e
+            n >= 0 -> top.size + pins.size + 2 + n
+            p >= 0 -> top.size + 1 + p
+            else -> 0
+        }
+        val layout = list.layoutInfo
+        if (layout.visibleItemsInfo.none { it.index == index && it.offset >= 0 &&
+                it.offset + it.size <= layout.viewportEndOffset }) {
+            list.scrollToItem(index.coerceAtLeast(0))
+        }
+    }
+    fun canReset(item: ZenRecord) = item.pinned && sidebar.page(item).url != item.url
+    LazyColumn(modifier.fillMaxSize(), state = list, userScrollEnabled = gestures != null,
+        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)) {
+        items(top) { entries ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                for (tab in entries) {
+                    val picked = tab.id == active
+                    val background = if (picked) appearance.selected else Tile
+                    Box(Modifier.weight(1f).height(appearance.mod.tileHeight.dp).clip(SmallCorner).background(background)
+                        .then(if (picked) Modifier.border(1.dp, Hairline, SmallCorner) else Modifier)
+                        .dragTarget(gestures, tab.id, Area.TILE) { actions(tab.id) }
+                        .clickable(role = Role.Tab) { select(tab.id) }
+                        .semantics {
+                            contentDescription = tab.label
+                            selected = picked
+                            if (canReset(tab)) customActions = listOf(CustomAccessibilityAction("Return to pinned page") {
+                                reset(tab.id)
+                                true
+                            })
+                        },
+                        contentAlignment = Alignment.Center) {
+                        SiteMark(tab.url, tab.icon, icons[Address.host(tab.url)], (appearance.mod.tileHeight * .42f).dp)
+                    }
+                }
+                repeat(3 - entries.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
+                .dragTarget(gestures, current, Area.HEADER)
+                .clickable(role = Role.Button) { actions(sidebar.current) }.padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SpaceMark(sidebar.space)
+                OneLine(sidebar.space.label, Modifier.weight(1f), Muted, 14.sp, FontWeight.Medium)
+            }
+        }
+        items(pins, key = { "pin-" + it.item.id }) { row ->
+            val item = row.item
+            val isFolder = item.kind == "folder"
+            val expanded = item.id !in sidebar.collapsed
+            val picked = item.id == active
+            RailRow(
+                title = item.label, picked = picked, strong = isFolder, depth = row.depth,
+                state = if (item.live) "Live Folder" else if (isFolder) (if (expanded) "Expanded" else "Collapsed") else null,
+                click = { select(item.id) }, modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
+                reset = if (canReset(item)) ({ reset(item.id) }) else null,
+            ) {
+                if (item.live) Symbol(Glyph.Sync, Soft, 20.dp)
+                else if (isFolder) Symbol(if (expanded) Glyph.OpenFolder else Glyph.Folder, Soft, 20.dp)
+                else SiteMark(item.url, item.icon, icons[Address.host(item.url)])
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().dragTarget(gestures, current, Area.REGULAR)) {
+                HorizontalDivider(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp, bottom = 8.dp), color = Hairline)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
+                    .clickable(role = Role.Button, onClick = newTab).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Symbol(Glyph.Plus, Muted)
+                    OneLine("New Tab", color = Muted)
+                }
+            }
+        }
+        items(tabs, key = { "tab-" + it.id }) { item ->
+            RailRow(
+                title = item.label, picked = item.id == active, click = { select(item.id) },
+                modifier = Modifier.dragTarget(gestures, item.id, Area.ROW) { actions(item.id) },
+                remove = if (item.id == active && sidebar.canRemove(item.id)) ({ close(item.id) }) else null,
+            ) { SiteMark(item.url, item.icon, icons[Address.host(item.url)]) }
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -73,7 +74,8 @@ internal class SidebarGestures {
 }
 
 @Composable
-internal fun Modifier.dragTarget(gestures: SidebarGestures, id: String, area: Area, hold: (() -> Unit)? = null): Modifier {
+internal fun Modifier.dragTarget(gestures: SidebarGestures?, id: String, area: Area, hold: (() -> Unit)? = null): Modifier {
+    if (gestures == null) return this
     val key = remember(id, area) { Target(id, area) }
     DisposableEffect(gestures, key) { onDispose { gestures.bounds.remove(key) } }
     return onGloballyPositioned { gestures.bounds[key] = it.boundsInRoot() }
@@ -100,7 +102,7 @@ internal fun Modifier.dragTarget(gestures: SidebarGestures, id: String, area: Ar
 @Composable
 internal fun GestureSidebar(
     sidebar: Sidebar, modifier: Modifier, list: LazyListState, strip: LazyListState,
-    onSwipe: ((Boolean) -> Unit)?, actions: (String) -> Unit, commit: (Drop) -> Unit,
+    motion: SpaceMotion?, onSwipe: ((Boolean) -> Unit)?, actions: (String) -> Unit, commit: (Drop) -> Unit,
     outside: (String, Offset) -> Unit = { _, _ -> },
     hover: (String?, Offset?) -> Unit = { _, _ -> },
     content: @Composable ColumnScope.(SidebarGestures) -> Unit,
@@ -141,12 +143,18 @@ internal fun GestureSidebar(
     }
     Box(modifier.fillMaxHeight().background(LocalAppearance.current.rail)
         .onGloballyPositioned { gestures.origin = it.positionInRoot() }
-        .pointerInput(gestures, sidebar.current) {
+        .pointerInput(gestures, sidebar.current, motion, strip) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val point = gestures.origin + down.position
                 if (!gestures.listBounds.contains(point) && !gestures.stripBounds.contains(point)) return@awaitEachGesture
+                if (motion?.release != null) {
+                    down.consume()
+                    return@awaitEachGesture
+                }
                 val id = gestures.sourceAt(point)
+                val velocity = VelocityTracker()
+                velocity.addPosition(down.uptimeMillis, down.position)
                 var swipe = false
                 var holding = false
                 var dragging = false
@@ -162,17 +170,20 @@ internal fun GestureSidebar(
                             } else if (!change.pressed) break
                             else if (abs(delta.y) >= viewConfiguration.touchSlop && abs(delta.y) >= abs(delta.x)) break
                             else if (abs(delta.x) > viewConfiguration.touchSlop && abs(delta.x) > 1.4f * abs(delta.y)) {
-                                if (navigate == null) break
+                                if (motion == null && navigate == null) break
+                                if (gestures.stripBounds.contains(point) &&
+                                    (strip.canScrollForward || strip.canScrollBackward)) break
                                 swipe = true
                             }
                             else continue
                         }
                         change.consume()
                         if (swipe) {
+                            motion?.drag(delta.x, gestures.listBounds.width)
+                            velocity.addPosition(change.uptimeMillis, change.position)
                             if (change.pressed) continue
-                            if (abs(delta.x) > 48.dp.toPx()) {
-                                navigate?.invoke(delta.x < 0)
-                            }
+                            if (motion != null) motion.finish(velocity.calculateVelocity().x, density.density)
+                            else if (abs(delta.x) > 48.dp.toPx()) navigate?.invoke(delta.x < 0)
                             break
                         }
                         if (id == null) break
@@ -196,6 +207,7 @@ internal fun GestureSidebar(
                         }
                     }
                 } finally {
+                    if (swipe) motion?.cancel()
                     if (dragging) preview(null, null)
                     gestures.source = null
                     gestures.pointer = null

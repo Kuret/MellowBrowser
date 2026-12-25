@@ -35,8 +35,8 @@ internal fun Modifier.sidebarEdge(
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (model.drawer != closing || width <= 0f) return@awaitEachGesture
         val edge = if (direction > 0) down.position.x else size.width - down.position.x
-        // The middle of the open sidebar belongs to space swipes and long-press dragging.
-        if (edge > 36.dp.toPx()) return@awaitEachGesture
+        // Only the inside gutter closes a drawer. Swiping across a row switches spaces.
+        if (edge >= (if (closing) 8.dp else 36.dp).roundToPx()) return@awaitEachGesture
         var claimed = false
         try {
             while (true) {
