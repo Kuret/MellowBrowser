@@ -34,9 +34,50 @@ class SidebarDropTest {
         assertEquals(child.id, moved.items.getValue(a).folder)
         assertEquals("one", moved.items.getValue(a).container)
         assertEquals(c, moved.active!!.id)
-        assertSame(moved, moved.drop(Drop(a, c, Placement.BEFORE)))
+        val unpinned = moved.drop(Drop(a, c, Placement.BEFORE))
+        assertEquals(listOf(b, a, c), unpinned.normal.map { it.id })
+        assertNull(unpinned.items.getValue(a).folder)
+        assertEquals("one", unpinned.items.getValue(a).container)
+        assertEquals(c, unpinned.active?.id)
+        assertTrue(unpinned.items.getValue(child.id).children.isEmpty())
+        assertEquals(moved, UndoMove(moved, unpinned).apply(unpinned))
         val navigated = moved.navigate(a, "https://next.example", "Next")
         assertEquals(closed.navigate(a, "https://next.example", "Next"), UndoMove(closed, moved).apply(navigated))
+    }
+
+    @Test fun unpinningKeepsTheVisiblePageAndUndoRestoresTheOriginalPin() {
+        val pinned = initial.move(a, Shelf.PINNED).navigate(a, "https://a.example/away", "Away")
+        val moved = pinned.drop(Drop(a, c, Placement.AFTER))
+        assertEquals(listOf(b, c, a), moved.normal.map { it.id })
+        assertEquals("https://a.example/away", moved.active!!.url)
+        assertFalse(a in moved.visitedPins)
+        val undo = UndoMove(pinned, moved)
+        assertEquals(pinned, undo.apply(moved))
+        val next = "https://a.example/next"
+        assertEquals(pinned.navigate(a, next, "Next"), undo.apply(moved.navigate(a, next, "Next")))
+        val repinned = pinned.resetPin(a)
+        val regular = repinned.drop(Drop(a, c, Placement.AFTER))
+        assertEquals(repinned.navigate(a, next, "Next"), UndoMove(repinned, regular).apply(regular.navigate(a, next, "Next")))
+    }
+
+    @Test fun theSpaceHeaderAndNewTabCanFillEmptySections() {
+        val empty = Sidebar.fresh().open("https://example.org")
+        val id = empty.active!!.id
+        val pin = empty.drop(Drop(id, empty.current, Placement.PINNED))
+        assertEquals(id, pin.pins().single().item.id)
+        assertTrue(pin.normal.isEmpty())
+        val moved = pin.drop(Drop(id, pin.current, Placement.REGULAR))
+        assertTrue(moved.pins().isEmpty())
+        assertEquals(id, moved.normal.single().id)
+        assertEquals(pin, UndoMove(pin, moved).apply(moved))
+        val essential = initial.move(a, Shelf.ESSENTIAL)
+        val restored = essential.drop(Drop(a, initial.current, Placement.REGULAR))
+        assertEquals(listOf(a, b, c), restored.normal.map { it.id })
+        assertTrue(restored.essentials.isEmpty())
+        assertEquals(essential, UndoMove(essential, restored).apply(restored))
+        assertSame(initial, initial.drop(Drop(folder.id, b, Placement.AFTER)))
+        assertSame(initial, initial.drop(Drop(folder.id, initial.current, Placement.REGULAR)))
+        assertSame(initial, initial.drop(Drop(a, folder.id, Placement.REGULAR)))
     }
 
     @Test fun nestedFoldersCanMoveBetweenSpacesButNeverIntoThemselves() {

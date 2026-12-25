@@ -838,9 +838,11 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     fun drop(request: Drop) {
         if (locked(request.source) || locked(request.target)) return locks.request { drop(request) }
-        val before = sidebar
-        val after = before.drop(request)
-        if (after != before) applyMove(after)
+        val after = profile.drop(request)
+        if (after == sidebar) return
+        if (request.source !in after.items) {
+            confirmUnpin(request.source, request.target) { profile.drop(request) }
+        } else applyMove(after)
     }
 
     fun applyMove(after: Sidebar) {
@@ -860,14 +862,34 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (locked(id) || locked(owner) || shelf == Shelf.ESSENTIAL && restricted) {
             return locks.request { move(id, shelf, owner, folder) }
         }
-        fun apply() {
+        if (shelf == Shelf.TAB && profile.separateOnUnpin(id)) {
+            confirmUnpin(id, owner) { profile.moveTab(id, shelf, owner, folder) }
+        } else {
             panel = null
             change(profile.moveTab(id, shelf, owner, folder))
         }
-        if (shelf == Shelf.TAB && sidebar.items[id]?.pinned == true &&
-            profile.checkpoint != null && !prefs.includeRegular) {
-            panel = Panel.Confirm("Remove this pin from Zen and keep the tab on this device?", "Unpin", ::apply)
-        } else apply()
+    }
+
+    private fun confirmUnpin(id: String, target: String, resolve: () -> Sidebar) {
+        val checkpoint = profile.checkpoint
+        val source = sidebar.items[id] ?: return
+        val anchor = sidebar.items[target] ?: return
+        lateinit var confirmation: Panel.Confirm
+        confirmation = Panel.Confirm("Remove this pin from Zen and keep the tab on this device?", "Unpin") {
+            if (panel !== confirmation) return@Confirm
+            panel = null
+            if (checkpoint != profile.checkpoint || !profile.separateOnUnpin(id) ||
+                locked(id) || locked(target) || source != sidebar.items[id] || anchor != sidebar.items[target]) {
+                notice("The sidebar changed. Move the item again to adjust its position.")
+                return@Confirm
+            }
+            val next = resolve()
+            if (id in next.items) return@Confirm
+            val replacement = (next.items.keys - sidebar.items.keys).singleOrNull() ?: return@Confirm
+            undo = null
+            change(next, temporaryTab = replacement.takeIf { id in profile.temporaryTabs })
+        }
+        panel = confirmation
     }
 
     fun remove(id: String) {

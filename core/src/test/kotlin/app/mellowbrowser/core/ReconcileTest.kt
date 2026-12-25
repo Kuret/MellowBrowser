@@ -56,6 +56,34 @@ class ReconcileTest {
         assertEquals(0, next.changes.size)
     }
 
+    @Test fun droppingASharedPinKeepsLocalVisitsOutOfSyncAndPreservesSelection() {
+        val first = restore()
+        val pin = pinned.active!!
+        val local = first.sidebar.open("https://one.example").open("https://two.example")
+        val anchor = local.normal.first()
+        val phone = Profile(sidebar = local.navigate(pin.id, "https://local.example", "Away"),
+            checkpoint = first.confirmed(1000))
+        val moved = phone.drop(Drop(pin.id, anchor.id, Placement.AFTER))
+        assertEquals(local.active, moved.active)
+        assertEquals(listOf(anchor.url, "https://local.example", local.active!!.url), moved.normal.map { it.url })
+        assertFalse(pin.id in moved.items)
+        val change = sync(first, moved)
+        assertEquals(setOf(pin.id), change.changes.deletions)
+        assertFalse(change.changes.upserts.toString().contains("local.example"))
+        val after = sync(change, change.sidebar, snapshot(change.confirmed(2000).records))
+        assertEquals(moved.normal, after.sidebar.normal)
+        assertEquals(0, after.changes.size)
+        val selected = phone.copy(sidebar = phone.sidebar.select(pin.id))
+        val firstRow = selected.drop(Drop(pin.id, local.current, Placement.REGULAR))
+        assertEquals("https://local.example", firstRow.active!!.url)
+        assertEquals(firstRow.active, firstRow.normal.first())
+        val all = selected.copy(preferences = Preferences(includeRegular = true), checkpoint = restore(true).confirmed(1000))
+        val regular = all.drop(Drop(pin.id, anchor.id, Placement.BEFORE))
+        assertEquals(pin.id, regular.active!!.id)
+        assertFalse(pin.id in regular.removed)
+        assertEquals(all.sidebar, UndoMove(all.sidebar, regular).apply(regular))
+    }
+
     @Test fun newPinArrivesWithParentAndVisitingOtherPagesStaysLocal() {
         val first = restore()
         val open = first.sidebar.open("https://news.example")

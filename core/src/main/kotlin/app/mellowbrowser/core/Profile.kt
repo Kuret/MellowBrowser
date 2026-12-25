@@ -110,9 +110,12 @@ data class Profile(
         return copy(icons = if (updated.size > 120) updated - updated.keys.first() else updated)
     }
 
+    fun separateOnUnpin(id: String) =
+        checkpoint != null && !preferences.includeRegular && sidebar.items[id]?.pinned == true
+
     fun moveTab(id: String, shelf: Shelf, owner: String = sidebar.current, folder: String? = null): Sidebar {
         val tab = sidebar.items[id] ?: return sidebar
-        if (shelf == Shelf.TAB && tab.pinned && !preferences.includeRegular && checkpoint != null) {
+        if (shelf == Shelf.TAB && separateOnUnpin(id)) {
             // An explicit unpin removes the shared pin. Give the local tab its
             // own ID so subsequent browsing can never modify the shared record.
             val page = sidebar.page(tab)
