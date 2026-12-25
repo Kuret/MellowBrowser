@@ -81,11 +81,13 @@ regular tabs stay local, confirmation removes the shared ID and gives the
 local page a new one.
 
 [SidebarBack](../app/src/main/java/app/mellowbrowser/android/SidebarBack.kt)
-handles Android’s system edge gestures while the page is in front. If a
-quick Back arrives without a start event, a recent cancelled edge touch
-can identify its side once. The recorded side stays in memory. An ordinary
-Back or a swipe on an edge that does not open the sidebar follows the
-browser’s Back handler.
+handles Android’s system edge gestures while browsing. If a quick Back
+arrives without a start event, a recent cancelled edge touch can identify
+its side once. When the sidebar is open over the page, a swipe from either
+edge goes back one page in the active tab. The sidebar stays open even at
+the start of the tab’s history. Android’s Back button still closes it.
+With the sidebar closed, swipes on an unassigned edge follow the browser’s
+normal Back handler.
 
 Settings use one dialog. Each [navigation entry](../app/src/main/java/app/mellowbrowser/android/PanelHistory.kt)
 keeps its parent and scroll position. Back and taps outside the card pop

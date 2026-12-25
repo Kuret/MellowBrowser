@@ -159,7 +159,7 @@ internal fun EdgeSettingsLink(model: BrowserModel) {
 @Composable
 private fun EdgeSettings(model: BrowserModel, prefs: Preferences, close: () -> Unit) {
     val controls = prefs.controls
-    Note("Swipe in to open the sidebar on that side. If the sidebar stays open on a wide screen, swipe from the opposite edge to move it.", Muted)
+    Note("Swipe in from an edge to open the sidebar over the page. Swipe in again from either edge to go back one page without closing the sidebar. Tap outside to close it.", Muted)
     for (side in SidebarEdge.entries) {
         ChoiceLine(side.title, controls.edge && side == controls.edgeSide) {
             model.configure(prefs.copy(controls = controls.copy(edge = true, edgeSide = side)))
@@ -171,5 +171,5 @@ private fun EdgeSettings(model: BrowserModel, prefs: Preferences, close: () -> U
         close()
     }
     Line()
-    Note("Use the Back arrow in the sidebar to return to the previous page. Leave one edge free to keep Android’s Back gesture on that side.", Muted)
+    Note("To keep Android’s Back gesture on one edge, choose the other edge. On wide screens, swipe from the opposite edge to move a docked sidebar.", Muted)
 }

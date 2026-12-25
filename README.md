@@ -41,8 +41,10 @@ and settings.
   `!g weather`. Under **Settings → Search**, add engines with an HTTPS
   template such as `https://example.org/search?q={searchTerms}`. Suggestions
   start off. You can choose a separate suggestions provider.
-- Swipe in from either edge to open the sidebar on that side. Tap a tab to
-  return to the page. The sidebar button still opens it on your preferred side.
+- Swipe in from either edge to open the sidebar over the page. Swipe in
+  again to go back one page without closing the sidebar. Tap outside the
+  sidebar or tap a tab to close it. The sidebar button opens it on your
+  preferred side.
   To keep Android’s Back gesture on one edge, choose the other edge under
   **Settings → Gestures and keyboard → Sidebar edges**.
 - Under **Settings → Appearance and layout**, turn on **Hide bottom toolbar**
@@ -364,13 +366,14 @@ test key.
 To test sidebar gestures, use a `google_apis` x86_64 image.
 Run `tools/upgrade.sh --sidebar` for the API 35 phone or
 `tools/upgrade.sh --sidebar-fold` for the unfolded Pixel 9 Pro Fold on API 37.
-Add `--published v1.1.2` to test the signed release.
+Add `--published v1.1.3` to test the signed release.
 
 Both tests open the sidebar from each edge, including with the bottom
 toolbar hidden. They check that the sidebar appears before you lift your
-finger, that dragging back cancels the swipe and that Back on a nested
-Settings page goes up one level. The Pixel 9 Pro Fold test also moves the
-docked sidebar from one side to the other.
+finger and that dragging back cancels the swipe. A second edge swipe
+should go back one page while the sidebar stays open. A tap outside
+should close it. Back on a nested Settings page should go up one level.
+The Pixel 9 Pro Fold test also moves the docked sidebar between sides.
 
 To test split views, hinge changes and Settings on the unfolded emulator,
 run the wide-screen tests on the same API 37 image.
