@@ -37,11 +37,23 @@ class MemoryTest {
                 onView(allOf(isAssignableFrom(PageView::class.java), isDisplayed())).perform(pressKey(KeyEvent.KEYCODE_Q))
                 ui.waitUntil(10_000) { draft.page.title.equals("Edited q", ignoreCase = true) }
                 val checks = pool.formChecks
-                ui.runOnIdle {
-                    for (n in 1..5) model.open(site.origin + "/other-$n")
+                val tabs = ui.runOnIdle {
+                    val clean = (1..5).map { n -> model.open(site.origin + "/other-$n"); pool.active!! }
                     pool.memoryPressure(hidden = false)
+                    listOf(draft) + clean
                 }
-                ui.waitUntil(15_000) { ui.runOnUiThread { draft.keepForm && pool.liveCount == 2 } }
+                fun report() = ui.runOnUiThread {
+                    "Tabs=${pool.liveCount}, limit=${pool.limit}, probes=${pool.formChecks - checks}. " +
+                        tabs.mapIndexed { i, t ->
+                            "$i(open=${t.session.isOpen}, active=${t === pool.active}, keep=${t.keepForm}, " +
+                                "loading=${t.progress}, checking=${t.eviction?.isActive})"
+                        }
+                }
+                try {
+                    ui.waitUntil(15_000) { ui.runOnUiThread { draft.keepForm && pool.liveCount == 2 } }
+                } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+                    throw AssertionError(report(), e)
+                }
                 ui.runOnIdle {
                     assertTrue(draft.session.isOpen)
                     val inspected = pool.formChecks - checks
