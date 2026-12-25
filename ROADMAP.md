@@ -1,6 +1,6 @@
 # Mellow Browser roadmap
 
-See the [changelog](CHANGELOG.md) for released versions. The four
+See the [changelog](CHANGELOG.md) for released versions. The
 milestones below build on the original six phases. Keep new features
 local where possible and run background work only when it serves an
 active request. Each milestone lists what still needs a hands-on check.
@@ -113,6 +113,22 @@ needs a provider review.
 - [x] **Security and privacy review.** Review account and site boundaries,
   external inputs, permissions, private data, backups, logs and updates.
   Document findings, fixes and limits before calling the release stable.
+
+## 1.1.0 — Sidebar and Settings
+
+- [x] Follow the finger when switching spaces. Keep the current page active
+  until the swipe completes. Support cancellation and reduced motion.
+- [x] Drag tabs in and out of the pinned section, even with no regular tabs.
+  Ask before removing a pin from Zen when regular tabs stay local.
+- [x] Open the sidebar from either edge. Let the opposite edge move a
+  docked sidebar. Offer a choice of edges and the option to hide the bottom
+  toolbar.
+- [x] Group Settings by task. Return one level with Back or an outside tap.
+  Keep access to the menu and Find in page when the toolbar is hidden.
+
+**Check on hardware.** On a Fold, try slow swipes and quick flicks on both
+screens, including with one edge reserved for Back. Check the hidden toolbar
+with TalkBack and the keyboard.
 
 ## Phase 1 — Everyday browsing and recovery
 

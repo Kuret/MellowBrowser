@@ -72,6 +72,26 @@ narrow ones. The current space owns its selection and folder expansion.
 Essentials occupy a compact grid above the space name, pinned tabs and
 folders. Regular tabs sit below the divider and New Tab button.
 
+During a space swipe, [SpaceMotion](../app/src/main/java/app/mellowbrowser/android/SpaceMotion.kt)
+moves the visible list and at most one neighboring list. A peek uses the
+filtered sidebar, hides locked content and leaves the active Gecko session
+alone. Only a completed swipe selects the destination. Dragging a pin back
+to regular tabs follows the same sync rule as the Unpin command. When
+regular tabs stay local, confirmation removes the shared ID and gives the
+local page a new one.
+
+[SidebarBack](../app/src/main/java/app/mellowbrowser/android/SidebarBack.kt)
+handles Android’s system edge gestures while the page is in front. If a
+quick Back arrives without a start event, a recent cancelled edge touch
+can identify its side once. The recorded side stays in memory. An ordinary
+Back or a swipe on an edge that does not open the sidebar follows the
+browser’s Back handler.
+
+Settings use one dialog. Each [navigation entry](../app/src/main/java/app/mellowbrowser/android/PanelHistory.kt)
+keeps its parent and scroll position. Back and taps outside the card pop
+one entry. The close button clears the path. Locking a space clears
+sensitive panels and their parent links.
+
 The [adaptive layout](../core/src/main/kotlin/app/mellowbrowser/core/BrowserLayout.kt)
 uses window bounds, text scale, memory headroom and [WindowManager folding
 features](https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware).

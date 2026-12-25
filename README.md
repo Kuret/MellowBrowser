@@ -41,25 +41,39 @@ and settings.
   `!g weather`. Under **Settings → Search**, add engines with an HTTPS
   template such as `https://example.org/search?q={searchTerms}`. Suggestions
   start off. You can choose a separate suggestions provider.
-- On a phone, open the sidebar with the sidebar button or swipe in from the edge.
-  On wide screens, drag the inner edge to resize it. Tap the sidebar button to
-  collapse it to icons. In **Settings**, under **Wide screens**, choose
-  **Keep sidebar open**, **Collapse to icons** or **Swipe in from the edge**.
+- Swipe in from either edge to open the sidebar on that side. Tap a tab to
+  return to the page. The sidebar button still opens it on your preferred side.
+  To keep Android’s Back gesture on one edge, choose the other edge under
+  **Settings → Gestures and keyboard → Sidebar edges**.
+- Under **Settings → Appearance and layout**, turn on **Hide bottom toolbar**
+  to give the page more room. The sidebar has the address bar, Back,
+  Forward, Reload and the menu. Find in page still opens its own bar.
+  Choosing **Off** under **Sidebar edges** brings the bottom toolbar back.
+- On wide screens, choose **Keep sidebar open**, **Collapse to icons** or
+  **Hide sidebar** under **Settings → Appearance and layout**. Swipe from
+  the opposite edge to move a docked sidebar. Drag its inner edge to resize it.
 - Press and hold a tab to pin it, add it to Essentials, rename it or move it.
   Hold and drag to rearrange tabs, folders, Essentials and spaces. Drop a tab
-  on a folder or space icon to move it there. Tap a space name to create a
-  folder. Press and hold a folder to nest another. To reset a pin or an
-  Essential, press and hold it and choose **Return to pinned page**.
-- Swipe across the sidebar to switch spaces. In **Settings → Appearance**,
-  choose **Edit Zen theme** to set up to three colors and adjust opacity.
+  on a folder or space icon to move it there. Drop it on the space name to
+  pin it. Drag a pin onto **New Tab**, a regular tab or the empty area below
+  the tab list to unpin it. If **Sync regular tabs** is off, Mellow asks
+  before removing the pin from Zen and keeps the tab on this device.
+- Tap a space name to create a folder. Press and hold a folder to nest
+  another. To reset a pin or an Essential, press and hold it and choose
+  **Return to pinned page**.
+- Swipe across the tab list to switch spaces. Drag back before lifting your
+  finger to stay in the current space. Under **Settings → Appearance and
+  layout → Space themes and Mellow Mods**, choose **Edit Zen theme** to set
+  up to three colors and adjust opacity.
   With two-way sync on, the changes reach desktop Zen. The other color choices
   apply only on this device.
 - Preview a Mellow Mod to adjust tile height, text size and the position
   of Glance controls. Share the values as text or export a JSON file.
   Review a preset before choosing **Apply appearance**. Tap **Undo** to
   restore the previous settings.
-- Enable **Preview links in Glance** in Settings to open links from other
-  apps in a temporary window. Close it to return to the other app or choose
+- Open **Settings → Links and sites → Glance controls** and turn on
+  **Links from other apps** to preview them in a temporary window.
+  Close it to return to the other app or choose
   a space or folder to keep the link. Mellow reopens the address in the
   destination container, so you may have to sign in again.
   **Glance controls** let you preview links to other sites, change the
@@ -67,7 +81,7 @@ and settings.
 - Use the icons at the bottom of the sidebar to switch spaces. Set a space’s
   container to keep its cookies separate. Tabs keep their original container
   when you move them. To show every container’s Essentials in all spaces,
-  turn off **Separate Essentials by container** in **Settings**.
+  turn off **Separate Essentials by container** under **Settings → Tabs and spaces**.
 - Strict tracking protection, a small ad filter and tracking parameter
   removal start enabled. Under **Menu → Protection**, you can also turn on
   **Reject optional cookies** for supported OneTrust and Cookiebot banners.
@@ -81,18 +95,22 @@ and settings.
 - Tap the icon in the address field to check site permissions, change
   protection or remember the **Desktop site** setting. **Forget site settings** keeps
   your cookies. **Clear site data** can sign you out in every container.
-- Turn on Android Autofill under **Settings → Password managers**, then
+- Turn on Android Autofill under **Settings → Privacy and security → Password managers**, then
   choose a service in Android settings. Check the website before filling.
 
 ## Personalize Mellow
 
-Under **Settings → Space preferences**, choose the defaults for the current
+On a nested Settings page, use Back, the arrow in the header or a tap
+outside the panel to go up one level. Tap **×** to close Settings. In a
+confirmation, **×** cancels the action.
+
+Under **Settings → Tabs and spaces → Space preferences**, choose the defaults for the current
 space. You can override search, suggestions, protection, cookie banners,
 desktop mode and Glance. Site settings take priority. **Use browser defaults**
 removes the overrides for that space.
 
 Open **Settings → Gestures and keyboard** to change the toolbar and sidebar
-swipes. You can also turn off **Swipe from the edge** or assign shortcuts.
+swipes, choose which edges open the sidebar or assign shortcuts.
 Pick a command, then press a Ctrl shortcut or enter a letter or number.
 Remove an existing assignment before using that shortcut for another command.
 
@@ -101,7 +119,7 @@ in the current space. Move them to another space, pin them to a folder or
 review which tabs and pins to close. Essentials and tabs in saved Zen splits
 stay out of the selection. Moving a tab keeps its original container.
 
-**Settings → Transfer settings** saves a JSON file with layout preferences,
+**Settings → Data and recovery → Transfer settings** saves a JSON file with layout preferences,
 Reader settings, gestures, shortcuts, Glance controls and the built-in search engine.
 Review each change before applying it. Tap **Undo** to revert the import.
 Space preferences, custom search engines, accounts, Protection, site settings,
@@ -109,7 +127,7 @@ link rules, space locks and browsing data stay on the original device.
 
 ## Space locks
 
-Choose **Settings → Space locks** to protect spaces with a strong Android
+Choose **Settings → Privacy and security → Space locks** to protect spaces with a strong Android
 biometric such as a fingerprint. Space names stay visible. A single check
 unlocks all protected spaces and shared data, including Essentials, history
 and bookmarks. Mellow locks them again when it goes into the background or
@@ -156,7 +174,9 @@ Hold a regular tab and choose **Archive tab**. Tap its title in **Menu →
 Archived tabs** to restore it. If the space no longer exists, choose another.
 The archive holds up to 500 tabs. Remove an entry by tapping its trash icon.
 
-**Auto-archive** starts off. It needs local history and pauses if you sync
+**Auto-archive** starts off. Set the interval in **Auto-archive** under
+**Settings → Tabs and spaces** or in **Archived tabs**. It needs local
+history and pauses if you sync
 regular tabs with Zen or share open tabs with Firefox. It only archives pages you’ve
 visited on this device that have no unfinished forms. Selected tabs, open
 panes, pins, temporary tabs and private tabs stay open. Mellow checks when you return to the app.
@@ -180,7 +200,7 @@ For separate cookies in a regular tab, press and hold a link and choose
 Pop-ups can share the container. Mellow clears its site data when you close
 the last related tab. History and sync still follow your regular settings.
 
-Under **Settings → Temporary containers**, choose **Allowlist** to keep
+Under **Settings → Privacy and security → Temporary containers**, choose **Allowlist** to keep
 site data only for listed domains or **Blocklist** to use temporary storage
 only for those domains. List subdomains separately. To override a rule for
 one tab, use site settings or the space picker. Changing containers reopens
@@ -208,7 +228,7 @@ popups open beside their buttons when there’s room.
 
 ## Link rules
 
-Use **Settings → Link rules** to send links from a domain to a space, pin
+Use **Settings → Links and sites → Link rules** to send links from a domain to a space, pin
 them to a folder, preview them in Glance, open them in an installed app or **Ask
 every time**. **Include subdomains** is optional. **Check destination** shows
 which rule matches without loading the page.
@@ -261,11 +281,11 @@ Mellow checks for new tabs during sync while you browse.
 
 ## Recovery
 
-Press and hold the app icon and choose **Recovery mode**, or open it in
-Settings. You can preview saved tabs individually with sync paused, user-installed
+Press and hold the app icon and choose **Recovery mode**, or open it under
+**Settings → Data and recovery**. You can preview saved tabs individually with sync paused, user-installed
 extensions disabled and the default appearance. Choose which extensions to
 keep disabled before returning to your previous session or opening a blank
-tab. **Settings → Diagnostics** shows a local report you can review and copy.
+tab. **Settings → Data and recovery → Diagnostics** shows a local report you can review and copy.
 
 If Mellow can’t open your encrypted profile, choose **Try again** first.
 If a local sidebar backup is available, you can choose it and confirm

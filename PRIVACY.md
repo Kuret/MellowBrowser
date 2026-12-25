@@ -172,7 +172,8 @@ report local unless you copy it. See the
 
 ## Your controls
 
-- Turn off **Remember history** in Settings to stop recording new visits.
+- To stop recording new visits, turn off **Remember history** under
+  **Settings → Privacy and security**.
   Clearing local history also clears recently closed tabs and the navigation cache.
   Removing an individual synced visit or bookmark can also remove it on
   other devices.
