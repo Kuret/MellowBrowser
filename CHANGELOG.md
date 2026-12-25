@@ -1,5 +1,11 @@
 # Releases
 
+## 1.1.2
+
+- On older Android devices, a background tab could stay in memory after
+  its page finished loading. Mellow now checks again for unfinished forms
+  and unloads the tab only if it finds none.
+
 ## 1.1.1
 
 - On Android 15, the sidebar now follows your finger as you swipe in from
