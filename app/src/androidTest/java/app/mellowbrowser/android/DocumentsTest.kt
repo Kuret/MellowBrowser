@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfDocument
 import android.provider.MediaStore
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import kotlinx.coroutines.*
@@ -81,7 +82,8 @@ class DocumentsTest {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }
         val original = model.sidebar
-        val available = ui.activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING)
+        val browser = ui.activity
+        val available = browser.packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         TestSite { "<title>Print preview</title><article><h1>Testing</h1></article>" }.use { site ->
             try {
@@ -92,7 +94,11 @@ class DocumentsTest {
                 if (available) {
                     ui.waitUntil(15_000) { automation.rootInActiveWindow?.packageName?.contains("printspooler") == true }
                     assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-                    ui.waitUntil(8_000) { automation.rootInActiveWindow?.packageName == ui.activity.packageName }
+                    ui.waitUntil(8_000) {
+                        ui.runOnUiThread {
+                            browser.hasWindowFocus() && browser.lifecycle.currentState == Lifecycle.State.RESUMED
+                        }
+                    }
                     android.util.Log.i("MellowPrint", "Returned from system print preview")
                 } else ui.waitUntil(5_000) { model.panel == null }
                 assertEquals("Print preview", model.pool.active?.page?.title)
