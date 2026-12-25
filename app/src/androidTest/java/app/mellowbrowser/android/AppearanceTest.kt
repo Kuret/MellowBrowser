@@ -5,6 +5,8 @@ import android.provider.MediaStore
 import androidx.test.filters.SdkSuppress
 import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mellowbrowser.core.*
@@ -40,8 +42,16 @@ class AppearanceTest {
             assertEquals(original.mod, model.prefs.mod)
             ui.onNodeWithText("Apply appearance").performScrollTo().performClick()
             assertEquals(expected, model.prefs.mod)
-            ui.onNodeWithText("Undo").performClick()
-            assertEquals(original.mod, model.prefs.mod)
+            val window = ui.activity.window.decorView
+            // Wait for the dialog and its keyboard to stop receiving touches.
+            ui.waitUntil(5_000) {
+                ui.runOnUiThread {
+                    window.hasWindowFocus() &&
+                        ViewCompat.getRootWindowInsets(window)?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                }
+            }
+            ui.onNodeWithText("Undo").assertIsDisplayed().performClick()
+            ui.runOnIdle { assertEquals(original.mod, model.prefs.mod) }
         } finally {
             ui.runOnIdle { model.dismiss(); model.configure(original) }
             resolver.delete(uri, null, null)
