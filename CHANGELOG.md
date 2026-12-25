@@ -1,5 +1,13 @@
 # Releases
 
+## 1.1.5
+
+- If Android frees up memory while Glance is open, Mellow now restores
+  the tab you were viewing when you close the preview or return from
+  private tabs. Your sign-in stays intact.
+- When you switch back to regular tabs, Mellow now keeps your private
+  sign-ins even if it unloads tabs to free up memory.
+
 ## 1.1.4
 
 - Tap **Open in private tab** at the bottom of Glance to open the

@@ -379,7 +379,7 @@ The Pixel 9 Pro Fold test also moves the docked sidebar between sides.
 
 To test **Open in private tab**, run `tools/upgrade.sh --glance` for the
 API 35 phone or `tools/upgrade.sh --glance-fold` for the unfolded Pixel 9
-Pro Fold on API 37. Add `--published v1.1.4` to test the signed release.
+Pro Fold on API 37. Add `--published v1.1.5` to test the signed release.
 A local site sets `HttpOnly` cookies to check that Glance, regular tabs
 and private tabs keep separate sign-ins.
 
