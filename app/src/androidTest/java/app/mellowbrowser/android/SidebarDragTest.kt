@@ -35,6 +35,65 @@ class SidebarDragTest {
         ui.waitForIdle()
     }
 
+    @Test fun dragAPinOntoAnEmptyRegularListThenUndo() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val page = original.open("https://example.org/", container = "one")
+        val id = page.active!!.id
+        val pin = page.rename(id, "Story").move(id, Shelf.PINNED)
+            .navigate(id, "https://example.org/2", "Chapter").copy(selected = emptyMap())
+        try {
+            prepare(model, pin)
+            drag(ui.onNodeWithText("Story"), ui.onNodeWithText("New Tab"))
+            ui.runOnIdle {
+                assertEquals(listOf(id), model.sidebar.normal.map { it.id })
+                val tab = model.sidebar.normal.single()
+                assertEquals("one", tab.container)
+                assertEquals("https://example.org/2", tab.url)
+                assertFalse(id in model.sidebar.visitedPins)
+            }
+            ui.onNodeWithText("Undo").performClick()
+            ui.runOnIdle { assertEquals(pin, model.sidebar) }
+        } finally {
+            ui.runOnIdle { model.dismiss(); model.undo = null; model.change(original) }
+        }
+    }
+
+    @Test fun dragBothWaysUsingTheHeaderAndOpenSpaceBelowTheRows() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val first = original.open("https://one.invalid/")
+        val id = first.active!!.id
+        val second = first.rename(id, "An article").open("https://two.invalid/")
+        val tabs = second.rename(second.active!!.id, "Other").copy(selected = emptyMap())
+        try {
+            prepare(model, tabs)
+            val article = ui.onNodeWithText("An article")
+            drag(article, ui.onNodeWithText("Home"))
+            ui.runOnIdle { assertTrue(model.sidebar.items.getValue(id).pinned) }
+            val start = article.fetchSemanticsNode().boundsInRoot.center
+            val other = ui.onNodeWithText("Other").fetchSemanticsNode().boundsInRoot
+            ui.onRoot().performTouchInput {
+                down(start)
+                advanceEventTime(750)
+                moveTo(other.center)
+                moveTo(other.center + Offset(0f, other.height * 2f))
+                up()
+            }
+            ui.runOnIdle {
+                assertEquals(listOf("Other", "An article"), model.sidebar.normal.map { it.label })
+                assertTrue(model.sidebar.pins().isEmpty())
+            }
+            drag(article, ui.onNodeWithText("Home"))
+            drag(article, ui.onNodeWithText("Other"))
+            ui.runOnIdle { assertTrue(model.sidebar.items.getValue(id).regular) }
+        } finally {
+            ui.runOnIdle { model.dismiss(); model.undo = null; model.change(original) }
+        }
+    }
+
     @Test fun cancelDropUndoAndUseTheActionMenu() {
         val model = ui.activity.model
         ui.waitUntil(20_000) { model.ready }

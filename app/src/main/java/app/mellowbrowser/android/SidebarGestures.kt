@@ -20,7 +20,7 @@ import app.mellowbrowser.core.*
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal enum class Area { SPACE, TILE, ROW, HEADER }
+internal enum class Area { SPACE, TILE, ROW, HEADER, REGULAR }
 
 internal data class Target(val id: String, val area: Area)
 
@@ -39,12 +39,18 @@ internal class SidebarGestures {
             (if (key.area == Area.SPACE) stripBounds else listBounds).contains(point)
     }
 
-    fun sourceAt(point: Offset) = hit(point)?.key?.takeUnless { it.area == Area.HEADER }?.id
+    fun sourceAt(point: Offset) = hit(point)?.key?.takeUnless { it.area == Area.HEADER || it.area == Area.REGULAR }?.id
 
     fun retarget(sidebar: Sidebar) {
         val point = pointer ?: return
         val from = source ?: return
-        val entry = hit(point)
+        val entry = hit(point) ?: if (listBounds.contains(point)) {
+            // Blank space below the last regular tab (or New Tab in an empty space) is also a target.
+            bounds.entries.filter { it.key.area != Area.SPACE && !it.value.isEmpty }
+                .maxByOrNull { it.value.bottom }?.takeIf {
+                    point.y >= it.value.bottom && (it.key.area == Area.REGULAR || sidebar.items[it.key.id]?.regular == true)
+                }
+        } else null
         if (entry == null || entry.key.id == from) {
             preview = null
             return
@@ -52,7 +58,8 @@ internal class SidebarGestures {
         val (key, rect) = entry
         val vertical = (point.y - rect.top) / rect.height
         val placement = when {
-            key.area == Area.HEADER -> Placement.INSIDE
+            key.area == Area.REGULAR -> Placement.REGULAR
+            key.area == Area.HEADER -> if (sidebar.items[from]?.isTab == true) Placement.PINNED else Placement.INSIDE
             key.area == Area.SPACE && sidebar.items[from]?.kind != "space" -> Placement.INSIDE
             key.area == Area.TILE || key.area == Area.SPACE ->
                 if (point.x < rect.center.x) Placement.BEFORE else Placement.AFTER
@@ -74,10 +81,14 @@ internal fun Modifier.dragTarget(gestures: SidebarGestures, id: String, area: Ar
         .drawWithContent {
             drawContent()
             val drop = gestures.preview
-            if (gestures.source == id && area != Area.HEADER) drawRect(Color.White.copy(alpha = .09f))
-            if (drop?.target == id && (area != Area.HEADER || drop.placement == Placement.INSIDE)) {
+            if (gestures.source == id && area != Area.HEADER && area != Area.REGULAR) drawRect(Color.White.copy(alpha = .09f))
+            if (drop?.target == id && when (drop.placement) {
+                Placement.REGULAR -> area == Area.REGULAR
+                Placement.PINNED -> area == Area.HEADER
+                else -> area != Area.REGULAR && (area != Area.HEADER || drop.placement == Placement.INSIDE)
+            }) {
                 val stroke = 3.dp.toPx()
-                val atEnd = drop.placement == Placement.AFTER
+                val atEnd = drop.placement == Placement.AFTER || drop.placement == Placement.REGULAR || drop.placement == Placement.PINNED
                 if (drop.placement == Placement.INSIDE) drawRect(Peach.copy(alpha = .25f))
                 else if (area == Area.SPACE || area == Area.TILE) {
                     drawRect(Peach, Offset(if (atEnd) size.width - stroke else 0f, 0f), Size(stroke, size.height))

@@ -254,12 +254,14 @@ internal fun SidebarContent(
                 }
             }
             item {
-                HorizontalDivider(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp, bottom = 8.dp), color = Hairline)
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
-                    .clickable(role = Role.Button, onClick = newTab).padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Symbol(Glyph.Plus, Muted)
-                    OneLine("New Tab", color = Muted)
+                Column(Modifier.fillMaxWidth().dragTarget(gestures, current, Area.REGULAR)) {
+                    HorizontalDivider(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp, bottom = 8.dp), color = Hairline)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SmallCorner)
+                        .clickable(role = Role.Button, onClick = newTab).padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Symbol(Glyph.Plus, Muted)
+                        OneLine("New Tab", color = Muted)
+                    }
                 }
             }
             items(tabs, key = { "tab-" + it.id }) { item ->
