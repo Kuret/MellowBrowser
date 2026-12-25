@@ -20,6 +20,11 @@ of Gecko, Mozilla’s services, Android, credential providers or extensions.
   replacing it with a sidebar backup. It checks the space locks first,
   retries the original profile and verifies the replacement on disk.
   The restored sidebar opens with sync off and no page selected.
+  Android 8 testing found that several copies made in one second could
+  share a timestamp. Starting in 1.0.1, Mellow checks each timestamp
+  after writing and advances it if the file system rounds the time down
+  to a whole second. Tests cover rapid rotation, a clock change and
+  a stale selection.
 - **Android entry points.** The app discards malformed links and
   oversized text before queuing a request. Notification actions must
   still match an active alert, transfer or player. The release manifest
