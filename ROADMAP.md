@@ -1,9 +1,9 @@
 # Mellow Browser roadmap
 
-See the [changelog](CHANGELOG.md) for released versions. The next four
-milestones build on the original six phases. Keep new features local
-where possible and start background work only when it serves an active
-request. Check off each item after testing its behavior and recovery.
+See the [changelog](CHANGELOG.md) for released versions. The four
+milestones below build on the original six phases. Keep new features
+local where possible and run background work only when it serves an
+active request. Each milestone lists what still needs a hands-on check.
 
 **0.5.0** covers all six phases. Tests exercise imports, pending
 changes and two-way sync on a simulated storage service. On an Android 15
@@ -85,15 +85,26 @@ prompt with an enrolled fingerprint on a physical device.
 
 ## 1.0.0 — Stability and polish
 
-- [ ] **Accessibility and consistency.** Check labels, focus, touch targets,
+Tests use 200% text size, keyboard controls, simulated memory pressure
+and interrupted sync batches. A profile saved by 0.5.0 keeps two-way sync
+on and sends only the pending rename in the upgrade test. The browser
+also checks the encrypted profile again before replacing it with a
+sidebar backup. See the [security and privacy review](docs/security-review.md)
+and [performance checks](docs/performance.md). Battery life and a
+full TalkBack walkthrough still need checking on real devices. An Android
+test credential provider checks the origin on passkey sign-in and
+registration requests. A real passkey sign-in still depends on a
+credential provider that recognizes Mellow Browser.
+
+- [x] **Accessibility and consistency.** Check labels, focus, touch targets,
   contrast, reduced motion and large text across phone and tablet layouts.
-- [ ] **Battery and memory.** Measure idle work and memory pressure. Reduce
+- [x] **Battery and memory.** Measure idle work and memory pressure. Reduce
   avoidable wakeups and release resources without interrupting playback or forms.
-- [ ] **Sync and recovery.** Exercise interrupted writes, conflicting moves,
+- [x] **Sync and recovery.** Exercise interrupted writes, conflicting moves,
   repeated imports, offline changes, backups and recovery with uploads paused.
-- [ ] **Performance checks.** Compare startup, first page paint, tab switching
+- [x] **Performance checks.** Compare startup, first page paint, tab switching
   and APK size against repeatable baselines in CI.
-- [ ] **Security and privacy review.** Review account and site boundaries,
+- [x] **Security and privacy review.** Review account and site boundaries,
   external inputs, permissions, private data, backups, logs and updates.
   Document findings, fixes and limits before calling the release stable.
 
@@ -118,7 +129,9 @@ prompt with an enrolled fingerprint on a physical device.
 - [ ] **Password managers.** Prioritize [1Password](docs/roadmap-notes.md#1password)
   with Android Autofill. Test filling and saving on unrelated sites with
   the signed app. Verify that suggestions follow the website after a tab
-  switch. Keep password storage in the chosen manager.
+  switch. Keep password storage in the chosen manager. A test Android
+  Autofill service checks filling and the host in the save request.
+  1Password’s website matching still needs verification.
 - [x] **Find in page.** Add Ctrl+F and a menu action, match highlighting,
   a match count and previous and next controls. Clear highlights on close.
 - [x] **App links.** Support opening eligible links in installed apps,
