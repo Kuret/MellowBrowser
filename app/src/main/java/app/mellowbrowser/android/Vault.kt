@@ -72,8 +72,13 @@ internal class Vault(context: Context, private val name: String) {
     @Synchronized
     fun saveAfter(value: String, previous: Long) {
         save(value)
-        // The backup picker uses modification times to reject a recycled slot.
-        if (modified <= previous) check(file.baseFile.setLastModified(previous + 1))
+        if (modified > previous) return
+        // Some Android filesystems report a successful write but round the time
+        // down to a whole second. Verify the timestamp used by the backup picker.
+        check(file.baseFile.setLastModified(previous + 1))
+        if (modified <= previous) {
+            check(file.baseFile.setLastModified(previous + 1_000) && modified > previous)
+        }
     }
 
     @Synchronized

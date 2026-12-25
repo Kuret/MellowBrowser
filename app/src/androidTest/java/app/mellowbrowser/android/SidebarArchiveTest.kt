@@ -65,6 +65,33 @@ class SidebarArchiveTest {
         }
     }
 
+    @Test fun rapidCopiesStayOrderedAcrossRestartAndClockChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = "clock-change-"
+        val archive = SidebarArchive(context, prefix)
+        val first = Sidebar.fresh().addFolder("Local copy")
+        try {
+            archive.clear()
+            archive.remember(first)
+            // Put the latest copy ahead of the clock so every save must advance it.
+            val future = (System.currentTimeMillis() / 1_000 + 60) * 1_000
+            assertTrue(context.noBackupFilesDir.resolve("${prefix}sidebar-1.gcm").setLastModified(future))
+            val old = archive.list().single()
+            repeat(7) { archive.remember(first.addFolder("copy $it")) }
+            val reopened = SidebarArchive(context, prefix)
+            val newest = reopened.list()
+            assertTrue(newest.zipWithNext().all { (later, earlier) -> later.at > earlier.at })
+            assertEquals((6 downTo 2).map { "copy $it" },
+                newest.map { reopened.read(it).pins().last().item.label })
+            assertThrows(IllegalStateException::class.java) { reopened.read(old) }
+            val selected = newest.single { it.slot == 1 }
+            reopened.clear()
+            reopened.remember(first)
+            assertTrue(reopened.list().single().at > selected.at)
+            assertThrows(IllegalStateException::class.java) { reopened.read(selected) }
+        } finally { archive.clear() }
+    }
+
     @Test fun rotatedCopiesAreEncryptedAndIndependentOfTheOriginalImport() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val archive = SidebarArchive(context, "test-")

@@ -12,6 +12,10 @@ internal class SidebarArchive(context: Context, prefix: String = "") {
     private val slots = listOf(Vault(context, "${prefix}before-sync")) +
         (1..5).map { Vault(context, "${prefix}sidebar-$it") }
 
+    // A selection can still be on screen when the user clears and refills the archive.
+    private var clearedThrough = 0L
+
+    @Synchronized
     fun list(): List<Snapshot> = slots.mapIndexedNotNull { slot, vault ->
         if (vault.exists()) Snapshot(slot, vault.modified) else null
     }.sortedByDescending { it.at }
@@ -42,14 +46,18 @@ internal class SidebarArchive(context: Context, prefix: String = "") {
         } else if (existing.firstOrNull { it.slot != 0 }?.let { runCatching { read(it) }.getOrNull() } == clean) return
         val slot = if (beforeImport) 0 else (1..5).minBy { slots[it].modified }
         try {
-            slots[slot].saveAfter(Profile(sidebar = clean).encode(), slots.maxOf { it.modified })
+            val latest = maxOf(clearedThrough, slots.maxOf { it.modified })
+            slots[slot].saveAfter(Profile(sidebar = clean).encode(), latest)
         } catch (_: Exception) {
             throw ProfileWriteFailure()
         }
     }
 
     @Synchronized
-    fun clear() = slots.forEach { it.clear() }
+    fun clear() {
+        clearedThrough = maxOf(clearedThrough, slots.maxOf { it.modified })
+        slots.forEach { it.clear() }
+    }
 }
 
 internal fun Profile.restoreSidebar(saved: Sidebar, connected: Boolean) = copy(
