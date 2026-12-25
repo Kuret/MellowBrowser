@@ -28,7 +28,7 @@ class VideoTest {
             player.onplaying = () => document.title = "Silent test clip";
             player.srcObject = canvas.captureStream(12);
             function ready() {
-                if (document.hidden || !document.hasFocus()) requestAnimationFrame(ready);
+                if (document.hidden) requestAnimationFrame(ready);
                 else requestAnimationFrame(() => { document.title = "Preparing"; });
             }
             requestAnimationFrame(ready);

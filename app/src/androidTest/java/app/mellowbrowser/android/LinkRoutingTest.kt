@@ -65,7 +65,8 @@ class LinkRoutingTest {
     }
 
     @Test fun viewShareScanAndWebTapsFollowTheSameFolderRule() {
-        val model = ui.activity.model
+        val browser = ui.activity
+        val model = browser.model
         ui.waitUntil(20_000) { model.ready }
         val original = model.sidebar
         TestSite { "<title>${it.drop(1)}</title>" }.use { target ->
@@ -74,12 +75,12 @@ class LinkRoutingTest {
                 <meta name="viewport" content="width=device-width">
                 <a id="open" href="${target.origin}/clicked" style="position:fixed;inset:0">Go</a>
                 <script>
-                // The first layout may precede the surface swap and the scanner dialog's dismissal.
+                // Wait for a stable hit target. GeckoView can first acquire focus on ACTION_DOWN.
                 let visibleSince = null;
                 function ready(now) {
                   const link = document.getElementById("open");
                   const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-                  if (!document.hasFocus() || document.hidden || hit !== link) visibleSince = null;
+                  if (document.hidden || hit !== link) visibleSince = null;
                   else if (visibleSince === null) visibleSince = now;
                   else if (now - visibleSince >= 350) { document.title = "Tap"; return; }
                   requestAnimationFrame(ready);
@@ -110,7 +111,13 @@ class LinkRoutingTest {
                         model.select(home)
                         model.open(start.origin.replace("127.0.0.1", "localhost") + "/start")
                     }
-                    ui.waitUntil(15_000) { model.pool.active?.let { it.progress == 100 && it.page.title == "Tap" } == true }
+                    ui.waitUntil(15_000) {
+                        ui.runOnUiThread {
+                            browser.hasWindowFocus() && model.pool.active?.let {
+                                it.progress == 100 && it.page.title == "Tap" && it.firstPaintMs >= 0
+                            } == true
+                        }
+                    }
                     tapWebPage()
                     ui.waitUntil(15_000) { model.pool.active?.page?.title == "clicked" }
                     ui.runOnIdle {
