@@ -28,10 +28,21 @@ class WideLayoutTest {
                 val b = ui.runOnIdle { model.open(site.origin + "/Right"); model.pool.active!! }
                 ui.runOnIdle { model.panes.add(a.id) }
                 ui.waitUntil(15_000) { model.pool.visibleTabs.size == 2 && a.page.title == "Left" && b.page.title == "Right" }
+                // Two pages leave room for an icon rail on a Fold and a full sidebar on a larger tablet.
+                fun sidebarMode() = ui.runOnUiThread {
+                    when {
+                        model.docked -> WideSidebar.OPEN
+                        model.railVisible -> WideSidebar.RAIL
+                        else -> WideSidebar.HIDDEN
+                    }
+                }
+                ui.waitForIdle()
+                val initial = sidebarMode()
+                assertNotEquals(WideSidebar.HIDDEN, initial)
                 val vertical = ui.runOnIdle { FoldingFeature(ui.activity, size = 36, orientation = Orientation.VERTICAL) }
                 posture.overrideWindowLayoutInfo(TestWindowLayoutInfo(listOf(vertical)))
                 ui.waitForIdle()
-                ui.waitUntil(5000) { !model.docked }
+                ui.waitUntil(5000) { sidebarMode() == WideSidebar.HIDDEN }
                 ui.runOnIdle {
                     val bounds = model.panes.bounds
                     assertTrue(bounds.getValue(b.id).right <= vertical.bounds.left + 2)
@@ -49,7 +60,7 @@ class WideLayoutTest {
                 ui.waitUntil(5000) { model.panes.bounds[a.id]?.top?.let { it >= horizontal.bounds.bottom - 2 } == true }
                 ui.runOnIdle { assertTrue(model.panes.bounds.getValue(b.id).bottom <= horizontal.bounds.top + 2) }
                 posture.overrideWindowLayoutInfo(TestWindowLayoutInfo())
-                ui.waitUntil(5000) { model.docked }
+                ui.waitUntil(5000) { sidebarMode() == initial }
                 ui.runOnIdle {
                     assertSame(a, model.pool.active)
                     assertSame(b, model.pool.visibleTabs[b.id])
