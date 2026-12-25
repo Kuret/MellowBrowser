@@ -121,8 +121,9 @@ class UpgradeTest : BrowserApkTest() {
         find(By.desc("New space")).click()
         find(By.clazz("android.widget.EditText")).text = "Upgrade example"
         // The soft keyboard can move the button between locating it and tapping its coordinates.
-        val create = waitFor("Create space") { it.text?.toString() == "Create space" && it.isEnabled }
-        val submit = generateSequence(create) { it.parent }.first { it.isClickable && it.isEnabled }
+        val submit = waitFor("Create space") { button ->
+            button.isEnabled && button.isClickable && button.all().any { it.text?.toString() == "Create space" }
+        }
         check(submit.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         find(By.desc("Upgrade example"))
         if (network) {
