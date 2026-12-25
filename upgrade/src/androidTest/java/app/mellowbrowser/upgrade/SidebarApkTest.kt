@@ -1,6 +1,7 @@
 package app.mellowbrowser.upgrade
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -9,6 +10,7 @@ import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.*
+import app.mellowbrowser.android.TestSite
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -79,6 +81,43 @@ class SidebarApkTest : BrowserApkTest() {
         check(phone.wait(Until.gone(By.desc("New space")), 5_000))
     }
 
+    private fun backWithSidebarOpen() {
+        TestSite { path ->
+            val chapter = path.removePrefix("/").toIntOrNull() ?: 1
+            """<meta name="viewport" content="width=device-width"><title>Chapter $chapter</title>
+               <p>Page $chapter</p>
+               <button style="width:80vw;height:30vh" onclick="location.href='/${chapter + 1}'">
+                 Read chapter ${chapter + 1}
+               </button>"""
+        }.use { site ->
+            runner.targetContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/1"))
+                .setClassName(app, "app.mellowbrowser.android.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            for (chapter in 2..3) {
+                val next = find(By.text("Read chapter $chapter"), 45_000)
+                phone.waitForIdle()
+                next.click()
+            }
+            find(By.text("Page 3"))
+            for (right in listOf(true, false)) {
+                val previous = if (right) 2 else 1
+                reveal(right, steps = 40)
+                find(By.text("Chapter ${previous + 1}"))
+                if (right) {
+                    previewFromRight(cancel = true)
+                    checkSide(right)
+                    find(By.text("Chapter 3"))
+                }
+                swipe(right, steps = if (right) 40 else 8)
+                find(By.text("Chapter $previous"), 10_000)
+                checkSide(right)
+                check(phone.click(if (right) 4 else width - 4, middle))
+                check(phone.wait(Until.gone(By.desc("New space")), 5_000))
+                find(By.text("Page $previous"))
+            }
+        }
+    }
+
     @Test fun eitherEdgeStillWorksWithTheToolbarHidden() {
         check(Build.HARDWARE in setOf("ranchu", "goldfish") && version() == null)
         val mode = Settings.Secure.getInt(runner.targetContext.contentResolver, "navigation_mode", -1)
@@ -124,5 +163,6 @@ class SidebarApkTest : BrowserApkTest() {
             close()
             check(!phone.hasObject(By.desc("Show sidebar")))
         }
+        backWithSidebarOpen()
     }
 }
