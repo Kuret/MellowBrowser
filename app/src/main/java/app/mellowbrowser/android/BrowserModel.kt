@@ -151,15 +151,31 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     var drawer by mutableStateOf(false)
     var docked by mutableStateOf(false)
     var railVisible = false
-    private var sheet by mutableStateOf<Panel?>(null)
+    private val panels = PanelHistory()
+    val panelEntry get() = panels.current
     var panel: Panel?
-        get() = sheet
-        set(value) {
-            if (value != null && restricted && sensitive(value)) {
-                val previous = sheet
-                locks.request { if (sheet === previous && !privateMode) sheet = value }
-            } else sheet = value
-        }
+        get() = panelEntry?.panel
+        set(value) = showPanel(value, nested = false)
+
+    fun child(value: Panel) = showPanel(value, nested = true)
+
+    fun backPanel() {
+        val parent = panelEntry?.parent?.panel
+        if (parent != null && restricted && sensitive(parent)) panels.show(null)
+        else panels.back()
+    }
+
+    fun finishEditor(fallback: Panel) {
+        if (panelEntry?.parent != null) backPanel() else panel = fallback
+    }
+
+    private fun showPanel(value: Panel?, nested: Boolean) {
+        if (value != null && restricted && sensitive(value)) {
+            val previous = panelEntry
+            locks.request { if (panelEntry === previous && !privateMode) panels.show(value, nested) }
+        } else panels.show(value, nested)
+    }
+
     var pageSearch by mutableStateOf<PageSearch?>(null)
     var finder by mutableStateOf<Finder?>(null)
     val documents = PendingDocument(this, viewModelScope)
@@ -253,9 +269,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             panes.reset()
             feeds.clear()
             catalog.reset()
-            val keep = sheet?.takeIf { it is Panel.Transfer || it is Panel.Appearance }
+            val keep = panel?.takeIf { it is Panel.Transfer || it is Panel.Appearance }
             dismiss()
-            sheet = keep
+            panels.show(keep)
             if ((documents.request as? DocumentRequest.Download)?.response !== file) {
                 file?.body?.close()
                 file = null

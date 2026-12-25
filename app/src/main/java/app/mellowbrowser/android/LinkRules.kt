@@ -10,7 +10,7 @@ internal fun LinkRules(model: BrowserModel, close: () -> Unit) {
     var tested by remember { mutableStateOf<String?>(null) }
     Sheet("Link rules", close) {
         Note("Choose where to open links from other apps, websites and QR codes. Mellow checks the closest matching domain first. An exact path beats a wildcard. For patterns with wildcards, more matching text wins.", Muted)
-        Option("Add a rule", Glyph.Plus) { model.panel = Panel.RouteEditor() }
+        Option("Add a rule", Glyph.Plus) { model.child(Panel.RouteEditor()) }
         Entry("Test a link", sample, 2048) { sample = it; tested = null }
         Option("Check destination", Glyph.Enter, "Checks your rules without opening the link.", enabled = sample.isNotBlank()) {
             val url = Address.typed(sample)
@@ -23,7 +23,7 @@ internal fun LinkRules(model: BrowserModel, close: () -> Unit) {
             for ((key, rule) in profile.routes.toSortedMap()) {
                 val name = if (rule.subdomains) "$key and subdomains" else key
                 Option(name, Glyph.Globe, rule.destination.label(profile.sidebar)) {
-                    model.panel = Panel.RouteEditor(rule.domain, old = key)
+                    model.child(Panel.RouteEditor(rule.domain, old = key))
                 }
             }
         }
@@ -93,7 +93,7 @@ internal fun RouteEditor(model: BrowserModel, request: Panel.RouteEditor) {
         destination.available(model.sidebar, apps)
     }
     val valid = rule != null && !duplicate && available
-    fun finish() { model.panel = Panel.Rules }
+    fun finish() = model.finishEditor(Panel.Rules)
     Sheet(if (existing == null) "Add a link rule" else "Edit link rule", ::finish) {
         Entry("Domain", name, 253, focus = name.isEmpty()) { name = it }
         when {
@@ -164,11 +164,11 @@ internal fun SiteRouting(model: BrowserModel, tab: LiveTab, host: String) {
     val matched = model.routing.source(tab.id)
     if (matched != null) Note("Matched ${matched.key} → ${matched.destination.label(model.sidebar)}", Muted)
     Option("Link rule", Glyph.Grid, rule?.let { "${it.key} → ${it.destination.label(model.sidebar)}" } ?: "Use defaults") {
-        model.panel = Panel.RouteEditor(host, old = rule?.takeIf { it.domain == host }?.key ?: model.profile.routes[host]?.key, url)
+        model.child(Panel.RouteEditor(host, old = rule?.takeIf { it.domain == host }?.key ?: model.profile.routes[host]?.key, url))
     }
     if (rule != null && rule.domain != host) {
         Option("Edit rule for ${rule.key}", Glyph.Edit) {
-            model.panel = Panel.RouteEditor(rule.domain, rule.key)
+            model.child(Panel.RouteEditor(rule.domain, rule.key))
         }
     }
     Option("Open somewhere else", Glyph.Out, "Choose a destination for this address.") {

@@ -16,7 +16,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
         if (addons.busy || catalog.busy) LinearProgressIndicator()
         if (catalog.error) Note("Couldn’t find this Android extension on Mozilla Add-ons.", Danger)
         fun review(input: String) {
-            catalog.lookup(input) { if (model.panel == Panel.Extensions) model.panel = Panel.AddonDetails(it, catalog = false) }
+            catalog.lookup(input) { if (model.panel == Panel.Extensions) model.child(Panel.AddonDetails(it, catalog = false)) }
         }
         if (addons.error) Note("Couldn’t complete that change. Check your connection and the extension’s Android compatibility.", Danger)
         val updates = model.addonUpdates
@@ -27,7 +27,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
         if (updates.running) Note("Checking for extension updates…", Muted)
         else if (updates.checked > 0) Note("Last checked · " +
             java.text.DateFormat.getDateTimeInstance().format(java.util.Date(updates.checked)), Muted)
-        if (addons.actions().isNotEmpty()) Option("Sidebar shortcuts", Glyph.Grid) { model.panel = Panel.Shortcuts }
+        if (addons.actions().isNotEmpty()) Option("Sidebar shortcuts", Glyph.Grid) { model.child(Panel.Shortcuts) }
         for (item in addons.installed) {
             val meta = item.metaData
             val name = meta.name ?: item.id
@@ -61,7 +61,7 @@ internal fun ExtensionSheet(model: BrowserModel, close: () -> Unit) {
             Line()
         }
         Option("Browse Android extensions", Glyph.Grid, "Search Mozilla Add-ons and review permissions.") {
-            model.panel = Panel.Catalog
+            model.child(Panel.Catalog)
         }
         Entry("Mozilla Add-ons link or short name", slug, limit = 512) { slug = it }
         Primary("Review extension", enabled = !addons.busy && !catalog.busy && slug.isNotBlank()) { review(slug) }

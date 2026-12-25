@@ -92,7 +92,7 @@ internal fun CatalogSheet(model: BrowserModel) {
                     "Recommended by Mozilla".takeIf { addon.recommended }).joinToString(" · ")
                 Option(addon.name, Glyph.Addon, hint, trailing = {
                     if (model.addons.installed.any { it.id == addon.id }) Symbol(Glyph.Check, Peach)
-                }) { model.panel = Panel.AddonDetails(addon, catalog = true) }
+                }) { model.child(Panel.AddonDetails(addon, catalog = true)) }
             }
             Line()
             Row {

@@ -22,12 +22,12 @@ internal fun SearchSettings(model: BrowserModel, close: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (engine == prefs.defaultEngine) Symbol(Glyph.Check, Peach)
                         if (engine in prefs.customEngines) {
-                            ActionIcon(Glyph.Edit, "Edit ${engine.label}") { model.panel = Panel.EngineEditor(engine) }
+                            ActionIcon(Glyph.Edit, "Edit ${engine.label}") { model.child(Panel.EngineEditor(engine)) }
                         }
                     }
                 }) { model.configure(prefs.copy(engineKey = engine.shortcut)) }
         }
-        Option("Add search engine", Glyph.Plus, enabled = prefs.customEngines.size < 24) { model.panel = Panel.EngineEditor() }
+        Option("Add search engine", Glyph.Plus, enabled = prefs.customEngines.size < 24) { model.child(Panel.EngineEditor()) }
         Line()
         Section("Search suggestions")
         Note("The suggestions provider receives partial search terms as you type. You can use different providers for suggestions and searches.", Muted)
@@ -54,7 +54,7 @@ internal fun EngineEditor(model: BrowserModel, engine: Engine?) {
     val draft = Engine(label.trim(), key.trim().removePrefix("!").lowercase(Locale.ROOT), search.trim(), suggest.trim())
     val prefs = model.prefs
     val next = prefs.saveEngine(draft, engine?.shortcut)
-    fun back() { model.panel = Panel.Search }
+    fun back() = model.finishEditor(Panel.Search)
     Sheet(if (engine == null) "Add search engine" else "Edit search engine", ::back) {
         Entry("Name", label, 48, focus = engine == null) { label = it }
         Entry("Shortcut", key, 17) { key = it }

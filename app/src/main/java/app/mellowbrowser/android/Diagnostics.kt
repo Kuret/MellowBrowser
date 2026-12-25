@@ -74,7 +74,7 @@ internal fun Diagnostics(model: BrowserModel, close: () -> Unit) {
         Option("Copy report", Glyph.Copy) {
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Diagnostics", report))
         }
-        Option("Zen Sync", Glyph.Sync) { model.panel = Panel.Sync }
-        Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("Zen Sync", Glyph.Sync) { model.child(Panel.Sync) }
+        Option("Extensions", Glyph.Addon) { model.child(Panel.Extensions) }
     }
 }

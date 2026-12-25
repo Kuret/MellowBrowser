@@ -7,7 +7,7 @@ internal fun BrowserModel.previewSettings(input: String) {
     if (privateMode || recovering || panel !is Panel.Transfer) return
     val settings = SettingsFile.parse(input)
     if (settings == null) notice("This file isn’t a supported Mellow settings file.")
-    else panel = Panel.Transfer(settings)
+    else child(Panel.Transfer(settings))
 }
 
 @Composable
@@ -39,7 +39,7 @@ internal fun SettingsTransfer(model: BrowserModel, file: SettingsFile?, close: (
             Primary("Apply settings") {
                 if (model.prefs == current && !model.privateMode && !model.recovering) {
                     model.configure(next)
-                    close()
+                    model.panel = null
                     model.undo = Undo("Settings imported") {
                         if (model.prefs == next) model.configure(current)
                         else model.notice("Your settings changed after the import.")

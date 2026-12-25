@@ -71,5 +71,5 @@ internal fun ContainerActions(model: BrowserModel, tab: LiveTab, host: String) {
             model.configure(model.prefs.copy(containers = policy.listed(host, it)))
         }
     }
-    Option("Temporary containers", Glyph.Settings, policy.mode.label) { model.panel = Panel.Containers }
+    Option("Temporary containers", Glyph.Settings, policy.mode.label) { model.child(Panel.Containers) }
 }

@@ -45,7 +45,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
                     if (profile.checkpoint != null) {
                         Option("Review changes", Glyph.Find, "Download the latest sidebar and preview what Mellow would send.",
                             enabled = !sync.busy) {
-                            model.panel = Panel.SyncPreview
+                            model.child(Panel.SyncPreview)
                             sync.review()
                         }
                     }
@@ -80,16 +80,16 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
         if (sync.library.problem) {
             Note("Some Firefox data couldn’t sync. Check which items are set to sync in Firefox or Zen.", Danger)
         }
-        if (sync.canDeliver) Option("Received tabs", Glyph.Down) { model.panel = Panel.Received }
+        if (sync.canDeliver) Option("Received tabs", Glyph.Down) { model.child(Panel.Received) }
         if (sync.connected && prefs.syncTabs) {
-            Option("Tabs from other devices", Glyph.Terminal) { model.panel = Panel.Devices }
+            Option("Tabs from other devices", Glyph.Terminal) { model.child(Panel.Devices) }
         }
         Line()
         sync.problem?.let { Note(it.explanation(), Danger) }
         if (sync.connected) {
             val blocked = sync.blocked
             if (blocked != null && (blocked.incoming.isNotEmpty() || blocked.outgoing.isNotEmpty())) {
-                Option("Review removals", Glyph.Find) { model.panel = Panel.SyncPreview }
+                Option("Review removals", Glyph.Find) { model.child(Panel.SyncPreview) }
             }
             if (prefs.syncMode != SyncMode.PAUSED && !sync.suspended) {
                 Primary(if (sync.busy) "Syncing…" else "Sync now", !sync.busy, onClick = sync::sync)

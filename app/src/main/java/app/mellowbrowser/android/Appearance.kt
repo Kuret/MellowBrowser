@@ -67,7 +67,7 @@ internal fun AppearanceSheet(model: BrowserModel, id: String, close: () -> Unit)
                 }
             }
         }
-        close()
+        model.panel = null
     }
     val preview = remember(tint, space, mod) { Appearance(SpaceColors.from(space, tint), mod) }
     Sheet("Appearance", close) {

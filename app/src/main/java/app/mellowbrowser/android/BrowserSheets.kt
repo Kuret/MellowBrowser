@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun BrowserSheets(model: BrowserModel, panel: Panel) {
-    val close = { model.panel = null }
+    val close = model::backPanel
     when (panel) {
         Panel.Locks -> SpaceLockSettings(model, close)
         Panel.Menu -> if (model.privateMode) PrivateMenu(model, close) else BrowserMenu(model, close)
@@ -184,15 +184,15 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
     val prefs = model.prefs
     Sheet("Settings", close) {
         Option("Zen Sync", Glyph.Sync, if (model.sync.connected) "Connected" else "Connect your Mozilla account") {
-            model.panel = Panel.Sync
+            model.child(Panel.Sync)
         }
         Line()
-        Option("Bottom toolbar", Glyph.Settings) { model.panel = Panel.Toolbar }
-        Option("Gestures and keyboard", Glyph.Settings) { model.panel = Panel.Controls }
+        Option("Bottom toolbar", Glyph.Settings) { model.child(Panel.Toolbar) }
+        Option("Gestures and keyboard", Glyph.Settings) { model.child(Panel.Controls) }
         Section("Sidebar")
-        Option("Space locks", Glyph.Locked) { model.panel = Panel.Locks }
-        Option("Space preferences", Glyph.Settings, model.sidebar.space.label) { model.panel = Panel.Defaults(model.sidebar.current) }
-        Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.panel = Panel.Appearance(model.sidebar.current) }
+        Option("Space locks", Glyph.Locked) { model.child(Panel.Locks) }
+        Option("Space preferences", Glyph.Settings, model.sidebar.space.label) { model.child(Panel.Defaults(model.sidebar.current)) }
+        Option("Appearance", Glyph.Grid, "Space themes and Mellow Mods") { model.child(Panel.Appearance(model.sidebar.current)) }
         SwitchOption("Reduce motion", prefs.reduceMotion) { model.configure(prefs.copy(reduceMotion = it)) }
         SwitchOption("Show on the right", prefs.rightSide) { model.configure(prefs.copy(rightSide = it)) }
         SwitchOption("Separate Essentials by container", prefs.separateEssentials) {
@@ -204,36 +204,36 @@ private fun SettingsSheet(model: BrowserModel, close: () -> Unit) {
             onValueChangeFinished = { model.configure(prefs.copy(railWidth = width.value.roundToInt())) })
         WideSidebarChoices(model)
         Section("Incoming links")
-        Option("Link rules", Glyph.Grid, "Choose where links open for each domain.") { model.panel = Panel.Rules }
+        Option("Link rules", Glyph.Grid, "Choose where links open for each domain.") { model.child(Panel.Rules) }
         SwitchOption("Preview links in Glance", prefs.glanceFirst,
             "Preview links from other apps before choosing a space. Closing a preview discards its cookies.") {
             model.configure(prefs.copy(glanceFirst = it))
         }
-        Option("Glance controls", Glyph.Grid, "Choose how to open, keep and dismiss previews.") { model.panel = Panel.GlanceSettings }
+        Option("Glance controls", Glyph.Grid, "Choose how to open, keep and dismiss previews.") { model.child(Panel.GlanceSettings) }
         SwitchOption("Ask where to open links", prefs.askForSpace, "Choose a space for links from other apps.",
             enabled = !prefs.glanceFirst) {
             model.configure(prefs.copy(askForSpace = it))
         }
         Line()
-        Option("Search", Glyph.Find, prefs.defaultEngine.label) { model.panel = Panel.Search }
+        Option("Search", Glyph.Find, prefs.defaultEngine.label) { model.child(Panel.Search) }
         Line()
-        Option("Password managers", Glyph.Locked) { model.panel = Panel.Passwords }
-        Option("Desktop sites", Glyph.Terminal) { model.panel = Panel.DesktopSites }
-        Option("Temporary containers", Glyph.Clock, prefs.containers.mode.label) { model.panel = Panel.Containers }
+        Option("Password managers", Glyph.Locked) { model.child(Panel.Passwords) }
+        Option("Desktop sites", Glyph.Terminal) { model.child(Panel.DesktopSites) }
+        Option("Temporary containers", Glyph.Clock, prefs.containers.mode.label) { model.child(Panel.Containers) }
         SwitchOption("Remember history", prefs.rememberHistory) { model.configure(prefs.copy(rememberHistory = it)) }
-        Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
-        Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
+        Option("Protection", Glyph.Shield) { model.child(Panel.Protection) }
+        Option("Extensions", Glyph.Addon) { model.child(Panel.Extensions) }
         if (!model.privateMode && !model.recovering) {
-            Option("Transfer settings", Glyph.OpenFolder) { model.panel = Panel.Transfer() }
+            Option("Transfer settings", Glyph.OpenFolder) { model.child(Panel.Transfer()) }
         }
-        Option("Diagnostics", Glyph.Info) { model.panel = Panel.Diagnostics }
+        Option("Diagnostics", Glyph.Info) { model.child(Panel.Diagnostics) }
         Option("Recovery mode", Glyph.Shield, "Start with a blank tab and extensions disabled.") {
             model.panel = Panel.Confirm("Pause sync and start recovery mode? Your current session will be saved.", "Start") {
                 model.enterRecovery()
             }
         }
-        Option("Browser updates", Glyph.Reload, BuildConfig.VERSION_NAME) { model.panel = Panel.Updates }
-        Option("About Mellow Browser", Glyph.Info) { model.panel = Panel.About }
+        Option("Browser updates", Glyph.Reload, BuildConfig.VERSION_NAME) { model.child(Panel.Updates) }
+        Option("About Mellow Browser", Glyph.Info) { model.child(Panel.About) }
     }
 }
 
@@ -273,7 +273,7 @@ private fun ProtectionSheet(model: BrowserModel, close: () -> Unit) {
                 ActionIcon(Glyph.Close, "Reset protection for $host") { model.setSite(host, site.copy(protection = null)) }
             }) { model.setSite(host, site.copy(protection = !protection)) }
         }
-        Option("Extensions", Glyph.Addon, "Manage uBlock Origin and other extensions.") { model.panel = Panel.Extensions }
+        Option("Extensions", Glyph.Addon, "Manage uBlock Origin and other extensions.") { model.child(Panel.Extensions) }
         Line()
         Option("Clear cookies and site data", Glyph.Trash, color = Danger) {
             model.panel = Panel.Confirm("Clear cookies, site data and cache for every container? This signs you out of websites.", "Clear") {
