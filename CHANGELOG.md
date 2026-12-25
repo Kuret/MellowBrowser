@@ -1,5 +1,20 @@
 # Releases
 
+## 1.1.0
+
+- Drag the sidebar’s tab list sideways to peek at another space. Drag
+  back to cancel, or finish the swipe to switch spaces.
+- Drag a pin onto a regular tab or **New Tab** to unpin it. If regular tabs
+  stay on this device, Mellow asks before removing the pin from Zen.
+- Swipe in from either edge to open the sidebar on that side. On wide
+  screens, swipe from the opposite edge to move a docked sidebar.
+  Choose **Sidebar edges** under **Gestures and keyboard** to leave one
+  edge free for Android’s Back gesture.
+- Turn on **Hide bottom toolbar** under **Appearance and layout**.
+  The address bar, navigation buttons and menu remain in the sidebar.
+- Settings now group related controls. On a nested page, Back or a tap
+  outside the panel takes you up one level. The × closes Settings.
+
 ## 1.0.1
 
 - Fixed sidebar backups rotating out of order on devices that record file
