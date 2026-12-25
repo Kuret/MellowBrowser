@@ -28,6 +28,13 @@ of Gecko, Mozilla’s services, Android, credential providers or extensions.
   the page that asked for it has gone away. Mellow checks the tab,
   document and origin again. A new document at the same origin needs a
   new request.
+- **Passkeys.** A website sign-in request could crash Mellow on Android 14
+  and later. GeckoView checks whether Android has prepared credential results.
+  Mellow was missing the [permission to query those results](https://developer.android.com/reference/android/credentials/PrepareGetCredentialResponse#hasCredentialResults(java.lang.String)).
+  The optimized APK test now checks for both Android permissions that
+  GeckoView uses for passkeys. A separate test credential provider verifies
+  the origin and relying party for local sign-in and registration requests.
+  It returns no credentials.
 - **Android logs.** During a local Autofill test, the signed 0.8.0 APK
   logged full navigation URLs with the `GeckoSession` tag. Turning off
   Gecko console output alone left these messages enabled. Mellow now turns off

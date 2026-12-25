@@ -343,6 +343,13 @@ to check a signed release. A test Autofill service in the separate test APK
 fills two local forms and checks which site Android includes in the save request.
 The test uses a fresh emulator and needs no password manager account.
 
+To test passkeys on the same image, run `tools/upgrade.sh --passkeys`.
+Add `--published v1.0.0` to test the signed release. A test credential provider
+checks the website origin, relying party and client data hash length for
+sign-in and registration requests. It returns no credentials. The test page
+cancels any pending request. This checks the Android passkey integration.
+It cannot confirm whether your credential provider recognizes Mellow Browser.
+
 To test **Browser updates**, run `tools/upgrade.sh --published v0.2.1` with
 the API 35 `google_apis` x86_64 image. This optional network test verifies the
 older APK’s signing certificate and installs it on a fresh emulator. It allows
