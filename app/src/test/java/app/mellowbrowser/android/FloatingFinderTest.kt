@@ -1,6 +1,5 @@
 package app.mellowbrowser.android
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.mutableStateOf
@@ -9,12 +8,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.mellowbrowser.core.*
-import java.io.File
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -44,10 +41,7 @@ class FloatingFinderTest {
         input.assertIsFocused().performTextInput("git")
         ui.onNodeWithText("GitHub Docs").assertIsDisplayed()
         input.performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.DirectionDown) }
-        val destination = File("build/reports/renders/finder.png")
-        destination.parentFile!!.mkdirs()
-        val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
-        destination.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ui.onRoot().saveRender("finder")
         input.performKeyInput { pressKey(Key.Enter) }
         assertEquals(profile.sidebar.active!!.id, picked?.tabId)
     }

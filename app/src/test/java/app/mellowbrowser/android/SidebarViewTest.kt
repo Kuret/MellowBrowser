@@ -1,17 +1,14 @@
 package app.mellowbrowser.android
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import app.mellowbrowser.core.*
-import java.io.File
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -70,10 +67,7 @@ class SidebarViewTest {
         }
         ui.onNodeWithText("Summer").assertDoesNotExist()
         assertEquals(header, address.fetchSemanticsNode().boundsInRoot)
-        val image = ui.onRoot().captureToImage().asAndroidBitmap()
-        val file = File("build/reports/renders/space-swipe.png")
-        file.parentFile.mkdirs()
-        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ui.onRoot().saveRender("space-swipe")
         ui.onRoot().performTouchInput { up() }
         ui.onNodeWithText("Summer").assertIsDisplayed().performTouchInput { swipeRight() }
         assertEquals(start, row.fetchSemanticsNode().boundsInRoot)
@@ -117,9 +111,6 @@ class SidebarViewTest {
         ui.onNodeWithContentDescription("Work").performClick()
         assertEquals("Work", sidebar.items.getValue(picked).label)
         ui.onNodeWithContentDescription("Close tab").assertHasClickAction()
-        val destination = File("build/reports/renders/sidebar.png")
-        destination.parentFile!!.mkdirs()
-        val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
-        destination.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ui.onRoot().saveRender("sidebar")
     }
 }

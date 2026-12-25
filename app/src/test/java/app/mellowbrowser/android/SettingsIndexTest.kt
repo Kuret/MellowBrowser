@@ -1,14 +1,11 @@
 package app.mellowbrowser.android
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.*
-import java.io.File
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -36,10 +33,7 @@ class SettingsIndexTest {
         ui.onNodeWithText("Zen Sync").assertIsDisplayed()
         ui.onNodeWithText("Appearance and layout").assertIsDisplayed().performClick()
         assertEquals(Panel.SettingsPage(SettingsSection.LAYOUT), opened)
-        val file = File("build/reports/renders/settings.png")
-        file.parentFile.mkdirs()
-        val image = ui.onNode(isDialog()).captureToImage().asAndroidBitmap()
-        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ui.onNode(isDialog()).saveRender("settings")
     }
 
     @Test @Config(qualifiers = "w320dp-h680dp-xhdpi")
