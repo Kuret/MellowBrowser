@@ -82,6 +82,7 @@ class UpgradeTest : BrowserApkTest() {
         }
         val pkg = context.packageManager.getPackageInfo(app, PackageManager.PackageInfoFlags.of(0))
         check(pkg.versionName == target && pkg.longVersionCode > oldCode)
+        android.util.Log.i("MellowUpgrade", "fromCode=$oldCode toCode=${pkg.longVersionCode} toVersion=$target")
         phone.pressHome()
         phone.waitForIdle()
     }
