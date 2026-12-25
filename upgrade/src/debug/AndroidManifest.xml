@@ -8,5 +8,12 @@
             </intent-filter>
             <meta-data android:name="android.autofill" android:resource="@xml/test_service" />
         </service>
+        <service android:name=".FixturePasskeys" android:label="Mellow test passkeys"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE" android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data android:name="android.credentials.provider" android:resource="@xml/test_credentials" />
+        </service>
     </application>
 </manifest>

@@ -2,20 +2,23 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-autofill=false
-testClass=UpgradeTest
-if [[ ${1:-} == --autofill ]]; then
-    autofill=true
-    testClass=AutofillApiTest
-    shift
-fi
+provider=()
+case "${1:-}" in
+    --autofill|--passkeys)
+        type=${1#--}
+        provider=("-PproviderTest=$type" "-Pandroid.testInstrumentationRunnerArguments.providerTest=$type")
+        if [[ $type == autofill ]]; then testClass=AutofillApiTest; else testClass=PasskeyApiTest; fi
+        shift
+        ;;
+    *) testClass=UpgradeTest ;;
+esac
 published=false
 if [[ ${1:-} == --published ]]; then
     published=true
     shift
     : "${1:?Specify a published release tag}"
 fi
-if [[ $published == true || $autofill != true ]]; then
+if [[ $published == true || $testClass == UpgradeTest ]]; then
     previous="${1:-$(git tag -l 'v*' --sort=-version:refname | head -1)}"
     [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 fi
@@ -34,7 +37,7 @@ if [[ $published == true ]]; then
     "$tools/aapt" dump badging "$apk" > "$stage/info"
     grep -Fq "package: name='app.mellowbrowser.android'" "$stage/info"
     grep -Fq "versionName='${previous#v}'" "$stage/info"
-elif [[ $autofill == true ]]; then
+elif [[ $testClass != UpgradeTest ]]; then
     ./gradlew --console=plain :app:assembleSmoke
     cp app/build/outputs/apk/smoke/app-smoke.apk "$stage/apks/previous.apk"
 else
@@ -52,9 +55,8 @@ else
     done
 fi
 ./gradlew --console=plain :upgrade:phoneDebugAndroidTest --rerun \
-    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" "-PautofillTest=$autofill" \
+    "-PpublishedUpgrade=$published" "-PupgradeApks=$stage/apks" "${provider[@]}" \
     "-Pandroid.testInstrumentationRunnerArguments.class=app.mellowbrowser.upgrade.$testClass" \
-    "-Pandroid.testInstrumentationRunnerArguments.autofill=$autofill" \
     "-Pandroid.testInstrumentationRunnerArguments.network=${NETWORK:-false}" \
     -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 

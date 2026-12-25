@@ -83,7 +83,7 @@ class AutofillApiTest : BrowserApkTest() {
     }
 
     @Test fun androidSeesTheCurrentHostWhenFillingAndSaving() {
-        check(InstrumentationRegistry.getArguments().getString("autofill") == "true")
+        check(InstrumentationRegistry.getArguments().getString("providerTest") == "autofill")
         check(version() == null)
         install("previous.apk")
         val previous = Settings.Secure.getString(resolver, "autofill_service")
