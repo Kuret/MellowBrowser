@@ -98,6 +98,27 @@ tabs. If 1Password only recognizes the app, document the limitation and
 pursue browser recognition with 1Password. Avoid linking unrelated website
 credentials to the Mellow app identity. Test passkeys separately.
 
+### Browser recognition
+
+Mellow uses the Android [privileged app API](https://developer.android.com/identity/sign-in/privileged-apps)
+so a website can request a passkey for its own origin. Credential providers
+decide which browsers to recognize. Google Password Manager has a
+[browser approval form](https://docs.google.com/forms/d/e/1FAIpQLScRuk9tTg0QPfSWl9SbpbIorX8xx2FCXlmoUYftCX2MxG4qyg/viewform).
+For 1Password, ask [1Password Support](https://1password.com/contact-support)
+separately about website matching in Android Autofill and about passkey requests.
+
+Use the [signed APK](https://github.com/Kuret/MellowBrowser/releases/latest)
+and the [privacy policy](../PRIVACY.md) for a provider review. The package
+name is `app.mellowbrowser.android`. Its signing certificate has this
+SHA-256 fingerprint in [Google’s format](https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json).
+
+```text
+92:C2:5B:72:91:65:9B:10:CC:3E:6B:EE:F1:CA:DC:E1:18:A0:34:78:3A:07:3E:FA:48:44:B5:60:13:C6:7F:AD
+```
+
+Only request recognition for the `release` build. The fingerprint identifies
+the public certificate. Keep the keystore and signing password private.
+
 ## Engine and application updates
 
 **Check GeckoView independently and ship it in the signed browser APK.**
