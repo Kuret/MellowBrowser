@@ -127,6 +127,22 @@ and write the regular profile. Profile storage, session journaling and
 icon capture exclude private pages. The app asks Android to prevent
 screenshots and keyboard personalization in this window.
 
+Each Glance preview has its own Gecko session in private mode and its
+own context ID. Opening it in a private tab closes the preview and loads
+only the current web address in the private window. Queued links wait
+in memory for the regular window. Switching back never brings pages
+from private tabs into regular tabs.
+
+In GeckoView 162, clearing a context can leave its private cookies in
+memory while another private session is open ([Mozilla bug 2103688](https://bugzilla.mozilla.org/show_bug.cgi?id=2103688)).
+The [build script](../app/build.gradle.kts) adds a cookie removal call
+scoped to the same context ID and the private cookie store. It checks
+the upstream module’s checksum before applying the change. When updating
+GeckoView, test the unmodified engine with
+`TemporaryContainerTest.openingGlancePrivatelyClearsOnlyThePreviewContext`.
+The test reopens the retired context to check for leftover data. Remove
+the workaround once the upstream fix passes this test.
+
 Temporary containers keep a reference per tab, even when Gecko unloads a
 document. Closing the last tab retires the partition with
 [clearDataForSessionContext](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/StorageController.html).

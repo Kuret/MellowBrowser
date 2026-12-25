@@ -75,9 +75,11 @@ and settings.
   restore the previous settings.
 - Open **Settings → Links and sites → Glance controls** and turn on
   **Links from other apps** to preview them in a temporary window.
-  Close it to return to the other app or choose
-  a space or folder to keep the link. Mellow reopens the address in the
-  destination container, so you may have to sign in again.
+  Close the preview to return to the other app. To keep the page, choose
+  a space or folder, or tap **Open in private tab**. Mellow reloads the
+  current address without the preview’s cookies or navigation history.
+  If you go private, other links waiting in Glance reappear when you
+  return to **Regular tabs**.
   **Glance controls** let you preview links to other sites, change the
   quick action and choose how to dismiss a preview.
 - Use the icons at the bottom of the sidebar to switch spaces. Set a space’s
@@ -374,6 +376,12 @@ finger and that dragging back cancels the swipe. A second edge swipe
 should go back one page while the sidebar stays open. A tap outside
 should close it. Back on a nested Settings page should go up one level.
 The Pixel 9 Pro Fold test also moves the docked sidebar between sides.
+
+To test **Open in private tab**, run `tools/upgrade.sh --glance` for the
+API 35 phone or `tools/upgrade.sh --glance-fold` for the unfolded Pixel 9
+Pro Fold on API 37. Add `--published v1.1.4` to test the signed release.
+A local site sets `HttpOnly` cookies to check that Glance, regular tabs
+and private tabs keep separate sign-ins.
 
 To test split views, hinge changes and Settings on the unfolded emulator,
 run the wide-screen tests on the same API 37 image.

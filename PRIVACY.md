@@ -87,10 +87,12 @@ Finder reads the clipboard when you choose **Paste and go**. QR scanning
 uses your camera with permission or an image you choose. Mellow decodes
 the image on the device and shows the address for confirmation.
 
-Glance loads a site in an isolated session. The site still receives web
-requests. Mellow discards the preview’s cookies when you close it and leaves
-the preview out of history, sync and recently closed tabs. Keeping the page
-in a space or folder opens it again under that container’s normal settings.
+Each Glance preview has its own cookies and site storage. Mellow clears
+them when you close the preview or open it in a tab. The preview stays
+out of history, sync and recently closed tabs. Opening the page in a tab
+loads the current address again, so the site receives another request.
+**Open in private tab** loads the page with any cookies you already have
+in private browsing. Your regular tabs, sign-ins and history stay intact.
 
 The tab archive stays encrypted on this device. Archiving a synced tab can
 close it on other devices through sync. Automatic archiving uses local
