@@ -23,6 +23,8 @@ class BackgroundSettingsTest {
             ui.onNodeWithContentDescription("Menu").performClick()
             ui.onNodeWithText("Zen Sync").performScrollTo().performClick()
             val option = ui.onNodeWithText("Sync in the background")
+            val battery = ui.onNodeWithText("Unrestricted battery use")
+            battery.performScrollTo().assertIsDisplayed().assertHasClickAction()
             option.performScrollTo().assertIsOn().performClick()
             option.assertIsOff()
             ui.runOnIdle { assertEquals(initial.copy(backgroundSync = false), model.prefs) }

@@ -73,5 +73,6 @@ internal fun UpdatesSheet(model: BrowserModel, close: () -> Unit) {
             "Android may ask you to confirm an installation.", update.downloads) {
             update.configure(install = it)
         }
+        BatteryUsageOption(update.automatic, model::notice)
     }
 }

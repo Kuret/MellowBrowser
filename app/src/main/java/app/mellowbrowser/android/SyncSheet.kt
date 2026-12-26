@@ -61,6 +61,7 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
         SwitchOption("Sync in the background", prefs.backgroundSync,
             "After the first import, sync about every 15 minutes when Mellow is closed. Android may delay sync.",
             enabled = !sync.busy && !sync.suspended && prefs.syncMode != SyncMode.PAUSED, set = sync::setBackground)
+        BatteryUsageOption(prefs.backgroundSync && prefs.syncMode != SyncMode.PAUSED && !sync.suspended, model::notice)
         SwitchOption("Sync regular tabs", prefs.includeRegular,
             if (sync.connected) "Disconnect to change this setting."
             else "Turn this on in desktop Zen too. Otherwise, regular tabs stay on this device.",
