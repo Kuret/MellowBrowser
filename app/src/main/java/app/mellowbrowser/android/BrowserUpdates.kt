@@ -86,7 +86,7 @@ internal class BrowserUpdates(
         data.getString("paused", null) != release.version && !app.backgroundSuspended
 
     fun foreground() {
-        if (!enabled || !automatic || busy) return
+        if (!enabled || !automatic || busy || app.backgroundSuspended) return
         if (due()) return check()
         val release = offered ?: return
         if (status == UpdateStep.AVAILABLE && canDownload(release) && note == null) {

@@ -122,6 +122,31 @@ class BackgroundUpdateTest {
         assertEquals(0, files.downloads)
     }
 
+    @Test fun returningFromPrivateBrowsingCatchesUpOnSkippedWork() = runBlocking(Dispatchers.Main) {
+        val sync = app.acquireSync()
+        val updates = browser()
+        try {
+            sync.suspendSync(true)
+            updates.foreground()
+            assertTrue(updates.backgroundCheck())
+            assertEquals(0, requests)
+            sync.suspendSync(false)
+            updates.foreground()
+            waitFor { updates.status == UpdateStep.AVAILABLE }
+            assertEquals(1, requests)
+            updates.configure(download = true)
+            sync.suspendSync(true)
+            assertTrue(updates.backgroundDownload())
+            assertEquals(0, files.downloads)
+            sync.suspendSync(false)
+            updates.foreground()
+            waitFor { updates.status == UpdateStep.READY }
+            assertEquals(1, files.downloads)
+        } finally {
+            app.releaseSync(sync)
+        }
+    }
+
     @Test fun scheduledDownloadWaitsForUnmeteredAccessAndVerification() = runBlocking(Dispatchers.Main) {
         val updates = browser()
         updates.configure(download = true)

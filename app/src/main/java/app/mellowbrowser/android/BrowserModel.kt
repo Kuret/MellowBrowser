@@ -374,6 +374,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (!private) {
             sync.suspendSync(false)
             sync.setForeground(foreground)
+            if (foreground) updates.foreground()
             addonUpdates.foreground(foreground)
         }
     }
@@ -437,6 +438,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             sync.suspendSync(false)
             sync.setForeground(foreground)
             recoveryBusy = false
+            if (foreground) updates.foreground()
             addonUpdates.foreground(foreground)
             if (sync.connected) restored.checkpoint?.let { library.load(it.account, prefs) }
         }
