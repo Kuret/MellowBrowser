@@ -1,6 +1,7 @@
 package app.mellowbrowser.android
 
 import java.io.Closeable
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketException
@@ -13,6 +14,7 @@ internal class TestSite(
     private val mime: String = "text/html; charset=utf-8",
     private val binary: ((String) -> ByteArray)? = null,
     private val setCookie: (String) -> String? = { null },
+    private val sendBody: (OutputStream, ByteArray) -> Unit = { out, body -> out.write(body) },
     private val page: (String) -> String,
 ) : Closeable {
     private val server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
@@ -36,7 +38,7 @@ internal class TestSite(
                             val cookie = setCookie(path)?.let { "Set-Cookie: $it\r\n" }.orEmpty()
                             val head = "HTTP/1.1 $status\r\nContent-Type: $mime\r\n" + cookie +
                                 "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: ${body.size}\r\n\r\n"
-                            it.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
+                            it.getOutputStream().apply { write(head.toByteArray()); sendBody(this, body); flush() }
                         }
                     }
                 }

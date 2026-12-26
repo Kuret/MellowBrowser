@@ -792,7 +792,9 @@ internal class SessionPool(
         }
 
         override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
-            if (visible && !recovery) events.download(response) else response.body?.close()
+            // Glance covers the active tab. Only the page on top can offer a download.
+            if (!recovery && live && (preview ?: active) === tab) events.download(response)
+            else response.body?.close()
         }
     }
 }

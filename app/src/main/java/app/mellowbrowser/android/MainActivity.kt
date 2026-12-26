@@ -247,7 +247,12 @@ private fun BrowserWindow(model: BrowserModel) {
                 val prompt = model.pool.prompts.current
                 val permission = model.addons.prompt
                 when {
-                    popup != null || model.glances.current != null -> Unit
+                    popup != null -> Unit
+                    // Keep the preview in place while saving a file or opening a saved PDF.
+                    model.glances.current != null -> when (panel?.panel) {
+                        Panel.Downloads, is Panel.Document -> BrowserPanelWindow(model, panel)
+                        else -> key(model.file) { DownloadSheet(model) }
+                    }
                     permission != null -> key(permission) { PermissionSheet(permission) }
                     panel != null -> BrowserPanelWindow(model, panel)
                     model.links.pending != null -> AppLinkSheet(model.links, model.links.pending!!)

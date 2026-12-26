@@ -13,6 +13,7 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.mozilla.geckoview.WebResponse
 import java.io.*
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -26,6 +27,70 @@ class DownloadsTest {
             put(MediaStore.Downloads.DISPLAY_NAME, "mellow-test-${java.util.UUID.randomUUID()}.bin")
             put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
         }))
+
+    @Test fun downloadLinkInGlanceUsesThePreviewResponseWithoutOpeningATab() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val content = ByteArray(256 * 1024) { (it % 211).toByte() }
+        val resume = CountDownLatch(1)
+        val cookies = CopyOnWriteArrayList<String?>()
+        val uri = document()
+        val resolver = ui.activity.contentResolver
+        TestSite(mime = "application/octet-stream", binary = { content }, inspect = { path, headers ->
+            if (path == "/report.bin") cookies.add(headers.find { it.startsWith("Cookie:", ignoreCase = true) })
+        }, sendBody = { out, bytes ->
+            val half = bytes.size / 2
+            out.write(bytes, 0, half)
+            out.flush()
+            check(resume.await(30, TimeUnit.SECONDS))
+            out.write(bytes, half, bytes.size - half)
+        }) { "" }.use { files ->
+            TestSite(setCookie = { "access=glance; Path=/; HttpOnly" }) {
+                """<title>Reports</title><meta name="viewport" content="width=device-width">
+                    <a style="position:fixed;inset:0" href="${files.origin}/report.bin">Download report</a>"""
+            }.use { page ->
+                try {
+                    val preview = ui.runOnIdle {
+                        model.glances.show(page.origin + "/preview", external = true)
+                        checkNotNull(model.glances.current)
+                    }
+                    ui.waitUntil(15_000) { preview.page.title == "Reports" && preview.progress == 100 }
+                    tapWebPage()
+                    ui.waitUntil(10_000) { model.file != null }
+                    ui.onNodeWithText("Download file").assertIsDisplayed()
+                    ui.onNodeWithText("Save as…").assertIsDisplayed()
+                    val item = ui.runOnIdle {
+                        assertTrue(model.documents.begin(DocumentRequest.Download(checkNotNull(model.file))))
+                        model.documents.finish(uri)
+                        model.downloads.items(false).first()
+                    }
+                    ui.onNodeWithText("Downloads").assertIsDisplayed()
+                    ui.waitUntil(5_000) { item.bytes > 0 }
+                    ui.onNodeWithContentDescription("Dismiss").performClick()
+                    assertSame(preview, model.glances.current)
+                    ui.runOnIdle { model.glances.close(preview) }
+                    assertEquals(TransferState.RUNNING, item.state)
+                    resume.countDown()
+                    ui.waitUntil(10_000) { item.state != TransferState.RUNNING }
+                    assertEquals(TransferState.SAVED, item.state)
+                    assertArrayEquals(content, resolver.openInputStream(uri)!!.use { it.readBytes() })
+                    assertTrue(cookies.single().orEmpty().contains("access=glance"))
+                    assertEquals(original, model.sidebar)
+                    assertFalse(model.profile.encode().contains(files.origin))
+                } finally {
+                    resume.countDown()
+                    ui.runOnIdle {
+                        model.saveDownload(null)
+                        model.glances.clear()
+                        model.dismiss()
+                        model.downloads.clear(false)
+                    }
+                    resolver.delete(uri, null, null)
+                }
+            }
+        }
+    }
 
     @Test fun geckoStreamsTheActualResponseIntoTheChosenFile() {
         val model = ui.activity.model
@@ -93,6 +158,49 @@ class DownloadsTest {
             return -1
         }
         override fun close() { release.countDown() }
+    }
+
+    @Test fun onlyTheCurrentPreviewCanOfferADownloadWhileGlanceIsOpen() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        TestSite { "<title>Links</title>" }.use { site ->
+            fun offer(tab: LiveTab): HeldBody {
+                val body = HeldBody()
+                val response = WebResponse.Builder(site.origin + "/report.bin").body(body).build()
+                tab.session.contentDelegate!!.onExternalResponse(tab.session, response)
+                return body
+            }
+            try {
+                val preview = ui.runOnIdle {
+                    model.open(site.origin + "/tab")
+                    model.glances.show(site.origin + "/preview")
+                    checkNotNull(model.glances.current)
+                }
+                ui.waitUntil(15_000) { preview.page.title == "Links" }
+                val body = ui.runOnIdle {
+                    assertEquals(0L, offer(model.pool.active!!).release.count)
+                    assertNull(model.file)
+                    offer(preview)
+                }
+                ui.onNodeWithContentDescription("Dismiss").performClick()
+                ui.runOnIdle {
+                    assertEquals(0L, body.release.count)
+                    assertSame(preview, model.glances.current)
+                    model.glances.close(preview)
+                    assertEquals(0L, offer(preview).release.count)
+                    assertNull(model.file)
+                }
+            } finally {
+                ui.runOnIdle {
+                    model.saveDownload(null)
+                    model.glances.clear()
+                    model.dismiss()
+                    model.change(original)
+                    model.forget()
+                }
+            }
+        }
     }
 
     @Test fun progressSurvivesBackgroundingAndCancelClosesTheStream() {
