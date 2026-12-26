@@ -1,5 +1,11 @@
 # Releases
 
+## 1.1.10
+
+- You can now tap **Unrestricted battery use** under **Menu → Zen Sync** or
+  **Settings → Browser updates** if Android delays background sync or update
+  checks. Android asks for your approval. Allowing it can use more battery.
+
 ## 1.1.9
 
 - Mellow can sync your sidebar, selected Firefox Sync collections and
