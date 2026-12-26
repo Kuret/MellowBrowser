@@ -209,7 +209,8 @@ class TemporaryContainerTest {
             assertTrue(browser.prefs.containers.temporary(site.origin))
             ui.runOnIdle { browser.panel = Panel.PickSpace(site.origin + "/again") }
             ui.onNodeWithText("Temporary container").performClick()
-            ui.onNodeWithText(browser.sidebar.space.label).performScrollTo().performClick()
+            ui.onNode(hasText(browser.sidebar.space.label) and hasAnyAncestor(isDialog()))
+                .performScrollTo().performClick()
             assertNull(loaded("/again Temp Temp").temporary)
             ui.runOnIdle { browser.panel = Panel.Containers }
             ui.onNodeWithContentDescription("Remove 127.0.0.1").performScrollTo().performClick()
