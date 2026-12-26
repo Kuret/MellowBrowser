@@ -19,6 +19,7 @@ import org.mozilla.geckoview.PanZoomController
 internal class PageView(context: Context) : GeckoView(context) {
     private var owner: LiveTab? = null
     private var pull: PagePull? = null
+    private var pendingCancel: MotionEvent? = null
     private var issuedFor: Any? = null
     private val current get() = owner?.document ?: session
 
@@ -48,13 +49,36 @@ internal class PageView(context: Context) : GeckoView(context) {
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-        if (!hasWindowFocus) pull?.cancel()
+        if (!hasWindowFocus) cancelTouch()
         super.onWindowFocusChanged(hasWindowFocus)
+    }
+
+    // Compose can replace Android's CANCEL with a new event whose downTime is "now".
+    // Gecko's PanZoomController ignores it unless downTime matches the original press,
+    // leaving a long press running on the link underneath the sidebar.
+    private fun cancelTouch(event: MotionEvent? = null): Boolean {
+        pull?.cancel()
+        val cancel = pendingCancel ?: return false
+        pendingCancel = null
+        return try {
+            super.onTouchEvent(if (event?.downTime == cancel.downTime) event else cancel)
+        } finally { cancel.recycle() }
     }
 
     // This observes drags only. Gecko still handles clicks and accessibility for web content.
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                cancelTouch()
+                pendingCancel = MotionEvent.obtainNoHistory(event).apply { action = MotionEvent.ACTION_CANCEL }
+            }
+            MotionEvent.ACTION_CANCEL -> return cancelTouch(event)
+            MotionEvent.ACTION_UP -> {
+                pendingCancel?.recycle()
+                pendingCancel = null
+            }
+        }
         val gesture = pull ?: return super.onTouchEvent(event)
         val tab = owner
         if (tab == null || tab.document !== gesture.document || !tab.onScreen || !tab.session.isOpen ||
@@ -100,7 +124,7 @@ internal class PageView(context: Context) : GeckoView(context) {
     }
 
     fun unbind() {
-        pull?.cancel()
+        cancelTouch()
         pull = null
         cancelFill()
         owner = null
