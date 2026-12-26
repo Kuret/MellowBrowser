@@ -152,7 +152,8 @@ class GlanceTest {
     }
 
     @Test fun privateActionOpensOnlyTheCurrentLinkAndKeepsTheRestInRegularTabs() {
-        val model = ui.activity.model
+        val browser = ui.activity
+        val model = browser.model
         ui.waitUntil(20_000) { model.ready }
         val original = model.profile
         val requests = CopyOnWriteArrayList<String>()
@@ -164,15 +165,23 @@ class GlanceTest {
             </script>"""
         }.use { site ->
             try {
-                val preview = ui.runOnIdle {
+                ui.runOnIdle {
                     model.configure(original.preferences.copy(glanceFirst = true, glance = GlanceOptions(
                         action = GlanceAction.BACKGROUND, returnToSource = true)))
-                    for (path in listOf("/first", "/second", "/third")) {
-                        model.receive(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + path)))
-                    }
-                    checkNotNull(model.glances.current)
                 }
-                ui.waitUntil(15_000) { preview.page.title == "/first" && preview.progress == 100 }
+                val context = browser.applicationContext
+                fun send(intent: Intent) {
+                    context.startActivity(intent.setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                send(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/first")).addCategory(Intent.CATEGORY_BROWSABLE))
+                ui.waitUntil(15_000) { model.glances.current?.page?.title == "/first" }
+                val preview = checkNotNull(model.glances.current)
+                send(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, site.origin + "/second"))
+                ui.waitUntil(10_000) { model.glances.pending == 1 }
+                send(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/third")))
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread { model.glances.pending == 2 && preview.progress == 100 && browser.hasWindowFocus() }
+                }
                 ui.onNodeWithText("Background tab").assertIsDisplayed()
                 ui.onNodeWithText("Open in…").assertIsDisplayed()
                 ui.onNodeWithText("Open in private tab").performTouchInput { click() }
