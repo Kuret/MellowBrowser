@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mellowbrowser.core.Controls
 import app.mellowbrowser.core.WideSidebar
@@ -67,6 +68,19 @@ class MenuGestureTest {
         touch(MotionEvent.ACTION_DOWN, button.center, down)
         touch(MotionEvent.ACTION_MOVE, button.center - Offset(0f, button.height / 3), down)
         touch(MotionEvent.ACTION_UP, button.center - Offset(0f, button.height), down)
+        ui.runOnIdle { assertNull(model.panel); assertFalse(model.drawer) }
+        menu.performTouchInput { click() }
+        ui.runOnIdle { assertSame(Panel.Menu, model.panel) }
+    }
+
+    @Test fun aPressCannotFinishAfterLeavingTheApp() = withToolbar { model ->
+        val start = menu.fetchSemanticsNode().boundsInRoot.center
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, start, down)
+        val scenario = ui.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        touch(MotionEvent.ACTION_UP, start, down)
         ui.runOnIdle { assertNull(model.panel); assertFalse(model.drawer) }
         menu.performTouchInput { click() }
         ui.runOnIdle { assertSame(Panel.Menu, model.panel) }

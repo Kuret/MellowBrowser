@@ -2,6 +2,7 @@ package app.mellowbrowser.android
 
 import android.content.*
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
     internal val model by viewModels<BrowserModel>()
     internal val picker = DocumentPicker(this)
     internal var edgeTouches: EdgeTouches? = null
+    private var touchDown: Long? = null
     internal val siteAccess = registerForActivityResult(RequestMultiplePermissions()) { result ->
         model.pool.permissions.androidResult(result)
     }
@@ -86,8 +88,24 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touchDown = event.downTime
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touchDown = null
+        }
         edgeTouches?.observe(window.decorView, event)
         return super.dispatchTouchEvent(event)
+    }
+
+    override fun onPause() {
+        // An app switch can interrupt a press without delivering CANCEL. Don't let a
+        // late UP finish it after resume or count this cancellation as a system Back.
+        touchDown?.let { down ->
+            touchDown = null
+            val cancel = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+            try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+        }
+        edgeTouches?.clear()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -99,7 +117,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         val runtime = (application as MellowBrowser).runtime
         if (runtime.activityDelegate === geckoActivity) runtime.activityDelegate = null
-        edgeTouches?.clear()
         model.foreground(false)
         unlock.cancel()
         super.onStop()
