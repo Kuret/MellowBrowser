@@ -1,5 +1,11 @@
 # Releases
 
+## 1.1.6
+
+- After an update, Android 17 could reopen a link from another app,
+  even if you had opened it in a private tab from Glance. Mellow now
+  leaves that link closed when you open the browser again.
+
 ## 1.1.5
 
 - If Android frees up memory while Glance is open, Mellow now restores
