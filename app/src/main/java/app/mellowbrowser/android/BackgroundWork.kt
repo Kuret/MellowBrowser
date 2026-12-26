@@ -1,10 +1,13 @@
 package app.mellowbrowser.android
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -24,8 +27,26 @@ internal class BackgroundWork(private val context: Context) {
         syncEnabled = enabled
     }
 
+    fun updates(enabled: Boolean, restart: Boolean = false) {
+        periodic<UpdateCheckWorker>(UPDATES, enabled, 1, TimeUnit.DAYS, restart)
+        if (!enabled) download(false)
+    }
+
+    fun download(enabled: Boolean) {
+        if (!enabled) {
+            manager.cancelUniqueWork(DOWNLOAD)
+            return
+        }
+        val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
+                .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+            .build()
+        manager.enqueueUniqueWork(DOWNLOAD, ExistingWorkPolicy.KEEP, request)
+    }
+
     private inline fun <reified T : CoroutineWorker> periodic(
-        name: String, enabled: Boolean, interval: Long, unit: TimeUnit,
+        name: String, enabled: Boolean, interval: Long, unit: TimeUnit, restart: Boolean = false,
     ) {
         if (!enabled) {
             manager.cancelUniqueWork(name)
@@ -35,13 +56,39 @@ internal class BackgroundWork(private val context: Context) {
             .setInitialDelay(interval, unit)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED)
                 .setRequiresBatteryNotLow(true).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .build()
         // Opening the browser repeatedly must not push the next run into the future.
-        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.KEEP, request)
+        val policy = if (restart) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP
+        manager.enqueueUniquePeriodicWork(name, policy, request)
     }
 
     companion object {
         const val SYNC = "mellow.zen-sync"
+        const val UPDATES = "mellow.browser-updates"
+        const val DOWNLOAD = "mellow.browser-download"
+    }
+}
+
+internal class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork() = withContext(Dispatchers.Main.immediate) {
+        val app = applicationContext as MellowBrowser
+        when {
+            app.backgroundSuspended || app.updates.backgroundCheck() -> Result.success()
+            runAttemptCount < 2 -> Result.retry()
+            else -> Result.failure()
+        }
+    }
+}
+
+internal class UpdateDownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork() = withContext(Dispatchers.Main.immediate) {
+        val app = applicationContext as MellowBrowser
+        when {
+            app.backgroundSuspended || app.updates.backgroundDownload() -> Result.success()
+            runAttemptCount < 2 -> Result.retry()
+            else -> Result.failure()
+        }
     }
 }
 

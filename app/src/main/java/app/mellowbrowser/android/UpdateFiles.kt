@@ -15,11 +15,18 @@ import kotlinx.coroutines.*
 
 internal const val SIGNING_CERT = "92c25b7291659b10cc3e6beef1cadce118a034783a073efa4844b56013c67fad"
 
-internal class UpdateFiles(private val context: Context) {
+internal interface UpdateCache {
+    fun clear(keep: Release? = null)
+    fun cached(release: Release): Boolean
+    suspend fun download(release: Release, progress: (Long) -> Unit)
+    fun verified(release: Release): File
+}
+
+internal class UpdateFiles(private val context: Context) : UpdateCache {
     private val directory get() = File(context.cacheDir, "updates").apply { mkdirs() }
     private fun file(release: Release) = File(directory, release.name)
 
-    fun clear(keep: Release? = null) {
+    override fun clear(keep: Release?) {
         directory.listFiles()?.filter { keep == null || it.name !in listOf(keep.name, keep.name + ".sig") }
             ?.forEach { it.delete() }
     }
@@ -52,10 +59,10 @@ internal class UpdateFiles(private val context: Context) {
         throw IOException()
     }
 
-    fun cached(release: Release): Boolean = file(release).length() == release.size &&
+    override fun cached(release: Release): Boolean = file(release).length() == release.size &&
         File(directory, release.name + ".sig").length() == 512L
 
-    suspend fun download(release: Release, progress: (Long) -> Unit) {
+    override suspend fun download(release: Release, progress: (Long) -> Unit) {
         clear(release)
         val proof = connection("${release.url}.sig", 0)
         try {
@@ -102,7 +109,7 @@ internal class UpdateFiles(private val context: Context) {
 
     /** Authenticate the bytes before asking Android to parse the archive or launch an installer. */
     @Suppress("DEPRECATION")
-    fun verified(release: Release): File {
+    override fun verified(release: Release): File {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val installed = pm.getPackageInfo(context.packageName, flags).signer()

@@ -8,18 +8,25 @@ import android.os.Build
 import androidx.compose.runtime.*
 import androidx.core.content.edit
 import app.mellowbrowser.core.Release
+import app.mellowbrowser.core.Transport
 import java.io.File
+import java.io.IOException
 import java.net.URI
 import kotlinx.coroutines.*
 
 internal enum class UpdateStep { IDLE, CHECKING, AVAILABLE, DOWNLOADING, VERIFYING, READY, INSTALLING }
 
-internal class BrowserUpdates(private val app: MellowBrowser) {
+internal class BrowserUpdates(
+    private val app: MellowBrowser,
+    private val source: Transport = Https,
+    private val files: UpdateCache = UpdateFiles(app),
+    private val data: SharedPreferences = app.getSharedPreferences("updates", Context.MODE_PRIVATE),
+    private val current: String? = BuildConfig.VERSION_NAME.takeIf { BuildConfig.APPLICATION_ID == "app.mellowbrowser.android" },
+    private val unmetered: () -> Boolean = { !app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered },
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val files = UpdateFiles(app)
-    private val data = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
-    private val current = BuildConfig.VERSION_NAME.substringBefore('-')
     private var job: Job? = null
+    private var cleanup: Job? = null
     var offered by mutableStateOf<Release?>(null)
         private set
     var status by mutableStateOf(UpdateStep.IDLE)
@@ -30,7 +37,9 @@ internal class BrowserUpdates(private val app: MellowBrowser) {
         private set
     var approval by mutableStateOf<Intent?>(null)
         private set
-    val enabled = BuildConfig.APPLICATION_ID == "app.mellowbrowser.android"
+    val enabled get() = current != null
+    var checked by mutableLongStateOf(data.getLong("checked", 0))
+        private set
     var automatic by mutableStateOf(data.getBoolean("checks", true))
         private set
     var downloads by mutableStateOf(data.getBoolean("download", false))
@@ -40,16 +49,19 @@ internal class BrowserUpdates(private val app: MellowBrowser) {
     val busy get() = status in setOf(UpdateStep.CHECKING, UpdateStep.DOWNLOADING, UpdateStep.VERIFYING, UpdateStep.INSTALLING)
 
     init {
-        if (enabled) {
-            val cached = runCatching { Release.fromGitHub(data.getString("latest", null)!!, current) }.getOrNull()
+        current?.let { version ->
+            app.background.updates(automatic)
+            val cached = runCatching { Release.fromGitHub(data.getString("latest", null)!!, version) }.getOrNull()
             offered = cached
             status = if (cached != null) UpdateStep.AVAILABLE else UpdateStep.IDLE
-            if (cached == null) scope.launch(Dispatchers.IO) { files.clear() }
+            if (cached == null) cleanup = scope.launch(Dispatchers.IO) { files.clear() }
             else if (files.cached(cached)) task { verify(cached) }
         }
     }
 
     fun configure(checks: Boolean = automatic, download: Boolean = downloads, install: Boolean = automaticInstall) {
+        if (!enabled) return
+        val resume = !downloads && checks && download
         automatic = checks
         downloads = checks && download
         automaticInstall = downloads && install
@@ -57,75 +69,131 @@ internal class BrowserUpdates(private val app: MellowBrowser) {
             putBoolean("checks", automatic)
             putBoolean("download", downloads)
             putBoolean("install", automaticInstall)
+            if (resume) remove("paused")
         }
+        app.background.updates(automatic)
+        if (automatic && !downloads) app.background.download(false)
+        if (resume && status == UpdateStep.AVAILABLE) app.background.download(true)
         if (!downloads && status == UpdateStep.DOWNLOADING) cancel()
     }
 
-    fun foreground() {
-        if (!enabled || !automatic || busy) return
-        val elapsed = System.currentTimeMillis() - data.getLong("checked", 0)
-        if (elapsed < 0 || elapsed > 24 * 60 * 60 * 1000L) check()
-        else if (status == UpdateStep.AVAILABLE && downloads && unmetered() && note == null) download()
+    private fun due(): Boolean {
+        val elapsed = System.currentTimeMillis() - checked
+        return checked <= 0 || elapsed !in 0L until 86_400_000L
     }
 
-    private fun unmetered() = !app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+    private fun canDownload(release: Release) = automatic && downloads &&
+        data.getString("paused", null) != release.version && !app.backgroundSuspended
 
-    private fun task(block: suspend () -> Unit) {
-        if (job?.isActive == true || !enabled) return
-        note = null
-        job = scope.launch {
-            try { block() }
-            catch (e: Exception) {
-                when {
-                    e is CancellationException -> note = "Download paused. You can resume it later."
-                    status == UpdateStep.VERIFYING || e is IllegalArgumentException -> {
-                        withContext(Dispatchers.IO) { files.clear() }
-                        note = "Couldn’t verify this release. The download was discarded."
-                    }
-                    status == UpdateStep.INSTALLING -> note = "Android couldn’t start the installation. Try again."
-                    else -> note = "Couldn’t reach GitHub. Check your connection and try again."
-                }
-                status = if (offered == null) UpdateStep.IDLE else UpdateStep.AVAILABLE
-            }
+    fun foreground() {
+        if (!enabled || !automatic || busy) return
+        if (due()) return check()
+        val release = offered ?: return
+        if (status == UpdateStep.AVAILABLE && canDownload(release) && note == null) {
+            if (unmetered()) download() else app.background.download(true)
         }
     }
 
-    fun check() {
-        if (busy) return
-        task {
-            status = UpdateStep.CHECKING
-            data.edit { putLong("checked", System.currentTimeMillis()) }
-            val body = withContext(Dispatchers.IO) {
-                val response = Https.request(URI(Release.LATEST), mapOf("Accept" to "application/vnd.github+json"), null)
-                if (response.status != 200 || response.body.length > 512 * 1024) throw java.io.IOException()
-                response.body
+    suspend fun backgroundCheck(): Boolean {
+        if (!enabled || !automatic) return true
+        job?.join()
+        if (!automatic || app.backgroundSuspended || !due()) return true
+        return perform { latest(background = true) }
+    }
+
+    suspend fun backgroundDownload(): Boolean {
+        if (!enabled || !downloads) return true
+        job?.join()
+        val release = offered ?: return true
+        if (status != UpdateStep.AVAILABLE || !canDownload(release)) return true
+        if (!unmetered()) return false
+        return perform { fetch(release) }
+    }
+
+    private fun task(block: suspend () -> Unit) {
+        scope.launch { perform(block) }
+    }
+
+    // The calling worker owns its network request. Android stopping it also stops the download.
+    // Only transient failures need a retry. A failed verification always discards the files.
+    private suspend fun perform(block: suspend () -> Unit): Boolean {
+        if (!enabled || busy || job != null) return true
+        job = currentCoroutineContext().job
+        note = null
+        try {
+            block()
+            return true
+        } catch (e: Exception) {
+            val step = status
+            status = if (offered == null) UpdateStep.IDLE else UpdateStep.AVAILABLE
+            when {
+                e is CancellationException -> {
+                    if (step == UpdateStep.DOWNLOADING) note = "Download paused. You can resume it later."
+                    throw e
+                }
+                step == UpdateStep.VERIFYING || e is IllegalArgumentException -> {
+                    withContext(Dispatchers.IO) { files.clear() }
+                    note = "Couldn’t verify this release. The download was discarded."
+                }
+                step == UpdateStep.INSTALLING -> note = "Android couldn’t start the installation. Try again."
+                else -> {
+                    note = "Couldn’t reach GitHub. Check your connection and try again."
+                    return false
+                }
             }
-            val release = Release.fromGitHub(body, current)
-            data.edit { putString("latest", body) }
-            offered = release
-            if (release == null) {
-                status = UpdateStep.IDLE
-                note = "Mellow Browser is up to date."
-                withContext(Dispatchers.IO) { files.clear() }
-            } else {
-                status = UpdateStep.AVAILABLE
-                if (files.cached(release)) verify(release)
-                else if (downloads && unmetered()) fetch(release)
+            return true
+        } finally {
+            job = null
+        }
+    }
+
+    fun check() = task { latest(background = false) }
+
+    private suspend fun latest(background: Boolean) {
+        status = UpdateStep.CHECKING
+        val body = withContext(Dispatchers.IO) {
+            val response = source.request(URI(Release.LATEST), mapOf("Accept" to "application/vnd.github+json"), null)
+            if (response.status != 200 || response.body.length > 512 * 1024) throw IOException()
+            response.body
+        }
+        val release = Release.fromGitHub(body, checkNotNull(current))
+        checked = System.currentTimeMillis()
+        data.edit {
+            putString("latest", body)
+            putLong("checked", checked)
+        }
+        // A successful foreground check starts a new day. Failed checks remain due.
+        if (!background && automatic) app.background.updates(true, restart = true)
+        offered = release
+        if (release == null) {
+            status = UpdateStep.IDLE
+            note = "Mellow Browser is up to date."
+            withContext(Dispatchers.IO) { files.clear() }
+        } else {
+            status = UpdateStep.AVAILABLE
+            if (files.cached(release)) verify(release)
+            else if (canDownload(release)) {
+                if (background || !unmetered()) app.background.download(true)
+                else fetch(release)
             }
         }
     }
 
     fun download() {
         val release = offered ?: return
-        if (!busy) task { fetch(release) }
+        if (!busy) task {
+            data.edit { remove("paused") }
+            fetch(release)
+        }
     }
 
     private suspend fun fetch(release: Release) {
         received = 0
         status = UpdateStep.DOWNLOADING
+        cleanup?.join()
         withContext(Dispatchers.IO) { files.download(release) { received = it } }
         verify(release)
-        if (automaticInstall && app.packageManager.canRequestPackageInstalls()) install(release, true)
+        if (automaticInstall && !app.backgroundSuspended && app.packageManager.canRequestPackageInstalls()) install(release, true)
     }
 
     private suspend fun verify(release: Release): File {
@@ -136,7 +204,11 @@ internal class BrowserUpdates(private val app: MellowBrowser) {
     }
 
     fun cancel() {
-        if (status == UpdateStep.DOWNLOADING) job?.cancel()
+        if (status == UpdateStep.DOWNLOADING) {
+            data.edit { putString("paused", offered?.version) }
+            app.background.download(false)
+            job?.cancel()
+        }
     }
 
     fun install() {

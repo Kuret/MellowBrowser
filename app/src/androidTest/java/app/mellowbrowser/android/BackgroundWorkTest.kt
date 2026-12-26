@@ -50,4 +50,45 @@ class BackgroundWorkTest {
             withContext(Dispatchers.Main) { app.background.sync(false) }
         }
     }
+
+    @Test fun browserChecksAreDailyAndOnlyTheApkRequiresUnmeteredAccess() = runBlocking {
+        val name = BackgroundWork.UPDATES
+        val download = BackgroundWork.DOWNLOAD
+        try {
+            app.background.updates(true)
+            val initial = scheduled(name)
+            assertEquals(NetworkType.CONNECTED, initial.constraints.requiredNetworkType)
+            assertTrue(initial.constraints.requiresBatteryNotLow())
+            assertEquals(TimeUnit.DAYS.toMillis(1), initial.periodicityInfo?.repeatIntervalMillis)
+            assertEquals(TimeUnit.DAYS.toMillis(1), initial.initialDelayMillis)
+            app.background.updates(true)
+            assertEquals(initial.id, scheduled(name).id)
+            app.background.updates(true, restart = true)
+            withTimeout(5_000) {
+                while (active(name).singleOrNull()?.id.let { it == null || it == initial.id }) delay(20)
+            }
+            app.background.download(true)
+            val apk = withTimeout(5_000) {
+                // A debug build can finish this work immediately because it never fetches a release.
+                var matching: List<WorkInfo>
+                do {
+                    delay(20)
+                    matching = manager.getWorkInfosForUniqueWork(download).get(5, TimeUnit.SECONDS)
+                } while (matching.isEmpty())
+                matching.first()
+            }
+            assertEquals(NetworkType.UNMETERED, apk.constraints.requiredNetworkType)
+            assertTrue(apk.constraints.requiresBatteryNotLow())
+            assertTrue(apk.constraints.requiresStorageNotLow())
+            assertNull(apk.periodicityInfo)
+            assertFalse(app.updates.enabled)
+            assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<UpdateCheckWorker>(app).build().doWork())
+            assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<UpdateDownloadWorker>(app).build().doWork())
+            assertNull(app.updates.offered)
+        } finally {
+            app.background.updates(false)
+            cancelled(name)
+            cancelled(download)
+        }
+    }
 }
