@@ -39,13 +39,7 @@ class DownloadsTest {
         val resolver = ui.activity.contentResolver
         TestSite(mime = "application/octet-stream", binary = { content }, inspect = { path, headers ->
             if (path == "/report.bin") cookies.add(headers.find { it.startsWith("Cookie:", ignoreCase = true) })
-        }, sendBody = { out, bytes ->
-            val half = bytes.size / 2
-            out.write(bytes, 0, half)
-            out.flush()
-            check(resume.await(30, TimeUnit.SECONDS))
-            out.write(bytes, half, bytes.size - half)
-        }) { "" }.use { files ->
+        }, halfway = { check(resume.await(30, TimeUnit.SECONDS)) }) { "" }.use { files ->
             TestSite(setCookie = { "access=glance; Path=/; HttpOnly" }) {
                 """<title>Reports</title><meta name="viewport" content="width=device-width">
                     <a style="position:fixed;inset:0" href="${files.origin}/report.bin">Download report</a>"""
