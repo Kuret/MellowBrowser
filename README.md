@@ -379,9 +379,10 @@ The Pixel 9 Pro Fold test also moves the docked sidebar between sides.
 
 To test **Open in private tab**, run `tools/upgrade.sh --glance` for the
 API 35 phone or `tools/upgrade.sh --glance-fold` for the unfolded Pixel 9
-Pro Fold on API 37. Add `--published v1.1.5` to test the signed release.
+Pro Fold on API 37. Add `--published v1.1.6` to test the signed release.
 A local site sets `HttpOnly` cookies to check that Glance, regular tabs
-and private tabs keep separate sign-ins.
+and private tabs keep separate sign-ins. The test reinstalls the APK
+and checks that opening Mellow again does not reopen the link from Glance.
 
 To test split views, hinge changes and Settings on the unfolded emulator,
 run the wide-screen tests on the same API 37 image.

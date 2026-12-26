@@ -39,6 +39,16 @@ and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Link destinations
 
+Use Android’s `ACTION_VIEW` or `ACTION_SEND` to open a link in Mellow.
+If you need to target Mellow directly, set the package name and let
+Android resolve the activity. `LinkActivity` validates the request and
+passes it to `MainActivity` through a single-use Binder in the same process.
+The browser task starts with an `ACTION_MAIN` intent that carries no URL,
+shared text, clip data or URI permission grants. This prevents Android
+from reopening the original link when it restores the task after an update.
+`MainActivity` ignores `ACTION_VIEW` and `ACTION_SEND` intents left on tasks
+created by older releases.
+
 Incoming intents, confirmed scans and user gestures on links share domain
 and path rules. Explicit choices take priority. The most specific eligible
 domain wins, with subdomains matched on label boundaries. An exact path
