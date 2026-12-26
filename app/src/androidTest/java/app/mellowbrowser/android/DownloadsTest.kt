@@ -1,13 +1,18 @@
 package app.mellowbrowser.android
 
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.ContentValues
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -152,6 +157,75 @@ class DownloadsTest {
             return -1
         }
         override fun close() { release.countDown() }
+    }
+
+    @Test fun notificationTracksActiveStreamsWithoutRevealingTheirNames() {
+        val activity = ui.activity
+        val model = activity.model
+        ui.waitUntil(20_000) { model.ready }
+        if (Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(activity.packageName, POST_NOTIFICATIONS)
+        }
+        val manager = activity.getSystemService(NotificationManager::class.java)
+        fun card() = manager.activeNotifications.singleOrNull { it.notification.channelId == DownloadService.CHANNEL }
+            ?.notification
+        val first = document()
+        val second = document()
+        val third = document()
+        val known = HeldBody()
+        val larger = HeldBody()
+        val unknown = HeldBody()
+        try {
+            val transfer = ui.runOnIdle {
+                val response = WebResponse.Builder("https://example.org/personal.bin").body(known)
+                    .header("Content-Length", "2").build()
+                checkNotNull(model.downloads.begin(response, first, false))
+            }
+            ui.waitUntil(5_000) { card()?.extras?.getInt(Notification.EXTRA_PROGRESS) == 50 }
+            val progress = checkNotNull(card())
+            assertEquals(100, progress.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
+            assertEquals("50%", progress.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
+            assertEquals(Notification.VISIBILITY_SECRET, progress.visibility)
+            assertEquals("Downloading file", progress.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            assertEquals(transfer.progress(activity), progress.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+            val another = ui.runOnIdle {
+                val response = WebResponse.Builder("https://example.org/private.bin").body(larger)
+                    .header("Content-Length", "6").build()
+                checkNotNull(model.downloads.begin(response, second, true))
+            }
+            // Two bytes of eight, even though the individual files are at 50% and 16%.
+            ui.waitUntil(5_000) { card()?.extras?.getInt(Notification.EXTRA_PROGRESS) == 25 }
+            val combined = checkNotNull(card())
+            assertEquals("Downloading 2 files", combined.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            assertTrue(combined.actions.isNullOrEmpty())
+            val unsized = ui.runOnIdle {
+                val response = WebResponse.Builder("https://example.org/unsized.bin").body(unknown).build()
+                checkNotNull(model.downloads.begin(response, third, false))
+            }
+            ui.waitUntil(5_000) { card()?.extras?.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE) == true }
+            ui.runOnIdle {
+                model.downloads.cancel(another.id)
+                model.downloads.cancel(unsized.id)
+            }
+            ui.waitUntil(5_000) { card()?.extras?.getInt(Notification.EXTRA_PROGRESS) == 50 }
+            checkNotNull(card()).actions.single().actionIntent.send()
+            ui.waitUntil(5_000) { transfer.state == TransferState.CANCELLED && card() == null }
+            assertEquals(0L, known.release.count)
+            assertEquals(0L, larger.release.count)
+            assertEquals(0L, unknown.release.count)
+        } finally {
+            known.close()
+            larger.close()
+            unknown.close()
+            ui.runOnIdle {
+                model.downloads.clear(false)
+                model.downloads.forgetPrivate()
+            }
+            activity.contentResolver.delete(first, null, null)
+            activity.contentResolver.delete(second, null, null)
+            activity.contentResolver.delete(third, null, null)
+        }
     }
 
     @Test fun onlyTheCurrentPreviewCanOfferADownloadWhileGlanceIsOpen() {

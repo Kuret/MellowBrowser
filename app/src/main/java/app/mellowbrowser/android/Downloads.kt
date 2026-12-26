@@ -3,6 +3,7 @@ package app.mellowbrowser.android
 import android.app.*
 import android.content.*
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.webkit.URLUtil
@@ -24,6 +25,11 @@ internal val WebResponse.filename get() = safeFilename(runCatching {
 
 internal enum class TransferState { RUNNING, SAVED, CANCELLED, FAILED }
 
+private fun progressText(context: Context, bytes: Long, expected: Long?): String {
+    val written = Formatter.formatShortFileSize(context, bytes)
+    return if (expected == null) written else "$written of ${Formatter.formatShortFileSize(context, expected)}"
+}
+
 internal class Transfer(
     val name: String, val destination: Uri, val mime: String, val expected: Long?, val privateTab: Boolean,
 ) {
@@ -32,10 +38,7 @@ internal class Transfer(
     var bytes by mutableLongStateOf(0L)
     val ratio get() = expected?.takeIf { it > 0 }?.let { (bytes.toFloat() / it).coerceIn(0f, 1f) }
 
-    fun progress(context: Context): String {
-        val written = Formatter.formatShortFileSize(context, bytes)
-        return if (expected == null) written else "$written of ${Formatter.formatShortFileSize(context, expected)}"
-    }
+    fun progress(context: Context) = progressText(context, bytes, expected)
 }
 
 /** A transfer keeps the original response stream, including for authenticated and blob downloads. */
@@ -157,10 +160,23 @@ internal class Downloads(private val app: MellowBrowser) {
 /** Only an explicit save starts this service. A dead Gecko stream cannot be restarted by URL. */
 class DownloadService : Service() {
     private val downloads get() = (application as MellowBrowser).downloads
-    private val channel = "browser-downloads"
     private val notificationId = 2050
 
+    internal companion object {
+        const val CHANNEL = "browser-downloads"
+    }
+
     override fun onBind(intent: Intent?): Nothing? = null
+
+    private fun totalSize(active: List<Transfer>): Long? {
+        var total = 0L
+        for (item in active) {
+            val size = item.expected ?: return null
+            if (size > Long.MAX_VALUE - total) return null
+            total += size
+        }
+        return total
+    }
 
     private fun card(): Notification {
         val active = downloads.active
@@ -168,14 +184,23 @@ class DownloadService : Service() {
         val open = Intent(this, MainActivity::class.java).setAction(OPEN_DOWNLOADS)
             .putExtra("key", downloads.notificationKey)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val card = Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_notification)
+        // Show only amounts, never filenames, URLs or the source window.
+        val written = active.sumOf { it.bytes }
+        val expected = totalSize(active)
+        val percent = expected?.takeIf { it > 0 }?.let { (written * 100.0 / it).toInt().coerceIn(0, 100) }
+        val card = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification)
+            .setCategory(Notification.CATEGORY_PROGRESS)
             .setContentTitle(if (active.size > 1) "Downloading ${active.size} files" else "Downloading file")
+            .setContentText(progressText(this, written, expected))
             .setContentIntent(PendingIntent.getActivity(this, 0, open, flags))
             .setOnlyAlertOnce(true).setOngoing(true).setVisibility(Notification.VISIBILITY_SECRET)
-            .setProgress(100, ((one?.ratio ?: 0f) * 100).toInt(), one?.ratio == null)
+            .setProgress(100, percent ?: 0, percent == null)
+        if (percent != null) card.setSubText("$percent%")
+        if (Build.VERSION.SDK_INT >= 31) {
+            card.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         if (one != null) {
             val cancel = Intent(this, CancelDownload::class.java).setAction(one.id)
-            card.setContentText(one.progress(this))
             card.addAction(Notification.Action.Builder(null, "Cancel", PendingIntent.getBroadcast(this, 0, cancel, flags)).build())
         }
         return card.build()
@@ -183,7 +208,7 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(channel, "Downloads", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
         try {
             startForeground(notificationId, card())
             if (downloads.active.isEmpty()) stopSelf(startId) else {
