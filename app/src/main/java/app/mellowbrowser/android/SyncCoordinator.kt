@@ -1,25 +1,21 @@
 package app.mellowbrowser.android
 
-import android.content.Context
 import androidx.compose.runtime.*
 import app.mellowbrowser.core.*
 import java.io.IOException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import mozilla.appservices.fxaclient.FxaException
-import org.mozilla.geckoview.GeckoRuntime
 
 /** All UI transitions and profile replacements are serialized on the main thread. */
-internal class SyncCoordinator(
-    context: Context,
-    private val scope: CoroutineScope,
-    private val runtime: GeckoRuntime,
-    val library: FirefoxLibrary,
-    private val read: () -> Profile,
-    private val save: (Profile) -> Unit,
-    private val awaitSaved: suspend () -> Unit,
-) {
-    private val account = MozillaAccount(context)
+internal class SyncCoordinator(private val app: MellowBrowser) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val profile = SyncProfile(app.store)
+    val library = app.library
+    private fun read() = profile.regular.value
+    private fun save(value: Profile) = profile.save(value)
+    private suspend fun awaitSaved() = app.store.awaitSaved()
+    private val account = MozillaAccount(app)
     var connected by mutableStateOf(account.connected())
         private set
     var disconnecting by mutableStateOf(false)
@@ -30,8 +26,8 @@ internal class SyncCoordinator(
         private set
     var problem by mutableStateOf<SyncBlocked.Reason?>(null)
         private set
-    private val archive = SidebarArchive(context)
-    private val exchange = SidebarExchange(read, save, awaitSaved, archive::remember)
+    private val archive = SidebarArchive(app)
+    private val exchange = SidebarExchange(::read, ::save, ::awaitSaved, archive::remember)
     @Volatile private var interruptions = 0L
     var snapshots by mutableStateOf(archive.list())
         private set
@@ -126,7 +122,7 @@ internal class SyncCoordinator(
         scope.launch {
             try {
                 val url = withContext(Dispatchers.IO) { account.begin() }
-                signingIn = AccountPage(runtime, url, ::receivedCode) {
+                signingIn = AccountPage(app.runtime, url, ::receivedCode) {
                     cancelLogin()
                     problem = SyncBlocked.Reason.AUTH
                 }.also { it.start() }
@@ -315,6 +311,7 @@ internal class SyncCoordinator(
         cancelLogin()
         timer?.cancel()
         queued?.cancel()
+        scope.cancel()
         CoroutineScope(Dispatchers.IO).launch { account.close() }
     }
 }

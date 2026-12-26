@@ -87,7 +87,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     var startupIssue by mutableStateOf<StartupIssue?>(null)
         private set
     val storageError get() = startupIssue != null || store.failed
-    private var regular by mutableStateOf(Profile())
+    val sync = (application as MellowBrowser).acquireSync()
+    private var regular by sync.profile.regular
     private var ephemeral by mutableStateOf<Profile?>(null)
     var privateMode by mutableStateOf(false)
         private set
@@ -137,7 +138,6 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     val addonUpdates = AddonUpdates(application, addons, viewModelScope)
     val library = (application as MellowBrowser).library
     val passkeys = PasskeyRequest(::credentialDocument)
-    val sync = SyncCoordinator(application, viewModelScope, runtime, library, { regular }, ::saveSynced, store::awaitSaved)
     var undo by mutableStateOf<Undo?>(null)
     var preserved by mutableStateOf<Profile?>(null)
         private set
@@ -210,10 +210,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 if (backup == null) {
                     locks.load()
                     issue = StartupIssue.PROFILE
-                    store.open()
+                    sync.profile.open()
                 } else {
                     issue = StartupIssue.RESTORE
-                    store.open({ sync.startupBackup(backup) }) { !locks.restricted }
+                    sync.profile.open({ sync.startupBackup(backup) }) { !locks.restricted }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -221,26 +221,29 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
                 startupIssue = issue
                 return@launch
             }
-            val loaded = opened.profile
             journal.load()
             if (opened.restored) {
                 pendingIntents.clear()
                 journal.clear()
                 locks.lock()
             }
-            journal.retain(loaded)
-            profile = loaded
             if (application.recoveryRequested) {
                 pendingIntents.clear()
+                journal.retain(regular)
+                sync.profile.window = ::saveSynced
                 ready = true
                 enterRecovery()
                 return@launch
             }
+            val savedIcons = regular.icons
             val icons = withContext(Dispatchers.Default) {
-                loaded.icons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
+                savedIcons.mapNotNull { (host, data) -> decodeIcon(data)?.let { host to it } }.toMap()
             }
+            // A worker can finish while the window loads. Use its latest state.
+            sync.profile.window = ::saveSynced
+            journal.retain(regular)
             pool.icons.putAll(icons)
-            pool.containers.configure(loaded)
+            pool.containers.configure(regular)
             pool.configure(prefs, profile.sites)
             pool.reconcile(sidebar)
             ready = true
@@ -249,7 +252,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             sync.setForeground(foreground)
             if (foreground) updates.foreground()
             addonUpdates.foreground(foreground)
-            if (sync.connected) loaded.checkpoint?.let { library.load(it.account, prefs) }
+            if (sync.connected) regular.checkpoint?.let { library.load(it.account, prefs) }
         }
     }
 
@@ -303,7 +306,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         if (next.checkpoint?.account != regular.checkpoint?.account) feeds.clear()
         if (!privateMode) return save(next)
         if (next != regular) {
-            regular = next.retainLayouts()
+            regular = next.retainTabs()
             journal.retain(regular)
             store.write(regular)
         }
@@ -430,10 +433,8 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     private fun save(value: Profile, reconcile: Boolean = true) {
         if (!ready || value == profile) return
-        val updated = if (value.temporaryTabs.any { value.sidebar.items[it]?.isTab != true }) {
-            value.copy(temporaryTabs = value.temporaryTabs.filterTo(mutableSetOf()) { value.sidebar.items[it]?.isTab == true })
-        } else value
-        val next = if (updated.sidebar.items !== profile.sidebar.items) updated.retainLayouts() else updated
+        val next = if (value.sidebar.items !== profile.sidebar.items || value.temporaryTabs !== profile.temporaryTabs)
+            value.retainTabs() else value
         if (preserved != null || privateMode) {
             profile = next
             if (reconcile) pool.reconcile(next.sidebar)
@@ -972,7 +973,9 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     override fun onCleared() {
         passkeys.finish(android.app.Activity.RESULT_CANCELED, null)
         links.cancel()
-        sync.close()
+        sync.profile.window = null
+        sync.setForeground(false)
+        getApplication<MellowBrowser>().releaseSync(sync)
         addons.close()
         pool.close()
         downloads.forgetPrivate()

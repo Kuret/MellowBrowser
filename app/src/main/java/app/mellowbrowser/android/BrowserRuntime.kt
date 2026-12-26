@@ -23,6 +23,24 @@ class MellowBrowser : Application() {
     }
     internal val library by lazy { FirefoxLibrary(this) }
 
+    // Both clients acquire and release on the main thread. A cold sync never needs Gecko.
+    private var sync: SyncCoordinator? = null
+    private var syncClients = 0
+
+    internal fun acquireSync(): SyncCoordinator {
+        val current = sync ?: SyncCoordinator(this).also { sync = it }
+        syncClients++
+        return current
+    }
+
+    internal fun releaseSync(current: SyncCoordinator) {
+        check(current === sync)
+        if (--syncClients == 0) {
+            sync = null
+            current.close()
+        }
+    }
+
     val runtime: GeckoRuntime by lazy {
         val protection = ContentBlocking.Settings.Builder()
             .antiTracking(ContentBlocking.AntiTracking.STRICT)
