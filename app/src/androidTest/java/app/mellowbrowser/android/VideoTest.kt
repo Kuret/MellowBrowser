@@ -12,8 +12,9 @@ class VideoTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     @Test fun cloneOnlyThePlayingVideoUntilTheSourceIsClosed() {
-        val model = ui.activity.model
-        val video = (ui.activity.application as MellowBrowser).video
+        val browser = ui.activity
+        val model = browser.model
+        val video = (browser.application as MellowBrowser).video
         ui.waitUntil(20_000) { model.ready }
         val original = model.sidebar
         TestSite {
@@ -25,13 +26,9 @@ class VideoTest {
             const player = document.getElementById("screen");
             player.muted = true;
             window.addEventListener("click", () => player.play());
+            player.onloadedmetadata = () => document.title = "Preparing";
             player.onplaying = () => document.title = "Silent test clip";
             player.srcObject = canvas.captureStream(12);
-            function ready() {
-                if (document.hidden) requestAnimationFrame(ready);
-                else requestAnimationFrame(() => { document.title = "Preparing"; });
-            }
-            requestAnimationFrame(ready);
             setInterval(() => {
                ctx.fillStyle = "#32465e"; ctx.fillRect(0,0,320,180);
                ctx.fillStyle = "#ffffff"; ctx.fillText("Frame " + Date.now(), 50, 80);
@@ -40,7 +37,9 @@ class VideoTest {
         }.use { site ->
             try {
                 val tab = ui.runOnIdle { model.open(site.origin + "/movie"); model.pool.active!! }
-                ui.waitUntil(15_000) { tab.page.title == "Preparing" && tab.progress == 100 }
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread { browser.hasWindowFocus() && tab.page.title == "Preparing" && tab.progress == 100 }
+                }
                 tapWebPage()
                 ui.waitUntil(15_000) { tab.page.title == "Silent test clip" }
                 ui.onNodeWithContentDescription("Menu").performClick()
