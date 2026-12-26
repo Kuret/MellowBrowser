@@ -377,7 +377,7 @@ test key.
 To test sidebar gestures, use a `google_apis` x86_64 image.
 Run `tools/upgrade.sh --sidebar` for the API 35 phone or
 `tools/upgrade.sh --sidebar-fold` for the unfolded Pixel 9 Pro Fold on API 37.
-Add `--published v1.1.3` to test the signed release.
+Add `--published v1.1.8` to test the signed release.
 
 Both tests open the sidebar from each edge, including with the bottom
 toolbar hidden. They check that the sidebar appears before you lift your
@@ -385,6 +385,10 @@ finger and that dragging back cancels the swipe. A second edge swipe
 should go back one page while the sidebar stays open. A tap outside
 should close it. Back on a nested Settings page should go up one level.
 The Pixel 9 Pro Fold test also moves the docked sidebar between sides.
+
+Both tests swipe in from each edge over a link. After the swipe from the
+right, they reopen Mellow from the home screen. The link menu should stay
+closed until you press and hold the link.
 
 To test the default browser choice, run `tools/upgrade.sh --default-browser`
 for the API 35 phone or `tools/upgrade.sh --default-browser-fold` for the

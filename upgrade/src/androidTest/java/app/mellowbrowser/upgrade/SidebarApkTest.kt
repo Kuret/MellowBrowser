@@ -71,6 +71,29 @@ class SidebarApkTest : BrowserApkTest() {
         check(phone.wait(Until.gone(By.desc("New space")), 5_000))
     }
 
+    private fun swipeOverLink() {
+        for (right in listOf(true, false)) {
+            reveal(right, steps = 8)
+            if (right) {
+                check(phone.pressHome())
+                phone.waitForIdle()
+                val context = runner.targetContext
+                context.startActivity(checkNotNull(context.packageManager.getLaunchIntentForPackage(app))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                checkSide(right)
+            }
+            check(!phone.hasObject(By.desc("Dismiss")))
+            check(phone.click(if (right) 4 else width - 4, middle))
+            check(phone.wait(Until.gone(By.desc("New space")), 5_000))
+            phone.waitForIdle()
+            check(!phone.hasObject(By.desc("Dismiss")))
+        }
+        find(By.text("Related story")).click(1_200)
+        find(By.text("Open in Glance"))
+        find(By.desc("Dismiss")).click()
+        check(phone.wait(Until.gone(By.desc("Dismiss")), 5_000))
+    }
+
     private fun backWithSidebarOpen() {
         TestSite { path ->
             val chapter = path.removePrefix("/").toIntOrNull() ?: 1
@@ -78,7 +101,8 @@ class SidebarApkTest : BrowserApkTest() {
                <p>Page $chapter</p>
                <button style="width:80vw;height:30vh" onclick="location.href='/${chapter + 1}'">
                  Read chapter ${chapter + 1}
-               </button>"""
+               </button>
+               <a style="position:absolute;left:0;top:40vh;width:100vw;height:50vh" href="/story">Related story</a>"""
         }.use { site ->
             runner.targetContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/1"))
                 .setPackage(app).addCategory(Intent.CATEGORY_BROWSABLE)
@@ -89,6 +113,7 @@ class SidebarApkTest : BrowserApkTest() {
                 next.click()
             }
             find(By.text("Page 3"))
+            swipeOverLink()
             for (right in listOf(true, false)) {
                 val previous = if (right) 2 else 1
                 reveal(right, steps = 40)
