@@ -29,7 +29,6 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
                 val stamp = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))
                 Note("Last synced $stamp")
             }
-            Note("Mellow checks for changes while the browser is open.", Muted)
         }
         if (sync.connected) {
             when {
@@ -59,6 +58,9 @@ internal fun SyncSheet(model: BrowserModel, close: () -> Unit) {
                 Option("Pause all sync", Glyph.Clock, enabled = !sync.busy) { sync.setMode(SyncMode.PAUSED) }
             }
         }
+        SwitchOption("Sync in the background", prefs.backgroundSync,
+            "After the first import, sync about every 15 minutes when Mellow is closed. Android may delay sync.",
+            enabled = !sync.busy && !sync.suspended && prefs.syncMode != SyncMode.PAUSED, set = sync::setBackground)
         SwitchOption("Sync regular tabs", prefs.includeRegular,
             if (sync.connected) "Disconnect to change this setting."
             else "Turn this on in desktop Zen too. Otherwise, regular tabs stay on this device.",
