@@ -142,6 +142,10 @@ uses your Zen and Firefox Sync settings. It skips private browsing and
 recovery mode. Turn it off under **Menu → Zen Sync → Sync in the background**
 to sync only while you use Mellow.
 
+If you allow **Unrestricted battery use**, Android is less likely to delay
+background sync and update checks. This setting applies to the whole app.
+It does not change what Mellow syncs or turn on automatic updates.
+
 **Send tab to device** sends the selected title and address through Mozilla’s
 device commands. Mellow checks for incoming tabs during sync, including in
 the background, or when you open **Received tabs**. It keeps up to 100

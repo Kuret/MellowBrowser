@@ -287,6 +287,12 @@ only while you use the browser, turn off
 Android can delay background sync and update checks to save power. Both
 wait for a network connection and enough battery charge.
 
+If those delays happen often, tap **Unrestricted battery use** under
+**Menu → Zen Sync** or **Settings → Browser updates**. Android asks for
+your approval. This optional setting applies to all of Mellow and can
+use more battery. Android still decides when background work runs.
+Tap the row again to open app info, then open **Battery** to change the setting.
+
 **Disconnect** keeps your current sidebar and removes local copies of the
 Firefox collections. Restoring a sidebar backup pauses all sync. It leaves
 changes on other devices alone. To start over, choose **Import fresh sidebar**.
@@ -405,6 +411,13 @@ for the API 35 phone or `tools/upgrade.sh --default-browser-fold` for the
 unfolded Pixel 9 Pro Fold on API 37. The test cancels Android’s prompt,
 checks that the default stays the same, then selects Mellow Browser
 and verifies that it is the default for web links.
+
+To test **Unrestricted battery use**, run `tools/upgrade.sh --battery` for
+the API 35 phone or `tools/upgrade.sh --battery-fold` for the unfolded
+Pixel 9 Pro Fold on API 37. The test dismisses Android’s prompt, checks that
+unrestricted battery use is still off, then grants it and opens app info.
+Add `--published v1.1.10` to test the signed release from both **Zen Sync**
+and **Browser updates**.
 
 To test pull-to-refresh, run `tools/upgrade.sh --refresh` for the API 35
 phone or `tools/upgrade.sh --refresh-fold` for the unfolded Pixel 9 Pro

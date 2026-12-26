@@ -170,6 +170,7 @@ with TalkBack and the keyboard.
 - [x] **Background sync and updates.** Sync about every 15 minutes and
   check GitHub Releases daily when Mellow is closed. Let users turn off
   each schedule separately. Keep automatic downloads on unmetered connections.
+  Let users request unrestricted battery use from Zen Sync or Browser updates.
 - [x] **Site settings.** Open [one panel](docs/roadmap-notes.md#site-settings-and-recovery)
   from the address field. Show the space, container, permissions,
   protection, routing and **Desktop site** choice. Allow a one-time
