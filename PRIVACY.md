@@ -40,7 +40,11 @@ space locks, custom search engines, site settings and link rules.
 
 Downloaded files go to a location you choose. They can remain after you
 uninstall the app. Mellow holds the download list in memory. Active downloads
-can continue in the background. Opening a local PDF uses a separate session.
+can continue in the background. The progress notification shows the amount
+downloaded. It hides filenames and URLs. Websites need their own permission
+to show notifications.
+
+Opening a local PDF uses a separate session.
 Printing sends the document to Android’s print service. Reader mode extracts
 article text on your device. During regular playback, Android can display
 the page title in media controls.
