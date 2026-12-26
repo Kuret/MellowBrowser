@@ -1,5 +1,16 @@
 # Releases
 
+## 1.1.11
+
+- Tap a download link in Glance and choose **Save as…**. You can close the
+  preview or switch apps while the file downloads.
+- Tap the progress notification to open **Downloads**. If only one file is
+  downloading, you can cancel it from the notification. The notification
+  hides filenames and URLs.
+- On Android 13 and later, Mellow may ask for notification permission the
+  first time you save a file. Saving still works if you decline. To turn
+  notifications on later, go to **Menu → Downloads → Download notifications**.
+
 ## 1.1.10
 
 - You can now tap **Unrestricted battery use** under **Menu → Zen Sync** or
