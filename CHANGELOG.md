@@ -1,5 +1,13 @@
 # Releases
 
+## 1.1.7
+
+- Pull down at the top of a page until the reload icon changes color,
+  then release to refresh. This also works in Glance, private tabs and
+  split view.
+- Check or change your default browser under **Menu → Default browser**.
+  Mellow never asks at startup.
+
 ## 1.1.6
 
 - After an update, Android 17 could reopen a link from another app,
