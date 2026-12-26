@@ -43,8 +43,10 @@ memory pressure it keeps the visible tab and the draft alive, releases
 four clean tabs, then checks the draft again. Another test switches the
 browser between foreground and background eight times within its memory
 budget. It checks that this triggers no extra form queries when Auto-archive
-is off. Unit tests cover the sync timer when the app is in the
-background, signed out, paused or waiting for the server to allow a retry.
+is off. Unit tests cover stopping the foreground sync timer. Android tests
+check that repeated launches keep a single background schedule, that sync
+respects server retry times and that new pages stay unloaded while the
+browser is in the background.
 
 These checks count work and live sessions. They do not measure battery
 life or total RAM used by Gecko’s child processes.

@@ -1,6 +1,6 @@
 # Mellow Browser privacy policy
 
-Effective December 25, 2026
+Effective December 26, 2026
 
 Mellow Browser is an independent Android browser. It has no Mellow account,
 analytics service or advertising network. The app does not send your browsing
@@ -136,11 +136,17 @@ any regular tabs you choose to sync. The first import replaces the local
 sidebar. Download-only mode keeps local sidebar changes on this device.
 Two-way sync can update or remove records on your other devices.
 
+After the first import, Mellow can contact Mozilla about every 15 minutes
+even when the browser is closed. Background sync is on by default and
+uses your Zen and Firefox Sync settings. It skips private browsing and
+recovery mode. Turn it off under **Menu → Zen Sync → Sync in the background**
+to sync only while you use Mellow.
+
 **Send tab to device** sends the selected title and address through Mozilla’s
-device commands. Mellow checks for incoming tabs during sync while you browse or
-when you open **Received tabs**. It keeps up to 100 received links and their
-sender names in an encrypted inbox on this device. Disconnecting clears the
-inbox. Private and temporary tabs have no send action.
+device commands. Mellow checks for incoming tabs during sync, including in
+the background, or when you open **Received tabs**. It keeps up to 100
+received links and their sender names in an encrypted inbox on this device.
+Disconnecting clears the inbox. Private and temporary tabs have no send action.
 
 You can also turn on Firefox Sync for bookmarks, history or open tabs.
 These choices can send data even when Zen Sync is in download-only mode. New
@@ -166,10 +172,12 @@ can read or change data allowed by its permissions and may contact its own
 services. Review the developer’s privacy policy before granting access.
 
 Opening project documents, checking for updates and downloading an APK
-contact GitHub. The signed app checks for updates once a day when you use
-it. You can turn off checks in **Settings → Browser updates**. Automatic
-downloads and installation are optional. The diagnostics screen keeps its
-report local unless you copy it. See the
+contact GitHub. The signed app checks for updates daily, even when the
+browser is closed. To stop these checks, turn off **Check automatically** in
+**Settings → Browser updates**. Automatic downloads and installation are
+optional. Automatic downloads use unmetered connections and can run in the
+background. The diagnostics screen keeps its report local unless you copy it.
+See the
 [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Your controls

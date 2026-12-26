@@ -21,9 +21,12 @@ The sidebar and Finder above use sample data.
 
 Download the ARM64 APK from Releases on a device running Android 8 or newer.
 Android may ask you to allow installs from the app that opened the APK. Each release
-includes a SHA-256 checksum. Starting with 0.2.0, **Settings → Browser
-updates** checks GitHub Releases daily while you use the browser. You can
-enable automatic downloads on unmetered connections and automatic installation.
+includes a SHA-256 checksum.
+
+Mellow checks GitHub Releases daily, even when the browser is closed. Under
+**Settings → Browser updates** you can see when Mellow last checked, turn
+off **Check automatically** or turn on **Download automatically** for
+unmetered connections. You can also turn on **Install automatically**.
 Android may ask for permission to install an update. Mellow verifies the
 release signature, file contents, package name and version first.
 
@@ -277,6 +280,13 @@ including after an upgrade from 0.1.0. Choose **Review changes** to see
 what Mellow would send before switching to two-way sync. Optional Firefox
 collections can still upload. **Pause all sync** stops both sync paths.
 
+After the first import, Mellow syncs about every 15 minutes in the
+background. It uses your existing Zen Sync and Firefox Sync choices. To sync
+only while you use the browser, turn off
+**Menu → Zen Sync → Sync in the background**.
+Android can delay background sync and update checks to save power. Both
+wait for a network connection and enough battery charge.
+
 **Disconnect** keeps your current sidebar and removes local copies of the
 Firefox collections. Restoring a sidebar backup pauses all sync. It leaves
 changes on other devices alone. To start over, choose **Import fresh sidebar**.
@@ -290,7 +300,7 @@ other device before retrying.
 
 Open **Menu → Received tabs** to check for links. Tap a link to choose its
 space or dismiss it with **×**. Incoming links never open automatically.
-Mellow checks for new tabs during sync while you browse.
+Mellow checks for new tabs during sync, including in the background.
 
 ## Recovery
 

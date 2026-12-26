@@ -167,6 +167,9 @@ with TalkBack and the keyboard.
   and verify the signed APK before invoking Android’s installer. Handle
   confirmation, cancellation, interrupted downloads and failed verification.
   Keep existing profiles intact when upgrading.
+- [x] **Background sync and updates.** Sync about every 15 minutes and
+  check GitHub Releases daily when Mellow is closed. Let users turn off
+  each schedule separately. Keep automatic downloads on unmetered connections.
 - [x] **Site settings.** Open [one panel](docs/roadmap-notes.md#site-settings-and-recovery)
   from the address field. Show the space, container, permissions,
   protection, routing and **Desktop site** choice. Allow a one-time

@@ -234,6 +234,19 @@ Only a complete receipt advances the checkpoint. Reopening a tab while
 its removal is unconfirmed creates a new ID. Edits made while the server
 was processing the batch stay pending.
 
+After the first import, WorkManager schedules a single periodic sync at
+[Android’s minimum interval of 15 minutes](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest).
+Android can defer the work. The worker and browser window share one
+coordinator and encrypted profile. Opening a window during a sync reads
+the current profile without waiting for the network. A background sync
+can merge desktop changes without starting Gecko or opening a page. It
+waits for the profile write and incoming tab check before finishing.
+
+The signed app schedules a separate daily GitHub Releases check. Both
+jobs require a network connection and wait if the battery is low. Automatic APK
+downloads run as separate work on an unmetered network with enough
+storage. The browser and workers use the same release verification code.
+
 Importing a different sidebar moves the previous pre-import backup into
 one of five rotating slots. Restoring a readable profile’s sidebar leaves
 its settings intact. If the profile itself is unreadable, a separate
