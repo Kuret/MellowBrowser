@@ -35,6 +35,7 @@ class DownloadsTest {
 
     @Test fun downloadLinkInGlanceUsesThePreviewResponseWithoutOpeningATab() {
         val model = ui.activity.model
+        val scenario = ui.activityRule.scenario
         ui.waitUntil(20_000) { model.ready }
         val original = model.sidebar
         val content = ByteArray(256 * 1024) { (it % 211).toByte() }
@@ -60,6 +61,7 @@ class DownloadsTest {
                     ui.onNodeWithText("Download file").assertIsDisplayed()
                     ui.onNodeWithText("Save as…").assertIsDisplayed()
                     val item = ui.runOnIdle {
+                        assertNull(model.downloads.downloadSession)
                         assertTrue(model.documents.begin(DocumentRequest.Download(checkNotNull(model.file))))
                         model.documents.finish(uri)
                         model.downloads.items(false).first()
@@ -68,17 +70,27 @@ class DownloadsTest {
                     ui.waitUntil(5_000) { item.bytes == content.size / 2L }
                     ui.onNodeWithContentDescription("Dismiss").performClick()
                     assertSame(preview, model.glances.current)
-                    ui.runOnIdle { model.glances.close(preview) }
+                    val keeper = ui.runOnIdle {
+                        model.glances.close(preview)
+                        assertFalse(preview.session.isOpen)
+                        checkNotNull(model.downloads.downloadSession).also { assertTrue(it.isOpen) }
+                    }
+                    scenario.moveToState(Lifecycle.State.CREATED)
                     assertEquals(TransferState.RUNNING, item.state)
                     resume.countDown()
                     ui.waitUntil(10_000) { item.state != TransferState.RUNNING }
                     assertEquals(TransferState.SAVED, item.state)
+                    ui.runOnUiThread {
+                        assertNull(model.downloads.downloadSession)
+                        assertFalse(keeper.isOpen)
+                    }
                     assertArrayEquals(content, resolver.openInputStream(uri)!!.use { it.readBytes() })
                     assertTrue(cookies.single().orEmpty().contains("access=glance"))
                     assertEquals(original, model.sidebar)
                     assertFalse(model.profile.encode().contains(files.origin))
                 } finally {
                     resume.countDown()
+                    scenario.moveToState(Lifecycle.State.RESUMED)
                     ui.runOnIdle {
                         model.saveDownload(null)
                         model.glances.clear()

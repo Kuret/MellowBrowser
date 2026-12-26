@@ -14,6 +14,8 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.WebResponse
 
 private val mimeType = Regex("[a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+")
@@ -63,11 +65,42 @@ internal class Downloads(private val app: MellowBrowser) {
     }
     fun forgetPrivate() { rows.removeAll { it.privateTab } }
 
+    // Gecko cancels private streams when the last private session closes. A single
+    // empty session lets us close Glance and clear its cookies even during a save.
+    private val glanceStreams = mutableSetOf<InputStream>()
+    var downloadSession: GeckoSession? = null
+        private set
+
+    fun holdGlance(response: WebResponse) {
+        val stream = response.body ?: return
+        if (downloadSession == null) {
+            val settings = GeckoSessionSettings.Builder().usePrivateMode(true)
+                .contextId("download-${UUID.randomUUID()}").allowJavascript(false).build()
+            downloadSession = GeckoSession(settings).apply {
+                open(app.runtime)
+                setActive(false)
+            }
+        }
+        glanceStreams.add(stream)
+    }
+
+    private fun releaseGlance(stream: InputStream) {
+        if (!glanceStreams.remove(stream) || glanceStreams.isNotEmpty()) return
+        downloadSession?.close()
+        downloadSession = null
+    }
+
+    fun discard(response: WebResponse) {
+        val stream = response.body ?: return
+        releaseGlance(stream)
+        stream.close()
+    }
+
     fun begin(response: WebResponse, destination: Uri, privateTab: Boolean): Transfer? {
         val stream = response.body ?: return null
         if (destination.scheme != "content" || pending.size >= 8 ||
             pending.values.any { it.item.destination == destination }) {
-            stream.close()
+            discard(response)
             return null
         }
         val length = if (response.headers["Content-Encoding"].orEmpty().lowercase() in listOf("", "identity")) {
@@ -152,6 +185,7 @@ internal class Downloads(private val app: MellowBrowser) {
 
     private fun finish(work: Work, state: TransferState) {
         pending.remove(work.item.id)
+        releaseGlance(work.stream)
         work.item.state = state
         changed?.invoke()
     }

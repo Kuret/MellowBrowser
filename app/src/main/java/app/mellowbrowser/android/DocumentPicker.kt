@@ -25,7 +25,10 @@ internal class PendingDocument(private val model: BrowserModel, private val scop
     fun begin(value: DocumentRequest): Boolean {
         if (request != null || model.shielded) return false
         when (value) {
-            is DocumentRequest.Download -> if (value.response !== model.file) return false
+            is DocumentRequest.Download -> {
+                if (value.response !== model.file) return false
+                if (model.glances.current != null) model.downloads.holdGlance(value.response)
+            }
             is DocumentRequest.Settings -> if (model.recovering || model.privateMode || value.sheet !== model.panel) return false
         }
         request = value

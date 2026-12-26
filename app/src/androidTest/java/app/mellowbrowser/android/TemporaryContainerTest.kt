@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.PopupPrompt
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.WebResponse
 
 @RunWith(AndroidJUnit4::class)
 class TemporaryContainerTest {
@@ -80,6 +81,37 @@ class TemporaryContainerTest {
             ui.waitUntil(12_000) { title.get()?.startsWith("/cleared ") == true }
             assertEquals("/cleared empty empty", title.get())
         } finally { ui.runOnIdle { page.close() } }
+    }
+
+    @Test fun closingGlanceWhileChoosingAFileClearsItsCookiesAndStorage() {
+        val browser = model
+        TestSite(page = ::fixture).use { site ->
+            val preview = ui.runOnIdle {
+                browser.glances.show(site.origin + "/setGlance")
+                checkNotNull(browser.glances.current)
+            }
+            ui.waitUntil(15_000) { preview.progress == 100 && preview.page.title == "/setGlance empty empty" }
+            ui.runOnIdle { preview.session.loadUri(site.origin + "/article") }
+            ui.waitUntil(15_000) { preview.page.title == "/article Glance Glance" }
+            val context = checkNotNull(preview.session.settings.contextId)
+            try {
+                ui.runOnIdle {
+                    val response = WebResponse.Builder(site.origin + "/report.bin").body(byteArrayOf(1).inputStream()).build()
+                    browser.download(response)
+                    assertTrue(browser.documents.begin(DocumentRequest.Download(response)))
+                    browser.glances.close(preview)
+                    val session = checkNotNull(browser.downloads.downloadSession)
+                    assertFalse(preview.session.isOpen)
+                    assertTrue(session.isOpen && session.settings.usePrivateMode)
+                    assertNotEquals(context, session.settings.contextId)
+                }
+                assertEmpty(context, site.origin, privateMode = true)
+            } finally {
+                ui.runOnIdle { browser.documents.finish(null) }
+            }
+            assertNull(browser.downloads.downloadSession)
+            assertNull(browser.file)
+        }
     }
 
     @Test fun openingGlancePrivatelyClearsOnlyThePreviewContext() {

@@ -287,8 +287,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             dismiss()
             panels.show(keep)
             if ((documents.request as? DocumentRequest.Download)?.response !== file) {
-                file?.body?.close()
-                file = null
+                saveDownload(null)
             }
             if (preserved != null && !recoveryBusy) closeRecoveryPreview()
         }
@@ -360,8 +359,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         routing.clear()
         dismiss()
         undo = null
-        file?.body?.close()
-        file = null
+        saveDownload(null)
         switchStarted = 0L
         pool.usePrivate(private)
         privateMode = private
@@ -396,8 +394,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         routing.clear()
         dismiss()
         undo = null
-        file?.body?.close()
-        file = null
+        saveDownload(null)
         pool.unloadAll()
         viewModelScope.launch {
             snapshotFlow { sync.busy }.first { !it }
@@ -981,10 +978,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun saveDownload(uri: Uri?) {
         val response = file ?: return
         file = null
-        if (uri == null) {
-            response.body?.close()
-            return
-        }
+        if (uri == null) return downloads.discard(response)
         if (downloads.begin(response, uri, privateMode) == null) notice("Couldn’t start the download")
         else if (!restricted) panel = Panel.Downloads
     }
@@ -998,6 +992,6 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         addons.close()
         pool.close()
         downloads.forgetPrivate()
-        file?.body?.close()
+        saveDownload(null)
     }
 }
