@@ -1,5 +1,12 @@
 # Releases
 
+## 1.1.8
+
+- Swiping in from either edge or returning to Mellow could open the menu
+  for a link under your finger. That menu now stays closed unless you
+  press and hold the link.
+- A swipe that starts on **Menu** no longer counts as a tap.
+
 ## 1.1.7
 
 - Pull down at the top of a page until the reload icon changes color,
