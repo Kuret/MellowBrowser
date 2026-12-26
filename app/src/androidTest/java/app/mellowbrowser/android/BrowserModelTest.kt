@@ -14,6 +14,37 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrowserModelTest {
+    @Test fun aHiddenWindowDefersOpeningSyncedPagesUntilResume() = runBlocking(Dispatchers.Main) {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MellowBrowser
+        val store = ViewModelStore()
+        val worker = app.acquireSync()
+        val initial = worker.profile.open().profile
+        try {
+            val model = ViewModelProvider.create(store,
+                ViewModelProvider.AndroidViewModelFactory(app))[BrowserModel::class]
+            withTimeout(15_000) { while (!model.ready) delay(50) }
+            assertSame(worker, model.sync)
+            model.foreground(true)
+            model.foreground(false)
+            val next = model.sidebar.open("https://desktop.invalid/")
+            worker.profile.save(model.profile.copy(sidebar = next))
+            assertEquals(next, model.sidebar)
+            assertNotEquals(next.active!!.id, model.pool.active?.id)
+            model.foreground(true)
+            assertEquals(next.active!!.id, model.pool.active?.id)
+            store.clear()
+            assertNull(worker.profile.window)
+            worker.profile.save(initial)
+            app.store.awaitSaved()
+            assertEquals(initial, withContext(Dispatchers.IO) { app.store.read() })
+        } finally {
+            store.clear()
+            app.releaseSync(worker)
+            app.store.write(initial)
+            app.store.awaitSaved()
+        }
+    }
+
     @Test fun anUnpinDropOnlyRemovesTheSharedRecordAfterAValidConfirmation() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MellowBrowser
         val pinned = Sidebar.fresh().open("https://home.invalid/", container = "one")
