@@ -212,7 +212,7 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                             Primary("Try again") { model.pool.retry(tab) }
                         }
                     } else {
-                        WebSurface(tab.session, tab, autofill = false)
+                        RefreshablePage(tab, autofill = false, reduceMotion = model.prefs.reduceMotion)
                         if (tab.progress < 100) LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth())
                     }
                 }

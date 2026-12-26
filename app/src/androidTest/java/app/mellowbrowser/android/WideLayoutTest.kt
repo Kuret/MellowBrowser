@@ -9,6 +9,7 @@ import androidx.window.layout.FoldingFeature.Orientation
 import androidx.window.testing.layout.FoldingFeature
 import androidx.window.testing.layout.TestWindowLayoutInfo
 import androidx.window.testing.layout.WindowLayoutInfoPublisherRule
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -17,6 +18,43 @@ import org.junit.runner.RunWith
 class WideLayoutTest {
     @get:Rule(order = 0) val posture = WindowLayoutInfoPublisherRule()
     @get:Rule(order = 1) val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun pullingAnUnfocusedPaneRefreshesOnlyThatPage() {
+        val model = ui.activity.model
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val loads = mapOf("/notes" to AtomicInteger(), "/story" to AtomicInteger())
+        TestSite { path ->
+            loads[path]?.let { count ->
+                """<meta name="viewport" content="width=device-width">
+                    <body style="height:600vh">$path<script>requestAnimationFrame(() => requestAnimationFrame(() =>
+                        document.title = "$path ${count.incrementAndGet()}"))</script>"""
+            }.orEmpty()
+        }.use { site ->
+            try {
+                val a = ui.runOnIdle { model.open(site.origin + "/notes"); model.pool.active!! }
+                val b = ui.runOnIdle { model.open(site.origin + "/story"); model.pool.active!! }
+                ui.runOnIdle { model.panes.add(a.id) }
+                ui.waitUntil(15_000) {
+                    a.progress == 100 && b.progress == 100 && a.page.title == "/notes 1" && b.page.title == "/story 1"
+                }
+                val target = if (model.pool.active === b) a else b
+                val page = ui.runOnIdle { model.panes.bounds.getValue(target.id) }
+                ui.onRoot().performTouchInput { down(Offset(page.center.x, page.top + page.height * .25f)) }
+                ui.onRoot().performTouchInput { moveBy(Offset(0f, page.height * .5f), 150) }
+                ui.waitUntil(3_000) {
+                    ui.onAllNodesWithContentDescription("Release to refresh").fetchSemanticsNodes().isNotEmpty()
+                }
+                ui.onRoot().performTouchInput { up() }
+                ui.waitUntil(15_000) { target.progress == 100 && target.page.title.endsWith(" 2") }
+                assertSame(target, model.pool.active)
+                assertEquals(2, model.pool.visibleTabs.size)
+                assertEquals(3, loads.values.sumOf { it.get() })
+            } finally {
+                ui.runOnIdle { model.panes.reset(); model.dismiss(); model.change(original); model.forget() }
+            }
+        }
+    }
 
     @Test fun changingHingeDirectionKeepsBothSessionsAndFinderInput() {
         val model = ui.activity.model

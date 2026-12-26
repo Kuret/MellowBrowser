@@ -117,7 +117,7 @@ internal fun PageContent(model: BrowserModel, tab: LiveTab?, focused: Boolean = 
         when {
             tab == null -> Welcome(model.privateMode || model.sync.connected, { model.showFinder() }, { model.panel = Panel.Sync })
             tab.failed -> ErrorPage(tab) { model.pool.retry(tab) }
-            else -> WebSurface(tab.session, tab, focused && model.prefs.autofill)
+            else -> RefreshablePage(tab, focused && model.prefs.autofill, model.prefs.reduceMotion)
         }
         if (tab != null && tab.progress < 100) {
             LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth().height(2.dp))

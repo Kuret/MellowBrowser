@@ -244,14 +244,14 @@ private fun BrowserWindow(model: BrowserModel) {
 }
 
 @Composable
-internal fun WebSurface(session: GeckoSession, tab: LiveTab? = null, autofill: Boolean = true) {
+internal fun WebSurface(session: GeckoSession, tab: LiveTab? = null, autofill: Boolean = true, pull: PagePull? = null) {
     val activity = LocalActivity.current
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context -> PageView(context).apply {
             setActivityContextDelegate { activity?.takeUnless { it.isFinishing || it.isDestroyed } }
         } },
-        update = { it.bind(session, tab, autofill) },
+        update = { it.bind(session, tab, autofill, pull) },
         onRelease = PageView::unbind,
     )
 }
