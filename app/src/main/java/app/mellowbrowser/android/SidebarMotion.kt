@@ -79,10 +79,14 @@ internal fun Modifier.sidebarEdge(
                 val travel = delta.x * direction
                 val duration = change.uptimeMillis - down.uptimeMillis
                 if (!claimed) {
-                    if (duration >= viewConfiguration.longPressTimeoutMillis || !change.pressed ||
+                    if (duration >= viewConfiguration.longPressTimeoutMillis ||
                         travel < -viewConfiguration.touchSlop ||
                         abs(delta.y) >= viewConfiguration.touchSlop && abs(delta.y) >= travel) break
-                    if (travel < viewConfiguration.touchSlop || travel < 1.4f * abs(delta.y)) continue
+                    // A fast flick can cross the threshold on UP. Claim it before a button sees a tap.
+                    if (travel < viewConfiguration.touchSlop || travel < 1.4f * abs(delta.y)) {
+                        if (!change.pressed) break
+                        continue
+                    }
                     claimed = true
                 }
                 change.consume()

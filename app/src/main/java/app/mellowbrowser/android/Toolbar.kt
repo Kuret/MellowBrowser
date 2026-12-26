@@ -12,6 +12,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.mellowbrowser.core.*
 
+@Composable
+internal fun MenuButton(onClick: () -> Unit) {
+    // Let the edge and scrolling parents handle movement. A rejected or vertical drag
+    // can still end in a clickable's bounds, especially while the drawer is sliding.
+    val tap = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            var dragged = false
+            do {
+                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                val change = changes.singleOrNull()
+                if (change == null || change.id != down.id ||
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragged = true
+                if (dragged) changes.forEach { if (!it.pressed) it.consume() }
+            } while (changes.any { it.pressed })
+        }
+    }
+    ActionIcon(Glyph.More, BarAction.MENU.label, tap, onClick = onClick)
+}
+
 private fun Modifier.tabSwipes(model: BrowserModel) = pointerInput(model, model.sidebar.current, model.sidebar.active?.id, model.prefs.controls) {
     if (model.prefs.controls.toolbar == SwipeAction.OFF) return@pointerInput
     awaitEachGesture {
@@ -52,7 +72,7 @@ internal fun MobileBar(model: BrowserModel, toggle: () -> Unit, rail: Boolean = 
                     BarAction.ADDRESS -> AddressField(tab?.page?.url, tab?.secure == true,
                         { model.showFinder(edit = true) }, { model.panel = Panel.Site }, Modifier.weight(1f),
                         temporary = tab?.temporary != null)
-                    BarAction.MENU -> ActionIcon(Glyph.More, item.label) { model.panel = Panel.Menu }
+                    BarAction.MENU -> MenuButton { model.panel = Panel.Menu }
                     BarAction.NEW -> ActionIcon(Glyph.Plus, item.label) { model.showFinder() }
                     BarAction.SIDEBAR -> if (!rail) ActionIcon(if (prefs.rightSide) Glyph.RailRight else Glyph.RailLeft,
                         item.label, onClick = toggle)

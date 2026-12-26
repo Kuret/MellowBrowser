@@ -78,7 +78,7 @@ internal fun RailToolbar(
         val width = maxWidth
         Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = width),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            ActionIcon(Glyph.More, "Menu", onClick = menu)
+            MenuButton(menu)
             ActionIcon(if (right) Glyph.RailRight else Glyph.RailLeft,
                 if (docked) "Collapse sidebar" else "Hide sidebar", onClick = toggle)
             ActionIcon(Glyph.Back, "Back", enabled = back, hold = history, onClick = goBack)
