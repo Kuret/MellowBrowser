@@ -1,12 +1,15 @@
 package app.mellowbrowser.android
 
+import android.app.NotificationManager
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 @Composable
 internal fun DownloadsSheet(model: BrowserModel, close: () -> Unit) {
@@ -50,5 +53,26 @@ internal fun DownloadsSheet(model: BrowserModel, close: () -> Unit) {
             Line()
             Option("Clear list", Glyph.Trash, "Keep saved files.") { model.downloads.clear(model.privateMode) }
         }
+        DownloadNotificationSettings(model::notice)
+    }
+}
+
+@Composable
+private fun DownloadNotificationSettings(notice: (String) -> Unit) {
+    val context = LocalContext.current
+    var settings by remember(context) { mutableStateOf<Intent?>(null) }
+    LifecycleResumeEffect(context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        settings = when {
+            !manager.areNotificationsEnabled() -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            manager.getNotificationChannel(DownloadService.CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, DownloadService.CHANNEL)
+            else -> null
+        }?.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        onPauseOrDispose { }
+    }
+    val intent = settings ?: return
+    Option("Download notifications", Glyph.Settings, "Off in Android settings") {
+        runCatching { context.startActivity(intent) }.onFailure { notice("Couldn’t open notification settings") }
     }
 }
