@@ -34,6 +34,16 @@ abstract class BrowserApkTest {
         return checkNotNull(version())
     }
 
+    protected fun chooseInSheet(label: String) {
+        val item = By.text(label)
+        for (i in 1..5) {
+            if (phone.wait(Until.hasObject(item), 1_000)) break
+            find(By.scrollable(true)).scroll(Direction.DOWN, .7f)
+        }
+        find(item).click()
+        phone.waitForIdle()
+    }
+
     protected fun find(selector: BySelector, timeout: Long = 25_000): UiObject2 =
         checkNotNull(phone.wait(Until.findObject(selector), timeout)) { "Missing $selector" }
 }

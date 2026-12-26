@@ -66,16 +66,6 @@ class SidebarApkTest : BrowserApkTest() {
         checkSide(right)
     }
 
-    private fun choose(label: String) {
-        val item = By.text(label)
-        for (i in 1..5) {
-            if (phone.wait(Until.hasObject(item), 1_000)) break
-            find(By.scrollable(true)).scroll(Direction.DOWN, .7f)
-        }
-        find(item).click()
-        phone.waitForIdle()
-    }
-
     private fun close() {
         find(By.desc("Hide sidebar")).click()
         check(phone.wait(Until.gone(By.desc("New space")), 5_000))
@@ -145,10 +135,10 @@ class SidebarApkTest : BrowserApkTest() {
             checkSide(right = true)
         }
         find(By.desc("Menu")).click()
-        choose("Settings")
-        choose("Appearance and layout")
-        choose("Hide bottom toolbar")
-        if (unfolded) choose("Hide sidebar")
+        chooseInSheet("Settings")
+        chooseInSheet("Appearance and layout")
+        chooseInSheet("Hide bottom toolbar")
+        if (unfolded) chooseInSheet("Hide sidebar")
         if (mode == 2) swipe(right = true, steps = 40) else check(phone.pressBack())
         find(By.text("Gestures and keyboard"), 5_000)
         check(phone.click(3, middle))
