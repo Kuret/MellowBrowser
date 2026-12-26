@@ -945,7 +945,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
 
     override fun cancelLink() = links.cancel()
 
-    override fun linkMenu(url: String) { panel = Panel.Link(url) }
+    override fun linkMenu(url: String) {
+        // Gecko may already have queued a long press when the page stopped receiving input.
+        if (foreground && !drawer && finder == null && panel == null) panel = Panel.Link(url)
+    }
 
     override fun download(response: WebResponse) {
         if (response.body == null) return notice("Download unavailable")

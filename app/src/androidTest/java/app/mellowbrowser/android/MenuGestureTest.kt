@@ -86,6 +86,22 @@ class MenuGestureTest {
         ui.runOnIdle { assertSame(Panel.Menu, model.panel) }
     }
 
+    @Test fun delayedLinkActionsCannotCoverTheSidebarOrSurviveAnAppSwitch() = withToolbar { model ->
+        val url = "https://example.com/story"
+        ui.runOnIdle {
+            model.openDrawer(true)
+            model.linkMenu(url)
+            assertNull(model.panel)
+            model.dismiss()
+        }
+        val scenario = ui.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        try {
+            scenario.onActivity { model.linkMenu(url) }
+        } finally { scenario.moveToState(Lifecycle.State.RESUMED) }
+        ui.runOnIdle { assertNull(model.panel) }
+    }
+
     @Test fun interruptedLinkTouchesCancelInThePageButHoldingStillOpensTheMenu() = withToolbar { model ->
         val original = model.sidebar
         TestSite { """<meta name="viewport" content="width=device-width">
