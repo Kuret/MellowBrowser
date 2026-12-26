@@ -5,8 +5,12 @@ cd "$(dirname "$0")/.."
 testOptions=()
 device="phone"
 case "${1:-}" in
-    --sidebar|--sidebar-fold|--glance|--glance-fold)
-        if [[ $1 == --glance* ]]; then testClass=GlanceApkTest; else testClass=SidebarApkTest; fi
+    --sidebar|--sidebar-fold|--glance|--glance-fold|--default-browser|--default-browser-fold)
+        case "${1%-fold}" in
+            --sidebar) testClass=SidebarApkTest ;;
+            --glance) testClass=GlanceApkTest ;;
+            --default-browser) testClass=BrowserRoleApkTest ;;
+        esac
         testOptions=(-PfullPhone=true)
         if [[ $1 == *-fold ]]; then
             device="fold"
