@@ -31,6 +31,10 @@ The package name is `app.mellowbrowser.android`. You can keep the earlier
 Mellow app installed. Mellow Browser starts with its own profile, signing key
 and settings.
 
+Open **Menu** to see whether Mellow Browser is your default. Look for
+the checkmark next to **Default browser**. Tap the row to choose a
+browser in Android. Mellow never asks at startup.
+
 ## Browse
 
 - Tap **New Tab** or press **Ctrl+T** to open Finder over the current page.
@@ -41,6 +45,11 @@ and settings.
   `!g weather`. Under **Settings → Search**, add engines with an HTTPS
   template such as `https://example.org/search?q={searchTerms}`. Suggestions
   start off. You can choose a separate suggestions provider.
+- At the top of a page, pull down until the reload icon changes color,
+  then let go to refresh. Drag back up to cancel. If the page failed to
+  load, pull down to try again. In split view, only the page you pull on
+  refreshes. In Glance, pull down on the page to refresh or swipe down
+  on the title to dismiss the preview.
 - Swipe in from either edge to open the sidebar over the page. Swipe in
   again to go back one page without closing the sidebar. Tap outside the
   sidebar or tap a tab to close it. The sidebar button opens it on your
@@ -376,6 +385,18 @@ finger and that dragging back cancels the swipe. A second edge swipe
 should go back one page while the sidebar stays open. A tap outside
 should close it. Back on a nested Settings page should go up one level.
 The Pixel 9 Pro Fold test also moves the docked sidebar between sides.
+
+To test the default browser choice, run `tools/upgrade.sh --default-browser`
+for the API 35 phone or `tools/upgrade.sh --default-browser-fold` for the
+unfolded Pixel 9 Pro Fold on API 37. The test cancels Android’s prompt,
+checks that the default stays the same, then selects Mellow Browser
+and verifies that it is the default for web links.
+
+To test pull-to-refresh, run `tools/upgrade.sh --refresh` for the API 35
+phone or `tools/upgrade.sh --refresh-fold` for the unfolded Pixel 9 Pro
+Fold on API 37. The test checks that pulling down reloads a local page
+once and that links still work. Add `--published v1.1.7` to test the
+signed release.
 
 To test **Open in private tab**, run `tools/upgrade.sh --glance` for the
 API 35 phone or `tools/upgrade.sh --glance-fold` for the unfolded Pixel 9
