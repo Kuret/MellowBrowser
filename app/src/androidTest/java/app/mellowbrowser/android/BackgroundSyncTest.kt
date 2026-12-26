@@ -179,6 +179,27 @@ class BackgroundSyncTest {
         }
     }
 
+    @Test fun disablingBackgroundSyncKeepsTwoWaySyncAvailableInTheWindow() = exercise { sync ->
+        sync.profile.open()
+        sync.setBackground(false)
+        assertEquals(false, scheduled.last())
+        sync.inBackground()
+        assertEquals(0, account.downloads)
+        sync.setForeground(true)
+        while (sync.profile.regular.value.syncedAt == 0L || sync.busy) delay(10)
+        assertEquals(1, account.downloads)
+        assertTrue(account.uploads.single().upserts.values.any { it.label == "Phone" })
+        assertFalse(saved().preferences.backgroundSync)
+        assertEquals(false, scheduled.last())
+        sync.setBackground(true)
+        assertEquals(true, scheduled.last())
+        sync.setMode(SyncMode.PAUSED)
+        assertEquals(false, scheduled.last())
+        sync.setForeground(false)
+        sync.inBackground()
+        assertEquals(1, account.downloads)
+    }
+
     @Test fun reopeningInFlightKeepsEditsAndDoesNotTriggerAnotherExchange() = exercise { sync ->
         val resume = CountDownLatch(1)
         val downloading = CompletableDeferred<Unit>()
