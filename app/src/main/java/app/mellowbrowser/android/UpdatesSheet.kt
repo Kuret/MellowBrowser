@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 internal fun UpdatesSheet(model: BrowserModel, close: () -> Unit) {
@@ -25,6 +27,10 @@ internal fun UpdatesSheet(model: BrowserModel, close: () -> Unit) {
         if (!update.enabled) {
             Note("Automatic updates are available in the signed release.")
             return@Sheet
+        }
+        if (update.checked > 0) {
+            val stamp = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(update.checked))
+            Note("Last checked $stamp", Muted)
         }
         val release = update.offered
         if (release != null) {
@@ -57,7 +63,7 @@ internal fun UpdatesSheet(model: BrowserModel, close: () -> Unit) {
         Option("Check for updates", Glyph.Reload, enabled = !update.busy, click = update::check)
         Line()
         SwitchOption("Check automatically", update.automatic,
-            "Check GitHub Releases once a day when you use Mellow Browser.") {
+            "Check GitHub Releases daily, even when Mellow is closed.") {
             update.configure(checks = it)
         }
         SwitchOption("Download automatically", update.downloads, "Use unmetered connections only, such as Wi-Fi.", update.automatic) {
