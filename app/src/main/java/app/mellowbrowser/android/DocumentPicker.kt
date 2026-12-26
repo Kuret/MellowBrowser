@@ -1,9 +1,13 @@
 package app.mellowbrowser.android
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
+import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.runtime.*
+import androidx.core.content.edit
 import app.mellowbrowser.core.MellowMod
 import kotlinx.coroutines.*
 import org.mozilla.geckoview.WebResponse
@@ -78,10 +82,28 @@ internal class DocumentPicker(private val activity: MainActivity) {
     private val launch = activity.registerForActivityResult(StartActivityForResult()) { result ->
         activity.model.documents.finish(result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK })
     }
+    private val preferences by lazy { activity.getSharedPreferences("downloads", Context.MODE_PRIVATE) }
+    val askForNotifications get() = Build.VERSION.SDK_INT >= 33 && !Access.NOTIFICATIONS.available(activity) &&
+        !preferences.getBoolean("asked", false) && !activity.shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
+
+    // Both answers continue the same save. A window switch may have discarded the response.
+    private val notifications = activity.registerForActivityResult(RequestPermission()) {
+        val model = activity.model
+        val request = model.documents.request as? DocumentRequest.Download ?: return@registerForActivityResult
+        if (request.response === model.file && !model.shielded) openPicker(request)
+        else model.documents.finish(null)
+    }
 
     fun pick(request: DocumentRequest) {
-        val model = activity.model
-        if (!model.documents.begin(request)) return
+        if (!activity.model.documents.begin(request)) return
+        if (request is DocumentRequest.Download && askForNotifications) {
+            preferences.edit { putBoolean("asked", true) }
+            if (runCatching { notifications.launch(POST_NOTIFICATIONS) }.isSuccess) return
+        }
+        openPicker(request)
+    }
+
+    private fun openPicker(request: DocumentRequest) {
         try {
             val intent = when (request) {
                 is DocumentRequest.Download -> CreateDocument(request.response.mime).createIntent(activity, request.response.filename)
@@ -90,8 +112,8 @@ internal class DocumentPicker(private val activity: MainActivity) {
             }
             launch.launch(intent)
         } catch (_: RuntimeException) {
-            model.documents.finish(null)
-            model.notice("No file picker available")
+            activity.model.documents.finish(null)
+            activity.model.notice("No file picker available")
         }
     }
 }

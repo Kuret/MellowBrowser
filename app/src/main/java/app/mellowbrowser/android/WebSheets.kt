@@ -21,6 +21,9 @@ internal fun DownloadSheet(model: BrowserModel) {
     Sheet("Download file", { model.saveDownload(null) }) {
         Note(name)
         Note(Address.host(file.uri), Muted)
+        if (picker.askForNotifications) {
+            Note("Allow notifications to see download progress outside Mellow. You can save the file either way.", Muted)
+        }
         Primary("Save as…", enabled = model.documents.request == null) {
             picker.pick(DocumentRequest.Download(file))
         }
