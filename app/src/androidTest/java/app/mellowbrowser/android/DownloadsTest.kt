@@ -60,7 +60,7 @@ class DownloadsTest {
                         model.downloads.items(false).first()
                     }
                     ui.onNodeWithText("Downloads").assertIsDisplayed()
-                    ui.waitUntil(5_000) { item.bytes > 0 }
+                    ui.waitUntil(5_000) { item.bytes == content.size / 2L }
                     ui.onNodeWithContentDescription("Dismiss").performClick()
                     assertSame(preview, model.glances.current)
                     ui.runOnIdle { model.glances.close(preview) }

@@ -3,7 +3,6 @@ package app.mellowbrowser.android
 import android.app.*
 import android.content.*
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.webkit.URLUtil
@@ -45,10 +44,12 @@ internal class Downloads(private val app: MellowBrowser) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private class Work(val item: Transfer, val stream: InputStream) {
         val cancelled = AtomicBoolean()
+        @Volatile var written = 0L
         var started = false
     }
 
     private val pending = mutableMapOf<String, Work>()
+    private val progressScheduled = AtomicBoolean()
     private val rows = mutableStateListOf<Transfer>()
     val active get() = pending.values.map { it.item }
     var changed: (() -> Unit)? = null
@@ -102,6 +103,19 @@ internal class Downloads(private val app: MellowBrowser) {
         }
     }
 
+    // Sample all transfers together, including the last chunk before a network pause.
+    private fun progress(work: Work, bytes: Long) {
+        work.written = bytes
+        if (!progressScheduled.compareAndSet(false, true)) return
+        scope.launch {
+            delay(350)
+            progressScheduled.set(false)
+            if (pending.isEmpty()) return@launch
+            pending.values.forEach { it.item.bytes = it.written }
+            changed?.invoke()
+        }
+    }
+
     private fun launch(work: Work) {
         val item = work.item
         work.started = true
@@ -111,19 +125,9 @@ internal class Downloads(private val app: MellowBrowser) {
                     work.stream.use { stream ->
                         check(!work.cancelled.get())
                         val size = checkNotNull(app.contentResolver.openOutputStream(item.destination, "w")).use { out ->
-                            var sent = 0L
                             copyDownload(stream, out, item.expected) { bytes ->
                                 check(!work.cancelled.get())
-                                val now = SystemClock.elapsedRealtime()
-                                if (now - sent >= 350) {
-                                    sent = now
-                                    scope.launch {
-                                        if (item.state == TransferState.RUNNING) {
-                                            item.bytes = bytes
-                                            changed?.invoke()
-                                        }
-                                    }
-                                }
+                                progress(work, bytes)
                             }
                         }
                         check(!work.cancelled.get())
