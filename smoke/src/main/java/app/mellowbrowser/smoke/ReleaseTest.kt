@@ -22,9 +22,9 @@ class ReleaseTest {
     private val app = "app.mellowbrowser.android.smoke"
 
     private fun start(url: String? = null) {
-        val intent = if (url == null) Intent(Intent.ACTION_MAIN) else Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        runner.context.startActivity(intent.setClassName(app, "app.mellowbrowser.android.MainActivity")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val intent = if (url == null) checkNotNull(runner.context.packageManager.getLaunchIntentForPackage(app))
+            else Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        runner.context.startActivity(intent.setPackage(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun find(selector: BySelector): UiObject2 =

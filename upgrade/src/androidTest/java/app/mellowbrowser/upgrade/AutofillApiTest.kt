@@ -63,7 +63,7 @@ class AutofillApiTest : BrowserApkTest() {
 
     private fun visit(origin: String, path: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(origin + path))
-            .setClassName(app, "app.mellowbrowser.android.MainActivity")
+            .setPackage(app).addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         find(By.text("Ready $path"), 45_000)
     }

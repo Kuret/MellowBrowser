@@ -46,7 +46,7 @@ class GlanceApkTest : BrowserApkTest() {
                a:only-child { height:90vh }</style>$body"""
         }.use { site ->
             runner.targetContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/account"))
-                .setClassName(app, "app.mellowbrowser.android.MainActivity")
+                .setPackage(app).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             for (count in 1..2) {
                 val list = find(By.text("Reading list"), 45_000)

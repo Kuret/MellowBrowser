@@ -91,7 +91,7 @@ class SidebarApkTest : BrowserApkTest() {
                </button>"""
         }.use { site ->
             runner.targetContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.origin + "/1"))
-                .setClassName(app, "app.mellowbrowser.android.MainActivity")
+                .setPackage(app).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             for (chapter in 2..3) {
                 val next = find(By.text("Read chapter $chapter"), 45_000)
