@@ -35,10 +35,10 @@ class MenuGestureTest {
     }
 
     // Dispatch to the activity so a fast flick can end at a new position without a preceding MOVE.
-    private fun touch(action: Int, point: Offset, down: Long) = ui.runOnUiThread {
+    private fun touch(action: Int, point: Offset, down: Long, time: Long = SystemClock.uptimeMillis()) = ui.runOnUiThread {
         val finger = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
         val at = MotionEvent.PointerCoords().apply { x = point.x; y = point.y; pressure = 1f; size = 1f }
-        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(finger),
+        val event = MotionEvent.obtain(down, time, action, 1, arrayOf(finger),
             arrayOf(at), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
         try { ui.activity.dispatchTouchEvent(event) } finally { event.recycle() }
     }
@@ -51,9 +51,11 @@ class MenuGestureTest {
                 model.openDrawer(false)
             }
             val start = menu.fetchSemanticsNode().boundsInRoot.center
-            val down = SystemClock.uptimeMillis()
-            touch(MotionEvent.ACTION_DOWN, start, down)
-            touch(MotionEvent.ACTION_UP, start.copy(x = middle), down)
+            // Gesture duration should not depend on how quickly the emulator processes DOWN.
+            val up = SystemClock.uptimeMillis()
+            val down = up - 40
+            touch(MotionEvent.ACTION_DOWN, start, down, down)
+            touch(MotionEvent.ACTION_UP, start.copy(x = middle), down, up)
             ui.runOnIdle {
                 assertNull(model.panel)
                 assertEquals(right, model.drawerOnRight)
