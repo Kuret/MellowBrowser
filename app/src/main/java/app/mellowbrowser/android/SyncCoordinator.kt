@@ -11,13 +11,16 @@ import mozilla.appservices.fxaclient.FxaException
 internal class SyncCoordinator(
     private val app: MellowBrowser,
     private val account: SyncAccount = MozillaAccount(app),
+    private val store: ProfileStore = app.store,
+    private val archive: SidebarArchive = SidebarArchive(app),
+    private val scheduleBackground: (Boolean) -> Unit = app.background::sync,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val profile = SyncProfile(app.store)
+    val profile = SyncProfile(store)
     val library = app.library
     private fun read() = profile.regular.value
     private fun save(value: Profile) = profile.save(value)
-    private suspend fun awaitSaved() = app.store.awaitSaved()
+    private suspend fun awaitSaved() = store.awaitSaved()
     var connected by mutableStateOf(account.connected())
         private set
     var disconnecting by mutableStateOf(false)
@@ -28,7 +31,6 @@ internal class SyncCoordinator(
         private set
     var problem by mutableStateOf<SyncBlocked.Reason?>(null)
         private set
-    private val archive = SidebarArchive(app)
     private val exchange = SidebarExchange(::read, ::save, ::awaitSaved, archive::remember)
     @Volatile private var interruptions = 0L
     var snapshots by mutableStateOf(archive.list())
@@ -51,6 +53,13 @@ internal class SyncCoordinator(
         else if (foreground) schedule(resumed = true)
     }
 
+    fun setBackground(enabled: Boolean) {
+        if (busy || suspended || !profile.loaded) return
+        val state = read()
+        save(state.copy(preferences = state.preferences.copy(backgroundSync = enabled)))
+        updateSchedule()
+    }
+
     fun setMode(mode: SyncMode) {
         if (busy || suspended || !connected) return
         val state = read()
@@ -63,7 +72,7 @@ internal class SyncCoordinator(
         pending = null
         reviewed = null
         save(state.copy(preferences = state.preferences.copy(syncMode = mode)))
-        if (!paused) sync() else timer?.cancel()
+        if (!paused) sync() else schedule()
     }
 
     suspend fun startupBackup(entry: Snapshot): Profile = withContext(Dispatchers.IO) {
@@ -163,9 +172,15 @@ internal class SyncCoordinator(
         schedule(resumed = value)
     }
 
+    private fun updateSchedule() {
+        if (!suspended && profile.loaded) scheduleBackground(read().backgroundSyncEnabled(connected))
+    }
+
     private fun schedule(resumed: Boolean = false) {
         timer?.cancel()
         timer = null
+        updateSchedule()
+        if (busy) return
         val wait = read().nextSyncDelay(System.currentTimeMillis(), connected && !disconnecting,
             foreground, suspended, resumed) ?: return
         timer = scope.launch {
@@ -194,6 +209,27 @@ internal class SyncCoordinator(
     fun freshImport() = start(fresh = true)
 
     private fun start(review: Boolean = false, fresh: Boolean = false) {
+        scope.launch { runSync(review, fresh, background = false) }
+    }
+
+    suspend fun inBackground() {
+        if (!connected) {
+            scheduleBackground(false)
+            return
+        }
+        fun unavailable() = foreground || suspended || busy || app.recoveryRequested || pending != null || store.failed
+        if (unavailable()) return
+        profile.open()
+        if (unavailable()) return
+        if (!read().backgroundSyncEnabled(connected)) {
+            updateSchedule()
+            return
+        }
+        if (!read().backgroundSyncDue(System.currentTimeMillis())) return
+        runSync(review = false, fresh = false, background = true)
+    }
+
+    private suspend fun runSync(review: Boolean, fresh: Boolean, background: Boolean) {
         if (busy || !connected || suspended || (paused && !fresh)) return
         if (review || fresh) queued?.cancel()
         pending = null
@@ -207,37 +243,42 @@ internal class SyncCoordinator(
         timer?.cancel()
         busy = true
         problem = null
-        scope.launch {
-            var refreshed = false
-            var retried = false
-            try {
-                while (true) {
-                    try {
-                        val credentials = synchronize(refreshed, review, fresh)
-                        if (!paused && !review && !fresh && read().preferences.firefoxEngines().isNotEmpty()) {
-                            val device = withContext(Dispatchers.IO) { account.deviceId() }
-                            if (!paused) library.synchronize(credentials, device, read())
-                        }
-                        if (!review && !fresh && foreground && canDeliver) delivery.refresh(automatic = true)
-                        break
-                    } catch (e: SyncBlocked) {
-                        when {
-                            e.reason == SyncBlocked.Reason.AUTH && !refreshed -> refreshed = true
-                            e.reason == SyncBlocked.Reason.RACE && !retried -> retried = true
-                            else -> throw e
-                        }
+        var refreshed = false
+        var retried = false
+        try {
+            while (true) {
+                try {
+                    val credentials = synchronize(refreshed, review, fresh)
+                    if (!paused && !review && !fresh && read().preferences.firefoxEngines().isNotEmpty()) {
+                        val device = withContext(Dispatchers.IO) { account.deviceId() }
+                        if (!paused) library.synchronize(credentials, device, read())
+                    }
+                    if (!review && !fresh && canDeliver) {
+                        if (background) coroutineScope { delivery.refresh(automatic = true, owner = this) }
+                        else if (foreground) delivery.refresh(automatic = true)
+                    }
+                    break
+                } catch (e: SyncBlocked) {
+                    when {
+                        e.reason == SyncBlocked.Reason.AUTH && !refreshed -> refreshed = true
+                        e.reason == SyncBlocked.Reason.RACE && !retried -> retried = true
+                        else -> throw e
                     }
                 }
-            } catch (e: Backoff) {
-                save(read().copy(retryAfter = System.currentTimeMillis() + e.seconds.coerceAtMost(604_800L) * 1000))
-                problem = SyncBlocked.Reason.BACKOFF
-            } catch (e: Exception) {
-                problem = failure(e)
-                if (e is SyncBlocked && e.reason in setOf(SyncBlocked.Reason.DELETIONS, SyncBlocked.Reason.RESET)) {
-                    blocked = e
-                    queued?.cancel()
-                    save(read().copy(preferences = read().preferences.copy(syncMode = SyncMode.PAUSED)))
-                }
+            }
+        } catch (e: Backoff) {
+            save(read().copy(retryAfter = System.currentTimeMillis() + e.seconds.coerceAtMost(604_800L) * 1000))
+            problem = SyncBlocked.Reason.BACKOFF
+        } catch (e: Exception) {
+            problem = failure(e)
+            if (e is SyncBlocked && e.reason in setOf(SyncBlocked.Reason.DELETIONS, SyncBlocked.Reason.RESET)) {
+                blocked = e
+                queued?.cancel()
+                save(read().copy(preferences = read().preferences.copy(syncMode = SyncMode.PAUSED)))
+            }
+        } finally {
+            try {
+                if (background) awaitSaved()
             } finally {
                 snapshots = archive.list()
                 busy = false

@@ -39,6 +39,7 @@ data class Preferences(
     val separateEssentials: Boolean = true,
     val includeRegular: Boolean = false,
     val syncMode: SyncMode = SyncMode.DOWNLOAD,
+    val backgroundSync: Boolean = true,
     val syncBookmarks: Boolean = false,
     val syncHistory: Boolean = false,
     val syncTabs: Boolean = false,

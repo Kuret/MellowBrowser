@@ -26,6 +26,7 @@ fun Preferences.privateSession(): Profile {
             autofill = false,
             rememberHistory = false,
             syncMode = SyncMode.PAUSED,
+            backgroundSync = false,
         ),
     )
 }

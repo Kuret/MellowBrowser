@@ -281,12 +281,16 @@ internal class SessionPool(
         runtime.webExtensionController.setTabActive(tab.session, value && tab === active && tab.persist)
     }
 
-    fun reconcile(sidebar: Sidebar) {
+    fun releaseStale(sidebar: Sidebar) {
         val stale = sessions.values.filter { tab ->
             val item = sidebar.items[tab.id]
             item == null || item.container != tab.container || sidebar.page(item).url != tab.page.url
         }
         stale.forEach { release(it) }
+    }
+
+    fun reconcile(sidebar: Sidebar) {
+        releaseStale(sidebar)
         if (!recovery && !privateMode) {
             containers.retain(sidebar)
             for (tab in sessions.values) {

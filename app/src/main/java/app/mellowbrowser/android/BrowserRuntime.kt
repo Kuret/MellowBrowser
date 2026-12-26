@@ -14,6 +14,7 @@ class MellowBrowser : Application() {
     internal val playback by lazy { Playback(this) }
     internal val downloads by lazy { Downloads(this) }
     internal val metrics by lazy { Metrics() }
+    internal val background by lazy { BackgroundWork(this) }
     internal val updates by lazy { BrowserUpdates(this) }
     internal val alerts by lazy { WebAlerts(this) }
     internal val store by lazy { ProfileStore(this) }
@@ -26,6 +27,7 @@ class MellowBrowser : Application() {
     // Both clients acquire and release on the main thread. A cold sync never needs Gecko.
     private var sync: SyncCoordinator? = null
     private var syncClients = 0
+    internal val backgroundSuspended get() = recoveryRequested || sync?.suspended == true
 
     internal fun acquireSync(): SyncCoordinator {
         val current = sync ?: SyncCoordinator(this).also { sync = it }

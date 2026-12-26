@@ -81,6 +81,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     private val runtime = (application as MellowBrowser).runtime
     private val store = (application as MellowBrowser).store
     private var foreground = false
+    private var reconcileOnResume = false
     private val pendingIntents = ArrayDeque<BrowserRequest>()
     var ready by mutableStateOf(false)
         private set
@@ -248,11 +249,14 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
             pool.reconcile(sidebar)
             ready = true
             tidyArchive()
+            // A worker can briefly outlive a private window. This window opens in regular mode.
+            if (sync.suspended) sync.suspendSync(false)
             while (pendingIntents.isNotEmpty()) receive(pendingIntents.removeFirst())
-            sync.setForeground(foreground)
-            if (foreground) updates.foreground()
-            addonUpdates.foreground(foreground)
-            if (sync.connected) regular.checkpoint?.let { library.load(it.account, prefs) }
+            val active = foreground && !privateMode && !recovering
+            sync.setForeground(active)
+            if (active) updates.foreground()
+            addonUpdates.foreground(active)
+            if (sync.connected && !sync.suspended) regular.checkpoint?.let { library.load(it.account, prefs) }
         }
     }
 
@@ -304,7 +308,16 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     // An in-flight sync may finish after changing windows. It only ever sees the regular profile.
     private fun saveSynced(next: Profile) {
         if (next.checkpoint?.account != regular.checkpoint?.account) feeds.clear()
-        if (!privateMode) return save(next)
+        if (!privateMode) {
+            val defer = !foreground && next.sidebar != regular.sidebar
+            save(next, reconcile = foreground)
+            if (defer) {
+                // Retire changed tabs now, but do not load a desktop URL while Mellow is hidden.
+                pool.releaseStale(sidebar)
+                reconcileOnResume = true
+            }
+            return
+        }
         if (next != regular) {
             regular = next.retainTabs()
             journal.retain(regular)
@@ -710,6 +723,10 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
     fun foreground(value: Boolean) {
         foreground = value
         if (!value) locks.lock()
+        if (value && reconcileOnResume && !privateMode && !recovering) {
+            reconcileOnResume = false
+            pool.reconcile(sidebar)
+        }
         pool.foreground(value)
         if (privateMode) return
         if (value) tidyArchive()

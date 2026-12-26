@@ -27,4 +27,27 @@ class SyncScheduleTest {
         assertEquals(720_000L, profile.copy(retryAfter = now + 720_000).waitFor(false))
         assertEquals(21_000L, profile.copy(retryAfter = now + 21_000).waitFor())
     }
+
+    @Test fun backgroundSyncNeedsAConnectedAccountAndAnApprovedProfile() {
+        assertFalse(Profile().backgroundSyncEnabled(true))
+        for (connected in listOf(false, true)) for (enabled in listOf(false, true)) {
+            for (mode in SyncMode.entries) {
+                val state = profile.copy(preferences = Preferences(syncMode = mode, backgroundSync = enabled))
+                assertEquals(connected && enabled && mode != SyncMode.PAUSED, state.backgroundSyncEnabled(connected))
+                assertEquals(enabled, Profile.read(state.encode()).preferences.backgroundSync)
+            }
+        }
+        val old = profile.encode().replace("\"backgroundSync\":true,", "")
+        assertFalse(old.contains("backgroundSync"))
+        assertTrue(Profile.read(old).backgroundSyncEnabled(true))
+        assertFalse(profile.preferences.privateSession().preferences.backgroundSync)
+    }
+
+    @Test fun scheduledWorkSkipsFreshDataAndHonorsServerBackoff() {
+        assertFalse(profile.copy(syncedAt = now - 60_000).backgroundSyncDue(now))
+        assertTrue(profile.copy(syncedAt = now - 60_001).backgroundSyncDue(now))
+        assertFalse(profile.copy(retryAfter = now + 1).backgroundSyncDue(now))
+        assertTrue(profile.copy(retryAfter = now).backgroundSyncDue(now))
+        assertTrue(profile.copy(syncedAt = now + 60_000).backgroundSyncDue(now))
+    }
 }

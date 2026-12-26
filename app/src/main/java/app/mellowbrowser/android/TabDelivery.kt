@@ -47,12 +47,12 @@ internal class TabDelivery(
     private var job: Job? = null
     private var nextPoll = 0L
 
-    private fun start(request: suspend () -> Unit) {
+    private fun start(owner: CoroutineScope = scope, request: suspend () -> Unit) {
         if (!available() || busy) return
         busy = true
         failed = false
         val ticket = generation
-        job = scope.launch {
+        job = owner.launch {
             try { request() }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (ticket == generation) failed = true }
@@ -76,13 +76,13 @@ internal class TabDelivery(
         }
     }
 
-    fun refresh(automatic: Boolean = false) {
+    fun refresh(automatic: Boolean = false, owner: CoroutineScope = scope) {
         if (busy || !available()) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (automatic && now < nextPoll) return
         nextPoll = now + 300_000L
         val ticket = generation
-        start {
+        start(owner) {
             val local = withContext(Dispatchers.IO) { account.inbox() }
             if (ticket != generation || !available()) return@start
             received = local.tabs

@@ -10,7 +10,8 @@ import kotlinx.coroutines.sync.withLock
 internal class SyncProfile(private val store: ProfileStore) {
     val regular = mutableStateOf(Profile())
     private val opening = Mutex()
-    private var loaded = false
+    var loaded = false
+        private set
     var window: ((Profile) -> Unit)? = null
 
     // Serialize the initial disk read only. Opening a window never waits for the network.
