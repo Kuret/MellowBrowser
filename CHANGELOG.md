@@ -1,5 +1,16 @@
 # Releases
 
+## 1.1.9
+
+- Mellow can sync your sidebar, selected Firefox Sync collections and
+  received tabs while the browser is closed. After the first import,
+  background sync runs about every 15 minutes. Android may delay it to save power.
+  Turn it off under **Menu → Zen Sync → Sync in the background**.
+- Mellow checks GitHub Releases daily in the background. See when it last
+  checked under **Settings → Browser updates**. If you turned on **Download
+  automatically**, Mellow can download the update on an unmetered connection
+  before you open the browser.
+
 ## 1.1.8
 
 - Swiping in from either edge or returning to Mellow could open the menu
