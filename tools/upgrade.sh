@@ -5,15 +5,19 @@ cd "$(dirname "$0")/.."
 testOptions=()
 device="phone"
 case "${1:-}" in
-    --sidebar|--sidebar-fold|--glance|--glance-fold|--default-browser|--default-browser-fold|--refresh|--refresh-fold|--battery|--battery-fold)
+    --sidebar|--sidebar-fold|--glance|--glance-fold|--default-browser|--default-browser-fold|--refresh|--refresh-fold|--battery|--battery-fold|--downloads|--downloads-fold)
         case "${1%-fold}" in
             --sidebar) testClass=SidebarApkTest ;;
             --glance) testClass=GlanceApkTest ;;
             --default-browser) testClass=BrowserRoleApkTest ;;
             --refresh) testClass=RefreshApkTest ;;
             --battery) testClass=BatteryApkTest ;;
+            --downloads) testClass=DownloadsApkTest ;;
         esac
         testOptions=(-PfullPhone=true)
+        if [[ $testClass == DownloadsApkTest ]]; then
+            testOptions+=("-Pandroid.testInstrumentationRunnerArguments.denyNotifications=${DENY_NOTIFICATIONS:-false}")
+        fi
         if [[ $1 == *-fold ]]; then
             device="fold"
             testOptions+=(-Pandroid.testInstrumentationRunnerArguments.unfolded=true)
