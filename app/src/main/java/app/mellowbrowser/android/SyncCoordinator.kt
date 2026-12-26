@@ -8,14 +8,16 @@ import kotlinx.coroutines.flow.first
 import mozilla.appservices.fxaclient.FxaException
 
 /** All UI transitions and profile replacements are serialized on the main thread. */
-internal class SyncCoordinator(private val app: MellowBrowser) {
+internal class SyncCoordinator(
+    private val app: MellowBrowser,
+    private val account: SyncAccount = MozillaAccount(app),
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val profile = SyncProfile(app.store)
     val library = app.library
     private fun read() = profile.regular.value
     private fun save(value: Profile) = profile.save(value)
     private suspend fun awaitSaved() = app.store.awaitSaved()
-    private val account = MozillaAccount(app)
     var connected by mutableStateOf(account.connected())
         private set
     var disconnecting by mutableStateOf(false)
@@ -248,19 +250,15 @@ internal class SyncCoordinator(private val app: MellowBrowser) {
         val turn = interruptions
         if (suspended) throw CancellationException()
         val prior = if (fresh) null else read().checkpoint
-        val (client, remote, credentials) = withContext(Dispatchers.IO) {
-            val credentials = account.credentials(refresh)
-            val client = Storage.connect(Https, credentials)
-            Triple(client, client.download(prior), credentials)
-        }
-        val plan = exchange.apply(prior, remote, credentials.keyId, review, {
+        val batch = withContext(Dispatchers.IO) { account.download(prior, refresh) }
+        val plan = exchange.apply(prior, batch.remote, batch.credentials.keyId, review, {
             if (turn != interruptions) throw CancellationException()
-        }, client::upload)
+        }, batch.upload)
         if (review) {
             reviewed = plan.sidebar
             pending = plan.pending()
         }
-        return credentials
+        return batch.credentials
     }
 
     fun disconnect() {

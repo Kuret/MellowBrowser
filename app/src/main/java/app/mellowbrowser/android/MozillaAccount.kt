@@ -4,30 +4,49 @@ import android.content.Context
 import app.mellowbrowser.core.SyncBlocked
 import app.mellowbrowser.core.SyncCredentials
 import app.mellowbrowser.core.Address
+import app.mellowbrowser.core.Changes
+import app.mellowbrowser.core.Checkpoint
 import app.mellowbrowser.core.Inbox
 import app.mellowbrowser.core.Page
 import app.mellowbrowser.core.ReceivedTab
+import app.mellowbrowser.core.RemoteSidebar
+import app.mellowbrowser.core.Storage
 import app.mellowbrowser.core.safeName
 import mozilla.appservices.RustComponentsInitializer
 import mozilla.appservices.fxaclient.*
 import mozilla.appservices.sync15.DeviceType
 import mozilla.appservices.viaduct.RustHttpConfig
 
+internal class SidebarDownload(
+    val remote: RemoteSidebar,
+    val credentials: SyncCredentials,
+    val upload: (Changes, () -> Unit) -> Unit,
+)
+
+internal interface SyncAccount : TabTransport, AutoCloseable {
+    fun connected(): Boolean
+    fun begin(): String
+    fun finish(code: String, state: String)
+    fun download(prior: Checkpoint?, refresh: Boolean): SidebarDownload
+    fun deviceId(): String
+    fun disconnect()
+}
+
 /**
  * Runs on a worker thread. Use Mozilla's OAuth and scoped-key implementation.
  * The application never asks for a password or a general account session token.
  */
-internal class MozillaAccount(context: Context) : TabTransport {
+internal class MozillaAccount(context: Context) : SyncAccount {
     private val messages = Vault(context, "received-tabs")
     private var registered = false
     private val vault = Vault(context, "mozilla-account")
     private val device = DeviceConfig("Mellow Browser", DeviceType.MOBILE, listOf(DeviceCapability.SEND_TAB))
     private var client: FxaClient? = null
 
-    fun connected() = vault.exists()
+    override fun connected() = vault.exists()
 
     @Synchronized
-    fun begin(): String {
+    override fun begin(): String {
         check(!connected())
         initServices()
         client?.close()
@@ -41,7 +60,7 @@ internal class MozillaAccount(context: Context) : TabTransport {
     }
 
     @Synchronized
-    fun finish(code: String, state: String) {
+    override fun finish(code: String, state: String) {
         val account = checkNotNull(client)
         val result = account.processEvent(FxaEvent.CompleteOAuthFlow(code, state))
         if (result != FxaState.Connected) throw SyncBlocked(SyncBlocked.Reason.AUTH)
@@ -49,7 +68,7 @@ internal class MozillaAccount(context: Context) : TabTransport {
     }
 
     @Synchronized
-    fun credentials(refresh: Boolean): SyncCredentials {
+    private fun credentials(refresh: Boolean): SyncCredentials {
         val account = restore()
         if (refresh) account.clearAccessTokenCache()
         val token = account.getAccessToken(SCOPE, useCache = !refresh)
@@ -58,8 +77,14 @@ internal class MozillaAccount(context: Context) : TabTransport {
         return SyncCredentials(account.getTokenServerEndpointURL(), key.kid, token.token, key.k)
     }
 
+    override fun download(prior: Checkpoint?, refresh: Boolean): SidebarDownload {
+        val credentials = credentials(refresh)
+        val storage = Storage.connect(Https, credentials)
+        return SidebarDownload(storage.download(prior), credentials, storage::upload)
+    }
+
     @Synchronized
-    fun deviceId(): String = restore().getCurrentDeviceId()
+    override fun deviceId(): String = restore().getCurrentDeviceId()
 
     private fun register(): FxaClient {
         val account = restore()
@@ -121,7 +146,7 @@ internal class MozillaAccount(context: Context) : TabTransport {
     }
 
     @Synchronized
-    fun disconnect() {
+    override fun disconnect() {
         try {
             if (connected()) runCatching { restore().disconnect() }
         } finally {
@@ -132,7 +157,7 @@ internal class MozillaAccount(context: Context) : TabTransport {
     }
 
     @Synchronized
-    fun close() {
+    override fun close() {
         registered = false
         client?.close()
         client = null
