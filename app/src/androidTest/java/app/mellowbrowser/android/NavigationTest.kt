@@ -88,20 +88,22 @@ class NavigationTest {
         val original = model.sidebar
         TestSite { "<title>Fixture</title>" }.use { site ->
             try {
-                ui.runOnIdle { model.open("${site.origin}/1") }
-                val playing = model.pool.active!!
-                ui.runOnIdle {
-                    model.open("${site.origin}/2")
+                val playing = ui.runOnIdle { model.open("${site.origin}/1"); model.pool.active!! }
+                // Gecko resets the playback flag when the first navigation starts.
+                ui.waitUntil(15_000) { playing.page.title == "Fixture" && playing.progress == 100 }
+                val other = ui.runOnIdle {
                     playing.playing = true
+                    model.open("${site.origin}/2")
+                    model.pool.active!!
                 }
-                val other = model.pool.active!!
+                ui.waitUntil(15_000) { other.page.title == "Fixture" && other.progress == 100 }
                 ui.runOnIdle {
                     model.open("${site.origin}/3")
                     model.pool.memoryPressure(hidden = false)
                 }
                 ui.waitUntil(8000) { ui.runOnUiThread { !other.session.isOpen } }
                 ui.runOnIdle {
-                    assertTrue(playing.session.isOpen)
+                    assertTrue(playing.playing && playing.session.isOpen)
                     assertTrue(model.pool.active!!.session.isOpen)
                     playing.playing = false
                     model.pool.trim()
