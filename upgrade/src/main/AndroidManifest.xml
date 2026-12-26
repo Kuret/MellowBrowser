@@ -2,6 +2,11 @@
     <queries>
         <package android:name="app.mellowbrowser.android.smoke" />
         <package android:name="app.mellowbrowser.android" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
     <application android:allowBackup="false" android:label="Mellow Browser upgrade test" />
 </manifest>
