@@ -754,7 +754,7 @@ internal class BrowserModel(application: Application) : AndroidViewModel(applica
         BrowserRequest.parse(intent)?.let { receive(it) }
     }
 
-    private fun receive(request: BrowserRequest) {
+    fun receive(request: BrowserRequest) {
         val app = getApplication<MellowBrowser>()
         if (request is BrowserRequest.Recovery) {
             if (ready && !recovering && app.recoveryRequested) enterRecovery()

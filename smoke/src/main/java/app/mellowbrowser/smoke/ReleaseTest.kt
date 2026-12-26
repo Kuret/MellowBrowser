@@ -1,6 +1,7 @@
 package app.mellowbrowser.smoke
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -62,8 +63,19 @@ class ReleaseTest {
         val forbidden = ApplicationInfo.FLAG_DEBUGGABLE or ApplicationInfo.FLAG_ALLOW_BACKUP or
             ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC
         Assert.assertEquals(0, application.flags and forbidden)
-        Assert.assertEquals(setOf("app.mellowbrowser.android.MainActivity", "app.mellowbrowser.android.RecoveryActivity"),
+        val links = "app.mellowbrowser.android.LinkActivity"
+        Assert.assertEquals(setOf("app.mellowbrowser.android.MainActivity", "app.mellowbrowser.android.RecoveryActivity", links),
             info.activities.orEmpty().filter { it.exported }.map { it.name }.toSet())
+        val receiver = info.activities.orEmpty().single { it.name == links }
+        Assert.assertNull(receiver.taskAffinity)
+        Assert.assertTrue(receiver.flags and ActivityInfo.FLAG_NO_HISTORY != 0)
+        Assert.assertTrue(receiver.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+        for (intent in listOf(view, share)) {
+            val resolved = runner.context.packageManager.queryIntentActivities(intent.setPackage(app), PackageManager.MATCH_DEFAULT_ONLY)
+            Assert.assertEquals(listOf(links), resolved.map { it.activityInfo.name })
+        }
         Assert.assertTrue(info.providers.orEmpty().none { it.exported })
         for (service in info.services.orEmpty().filter { it.exported }) {
             Assert.assertEquals(service.name, "android.permission.BIND_JOB_SERVICE", service.permission)

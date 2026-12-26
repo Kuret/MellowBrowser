@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(0), navigationBarStyle = SystemBarStyle.dark(0))
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
-            model.receive(intent)
+            receive(intent)
         }
         if (intent.action != Intent.ACTION_MAIN) setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
         setContent {
@@ -105,9 +105,17 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private fun receive(intent: Intent) {
+        // A task created by an older release can still carry its original VIEW or SEND.
+        when (intent.action) {
+            Intent.ACTION_MAIN -> LinkActivity.take(intent)?.let(model::receive)
+            WebAlerts.OPEN, OPEN_DOWNLOADS, OPEN_PLAYER, RECOVER -> model.receive(intent)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        model.receive(intent)
+        receive(intent)
     }
 
     override fun onTrimMemory(level: Int) {
