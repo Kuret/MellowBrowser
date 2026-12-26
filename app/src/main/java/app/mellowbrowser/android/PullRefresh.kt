@@ -5,6 +5,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
@@ -14,6 +16,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.dp
@@ -69,16 +73,42 @@ internal class PagePull(
 }
 
 @Composable
-internal fun RefreshablePage(tab: LiveTab, autofill: Boolean, reduceMotion: Boolean) {
+internal fun RefreshablePage(
+    model: BrowserModel, tab: LiveTab, autofill: Boolean, error: @Composable BoxScope.(retry: () -> Unit) -> Unit,
+) {
     val config = LocalViewConfiguration.current
     val threshold = with(LocalDensity.current) { 112.dp.toPx() }
     val document = tab.document
     val pull = remember(document, config, threshold) {
         PagePull(document, config.touchSlop, threshold, config.longPressTimeoutMillis)
     }
-    Box(Modifier.fillMaxSize().clipToBounds()) {
-        WebSurface(tab.session, tab, autofill, pull)
-        PullIndicator(pull, reduceMotion)
+    val retry = { if (tab.failed && tab.document === document) model.pool.retry(tab) }
+    val touch = if (tab.failed) Modifier.retryPull(pull, retry) else Modifier
+    Box(Modifier.fillMaxSize().clipToBounds().then(touch)) {
+        if (tab.failed) error(retry) else WebSurface(tab.session, tab, autofill, pull)
+        PullIndicator(pull, model.prefs.reduceMotion)
+    }
+}
+
+// The error screen replaces GeckoView. Follow the same gesture without intercepting Try again.
+private fun Modifier.retryPull(pull: PagePull, retry: () -> Unit) = pointerInput(pull) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        if (down.type != PointerType.Touch) return@awaitEachGesture
+        pull.begin(down.position.x, down.position.y)(true)
+        try {
+            while (true) {
+                val touch = awaitPointerEvent().changes.singleOrNull() ?: break
+                if (touch.id != down.id || touch.isConsumed) break
+                pull.move(touch.position.x, touch.position.y, touch.uptimeMillis - down.uptimeMillis)
+                if (!touch.pressed) {
+                    if (pull.release()) retry()
+                    break
+                }
+            }
+        } finally {
+            pull.cancel()
+        }
     }
 }
 

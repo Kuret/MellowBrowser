@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.*
 import org.junit.Assert.*
@@ -51,6 +52,29 @@ class PullRefreshTest {
                 assertEquals(2, visits.get())
                 assertFalse(tab.back)
                 assertSame(tab, model.pool.active)
+            } finally { ui.runOnIdle { model.dismiss(); model.change(original); model.forget() } }
+        }
+    }
+
+    @Test fun pullToRetryWhenAPageBecomesAvailableAgain() {
+        ui.waitUntil(20_000) { model.ready }
+        val original = model.sidebar
+        val unavailable = AtomicBoolean(true)
+        TestSite(redirect = { path -> path.takeIf { it == "/story" && unavailable.get() } }) {
+            "<title>Story available</title>"
+        }.use { site ->
+            try {
+                val tab = ui.runOnIdle { model.open(site.origin + "/story"); model.pool.active!! }
+                ui.waitUntil(15_000) { tab.failed }
+                ui.onNodeWithText("Try again").assertIsDisplayed()
+                unavailable.set(false)
+                pull(model.panes.bounds.getValue(tab.id))
+                awaitThreshold()
+                assertTrue(tab.failed)
+                release()
+                ui.waitUntil(15_000) { !tab.failed && tab.progress == 100 && tab.page.title == "Story available" }
+                assertSame(tab, model.pool.active)
+                ui.onNodeWithText("Try again").assertDoesNotExist()
             } finally { ui.runOnIdle { model.dismiss(); model.change(original); model.forget() } }
         }
     }

@@ -206,13 +206,13 @@ internal fun GlanceCard(model: BrowserModel, tab: LiveTab) {
                                 }
                             }
                         }
-                    } else if (tab.failed) {
-                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Note("Couldn’t load the preview.")
-                            Primary("Try again") { model.pool.retry(tab) }
-                        }
                     } else {
-                        RefreshablePage(tab, autofill = false, reduceMotion = model.prefs.reduceMotion)
+                        RefreshablePage(model, tab, autofill = false) { retry ->
+                            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Note("Couldn’t load the preview.")
+                                Primary("Try again", onClick = retry)
+                            }
+                        }
                         if (tab.progress < 100) LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth())
                     }
                 }
