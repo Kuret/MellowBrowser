@@ -172,6 +172,7 @@ private fun BrowserMenu(model: BrowserModel, close: () -> Unit) {
         }
         Option("Extensions", Glyph.Addon) { model.panel = Panel.Extensions }
         Option("Protection", Glyph.Shield) { model.panel = Panel.Protection }
+        DefaultBrowserOption(model::notice)
         Option("Settings", Glyph.Settings) { model.panel = Panel.Settings }
         Line()
         OpenDocumentOption(model)

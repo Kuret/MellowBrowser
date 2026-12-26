@@ -93,6 +93,7 @@ internal fun PrivateMenu(model: BrowserModel, close: () -> Unit) {
         if (tab != null) DocumentActions(model, tab, close)
         OpenDocumentOption(model)
         Option("Downloads", Glyph.Down) { model.panel = Panel.Downloads }
+        DefaultBrowserOption(model::notice)
         Option("Close all private tabs", Glyph.Trash, color = Danger) { model.closePrivate() }
     }
 }
